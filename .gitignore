@@ -12,7 +12,10 @@ backups/
 logs/
 
 # Build output
-apps/desktop/build/bin/
+apps/desktop/bin/
+apps/desktop/.task/
+apps/desktop/.wails/
+apps/desktop/*.syso
 dist/
 coverage.out
 *.test

@@ -153,6 +153,6 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 ## 10. Open decisions
 
 - Cloud server host: Fly.io (Mumbai) or Google Cloud Run (asia-south1). Decide at M3.
-- Wails v2 or v3: use v3 only if it has a stable (non-alpha/beta) release at M0.
+- ~~Wails v2 or v3~~: decided at M0, **Wails v3** (stable release v3.0.0 shipped 2026-10-26). See `docs/decisions/0001-wails-v3.md`.
 - Second backup provider for the nightly dump.
 - Which local language follows Hindi for UI strings.
