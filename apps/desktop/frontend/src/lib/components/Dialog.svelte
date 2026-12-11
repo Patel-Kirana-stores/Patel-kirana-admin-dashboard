@@ -4,11 +4,13 @@
 
   interface Props {
     title: string;
+    /** small: confirmations and alerts; large (default): forms and tables */
+    size?: 'small' | 'large';
     onclose: () => void;
     children: Snippet;
   }
 
-  let { title, onclose, children }: Props = $props();
+  let { title, size = 'large', onclose, children }: Props = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
   const id = $props.id();
@@ -20,7 +22,7 @@
   });
 </script>
 
-<dialog bind:this={dialog} aria-labelledby={id} onclose={onclose}>
+<dialog bind:this={dialog} class={size} aria-labelledby={id} onclose={onclose}>
   <h2 {id}>{title}</h2>
   {@render children()}
 </dialog>
@@ -37,12 +39,16 @@
     color: var(--text-primary);
   }
 
+  dialog.small {
+    width: min(var(--dialog-width-small), calc(100vw - 2 * var(--space-7)));
+  }
+
   dialog::backdrop {
     background: var(--backdrop);
   }
 
   h2 {
     margin: 0 0 var(--space-4);
-    font: var(--type-heading);
+    font: var(--type-title);
   }
 </style>

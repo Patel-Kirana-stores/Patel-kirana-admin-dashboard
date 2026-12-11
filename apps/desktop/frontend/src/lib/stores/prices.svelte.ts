@@ -1,5 +1,7 @@
 // UI state of the Prices screen: the query, what the list shows, which row
 // is highlighted, and which panel or dialog is open. Results come from Go.
+import { en } from '../i18n/en';
+import { toasts } from '../feedback/toasts.svelte';
 import * as api from '../api/catalog';
 import type { ProductRow, SearchResult, StaleList, Summary } from '../api/catalog';
 import type { ErrorCode } from '../i18n/en';
@@ -95,12 +97,18 @@ export class PricesState {
     if (r.ok) {
       this.stale = r.value;
       await this.loadSummary();
+    } else {
+      toasts.error(en.errors[r.code]);
     }
   }
 
   async markChecked(id: string): Promise<void> {
     const r = await api.markChecked(id);
-    if (r.ok) await this.refresh();
-    else this.failure = r.code;
+    if (r.ok) {
+      toasts.success(en.product.checkedToast(r.value.row.name));
+      await this.refresh();
+    } else {
+      toasts.error(en.errors[r.code]);
+    }
   }
 }

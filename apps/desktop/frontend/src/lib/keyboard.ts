@@ -1,11 +1,17 @@
 // The global keyboard map from DESIGN.md §9, as a pure function so it can
 // be tested without a DOM.
 
-export type Tab = 'prices' | 'khata';
+export type Tab = 'prices' | 'khata' | 'settings';
 
+/** The tabs Alt+1, Alt+2… open, in sidebar order. Settings is owner-only
+ * and sits apart in the sidebar. */
 export const TABS: readonly Tab[] = ['prices', 'khata'];
 
-export type Shortcut = { kind: 'focusSearch' } | { kind: 'switchTab'; tab: Tab };
+export type Shortcut =
+  | { kind: 'focusSearch' }
+  | { kind: 'switchTab'; tab: Tab }
+  | { kind: 'quickEntry' }
+  | { kind: 'lock' };
 
 export interface KeyLike {
   key: string;
@@ -18,6 +24,12 @@ export interface KeyLike {
 }
 
 export function shortcutFor(e: KeyLike): Shortcut | null {
+  if (e.key === 'F2' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    return { kind: 'quickEntry' };
+  }
+  if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'l') {
+    return { kind: 'lock' };
+  }
   if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
     return { kind: 'focusSearch' };
   }

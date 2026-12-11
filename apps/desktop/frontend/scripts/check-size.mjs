@@ -1,30 +1,47 @@
 // Fails when the built frontend is over the AGENTS.md §6.1 budgets:
-// JS ≤ 60 KB gzip, CSS ≤ 12 KB gzip. Run after `npm run build`.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+// JS loaded at start ≤ 60 KB gzip and all JS ≤ 120 KB gzip; CSS ≤ 12 KB
+// gzip in all. "At start" is the entry chunk and everything it imports
+// statically, read from Vite's manifest; screens off the first view are
+// code-split (§6.3) and load on demand. Run after `npm run build`.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const budgets = { '.js': 60 * 1024, '.css': 12 * 1024 };
-const totals = { '.js': 0, '.css': 0 };
+const KB = 1024;
+const gz = (path) => gzipSync(readFileSync(path), { level: 9 }).length;
 
-function walk(dir) {
+function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) {
-      walk(path);
-      continue;
-    }
-    const ext = Object.keys(budgets).find((e) => name.endsWith(e));
-    if (ext) totals[ext] += gzipSync(readFileSync(path), { level: 9 }).length;
+    if (statSync(path).isDirectory()) walk(path, out);
+    else out.push(path);
   }
+  return out;
 }
 
-walk('dist');
+const files = walk('dist');
+const total = (ext) => files.filter((f) => f.endsWith(ext)).reduce((n, f) => n + gz(f), 0);
+
+const manifest = JSON.parse(readFileSync('dist/.vite/manifest.json', 'utf8'));
+const entry = Object.keys(manifest).find((k) => manifest[k].isEntry);
+const seen = new Set();
+function initial(key) {
+  if (seen.has(key)) return;
+  seen.add(key);
+  for (const dep of manifest[key].imports ?? []) initial(dep);
+}
+initial(entry);
+const startJs = [...seen].reduce((n, k) => n + gz(join('dist', manifest[k].file)), 0);
+
+const checks = [
+  ['JS at start', startJs, 60 * KB],
+  ['JS in all', total('.js'), 120 * KB],
+  ['CSS in all', total('.css'), 12 * KB],
+];
 let failed = false;
-for (const [ext, limit] of Object.entries(budgets)) {
-  const kb = (totals[ext] / 1024).toFixed(1);
-  const ok = totals[ext] <= limit;
+for (const [name, bytes, limit] of checks) {
+  const ok = bytes <= limit;
   failed ||= !ok;
-  console.log(`${ext.slice(1).toUpperCase()} gzip: ${kb} KB (budget ${limit / 1024} KB) ${ok ? 'ok' : 'OVER'}`);
+  console.log(`${name} gzip: ${(bytes / KB).toFixed(1)} KB (budget ${limit / KB} KB) ${ok ? 'ok' : 'OVER'}`);
 }
 process.exit(failed ? 1 : 0);

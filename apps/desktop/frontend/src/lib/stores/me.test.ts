@@ -1,16 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
-
-const me = vi.fn();
-vi.mock('../api/app', () => ({ me }));
-const { me: store } = await import('./me.svelte');
+import { describe, expect, it } from 'vitest';
+import { me } from './me.svelte';
 
 describe('me store', () => {
-  it('loads the signed-in person and keeps the last good value on failure', async () => {
-    me.mockResolvedValueOnce({ ok: true, value: { name: 'Owner', role: 'owner' } });
-    await store.load();
-    expect(store.isOwner).toBe(true);
-    me.mockResolvedValueOnce({ ok: false, code: 'internal', fields: {}, importError: null });
-    await store.load();
-    expect(store.name).toBe('Owner');
+  it('holds who is signed in and clears on lock', () => {
+    me.set({ id: 'p1', name: 'Ramesh', role: 'owner' });
+    expect(me.isOwner).toBe(true);
+    expect(me.name).toBe('Ramesh');
+    me.set({ id: 'p2', name: 'Sunil', role: 'helper' });
+    expect(me.isOwner).toBe(false);
+    me.set(null);
+    expect(me.id).toBe('');
+    expect(me.name).toBe('');
   });
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { importProducts, previewImport, type ImportPreview, type ImportRow, type ImportSummary } from '../api/catalog';
+  import { importProducts, previewImport, type ImportPreview, type ImportRow } from '../api/catalog';
   import type { Failure } from '../api/result';
+  import { toasts } from '../feedback/toasts.svelte';
   import { en, fieldMessage } from '../i18n/en';
   import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
@@ -14,7 +15,6 @@
 
   let text = '';
   let preview = $state<ImportPreview | null>(null);
-  let summary = $state<ImportSummary | null>(null);
   let problem = $state('');
   let busy = $state(false);
 
@@ -44,8 +44,9 @@
     const r = await importProducts(text);
     busy = false;
     if (r.ok) {
-      summary = r.value;
+      toasts.success(en.import.doneTitle, en.import.done(r.value.new, r.value.updated, r.value.skipped));
       onimported();
+      onclose();
     } else {
       problem = message(r);
     }
@@ -59,45 +60,40 @@
 </script>
 
 <Dialog title={en.import.title} {onclose}>
-  {#if summary}
-    <p role="status">{en.import.done(summary.new, summary.updated, summary.skipped)}</p>
-    <div class="actions"><Button variant="primary" onclick={onclose}>{en.import.close}</Button></div>
-  {:else}
-    <p class="intro">{en.import.intro}</p>
-    <label class="file">
-      {en.import.choose}
-      <input type="file" accept=".csv,text/csv" {onchange} disabled={busy} />
-    </label>
-    <p class="problem" role="alert">{problem}</p>
-    {#if preview}
-      <p>{en.import.summary(preview.new, preview.updated, preview.unchanged, preview.invalid)}</p>
-      {#if preview.ignoredColumns.length > 0}<p class="muted">{en.import.ignored(preview.ignoredColumns.join(', '))}</p>{/if}
-      <div class="table">
-        <table>
-          <thead>
-            <tr><th>{en.import.line}</th><th>{en.import.product}</th><th>{en.import.price}</th><th>{en.import.status}</th></tr>
-          </thead>
-          <tbody>
-            {#each preview.rows as r (r.line)}
-              <tr class:invalid={r.status === 'invalid'}>
-                <td>{r.line}</td>
-                <td>{r.name} <span class="muted">{r.size}</span></td>
-                <td class="num">{r.oldPrice && r.status === 'update' ? `${r.oldPrice} → ` : ''}{r.price}</td>
-                <td>{en.import.statuses[r.status] ?? r.status}{#if r.errors.length}: {rowProblem(r)}{/if}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-      {#if toSave === 0}<p class="muted">{en.import.nothing}</p>{/if}
-    {/if}
-    <div class="actions">
-      <Button onclick={onclose}>{en.import.cancel}</Button>
-      {#if preview && toSave > 0}
-        <Button variant="primary" disabled={busy} onclick={save}>{en.import.importButton(toSave)}</Button>
-      {/if}
+  <p class="intro">{en.import.intro}</p>
+  <label class="file">
+    {en.import.choose}
+    <input type="file" accept=".csv,text/csv" {onchange} disabled={busy} />
+  </label>
+  <p class="problem" role="alert">{problem}</p>
+  {#if preview}
+    <p>{en.import.summary(preview.new, preview.updated, preview.unchanged, preview.invalid)}</p>
+    {#if preview.ignoredColumns.length > 0}<p class="muted">{en.import.ignored(preview.ignoredColumns.join(', '))}</p>{/if}
+    <div class="table">
+      <table>
+        <thead>
+          <tr><th>{en.import.line}</th><th>{en.import.product}</th><th>{en.import.price}</th><th>{en.import.status}</th></tr>
+        </thead>
+        <tbody>
+          {#each preview.rows as r (r.line)}
+            <tr class:invalid={r.status === 'invalid'}>
+              <td>{r.line}</td>
+              <td>{r.name} <span class="muted">{r.size}</span></td>
+              <td class="num">{r.oldPrice && r.status === 'update' ? `${r.oldPrice} → ` : ''}{r.price}</td>
+              <td>{en.import.statuses[r.status] ?? r.status}{#if r.errors.length}: {rowProblem(r)}{/if}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
     </div>
+    {#if toSave === 0}<p class="muted">{en.import.nothing}</p>{/if}
   {/if}
+  <div class="actions">
+    <Button onclick={onclose}>{en.import.cancel}</Button>
+    {#if preview && toSave > 0}
+      <Button variant="primary" disabled={busy} onclick={save}>{en.import.importButton(toSave)}</Button>
+    {/if}
+  </div>
 </Dialog>
 
 <style>

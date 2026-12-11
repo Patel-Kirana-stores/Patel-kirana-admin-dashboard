@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { dialogs } from '../feedback/dialogs.svelte';
+import { toasts } from '../feedback/toasts.svelte';
 import { detail, fail } from '../test/fixtures';
 
 const api = { product: vi.fn(), save: vi.fn(), markChecked: vi.fn() };
@@ -9,6 +11,8 @@ const { default: ProductPanel } = await import('./ProductPanel.svelte');
 
 beforeEach(() => {
   vi.resetAllMocks();
+  toasts.clear();
+  while (dialogs.current) dialogs.cancel();
   api.product.mockResolvedValue({ ok: true, value: detail('p1') });
 });
 
@@ -40,7 +44,7 @@ describe('ProductPanel', () => {
     api.save.mockResolvedValueOnce({ ok: true, value: detail('p9', { name: 'namak' }) });
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(screen.getByText('Saved.')).toBeInTheDocument();
+      expect(toasts.items.at(-1)).toMatchObject({ tone: 'success', text: 'namak added' });
     });
     expect(onchanged).toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Edit product' })).toBeInTheDocument();
@@ -54,15 +58,21 @@ describe('ProductPanel', () => {
     });
     await fireEvent.input(screen.getByLabelText('Selling price'), { target: { value: '31' } });
     await fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.getByText('Discard unsaved changes?')).toBeInTheDocument();
-    await fireEvent.keyDown(window, { key: 'Escape' }); // Esc again keeps editing
-    expect(screen.queryByText('Discard unsaved changes?')).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(dialogs.current?.title).toBe('Discard unsaved changes?');
+    await fireEvent.keyDown(window, { key: 'Escape' }); // the open dialog owns Esc
+    dialogs.cancel(); // Keep editing
+    await waitFor(() => {
+      expect(dialogs.current).toBeNull();
+    });
     expect(onclose).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(onclose).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(dialogs.current).not.toBeNull();
+    });
+    dialogs.answer({ ok: true, reason: '', pin: '' });
+    await waitFor(() => {
+      expect(onclose).toHaveBeenCalledOnce();
+    });
   });
 
   it('closes at once when nothing changed, and marks prices checked', async () => {
@@ -74,9 +84,11 @@ describe('ProductPanel', () => {
     api.markChecked.mockResolvedValue({ ok: true, value: detail('p1') });
     await fireEvent.click(screen.getByRole('button', { name: 'Mark price checked' }));
     await waitFor(() => {
-      expect(screen.getByText('Price marked as checked.')).toBeInTheDocument();
+      expect(toasts.items.at(-1)?.tone).toBe('success');
     });
     await fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onclose).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(onclose).toHaveBeenCalledOnce();
+    });
   });
 });

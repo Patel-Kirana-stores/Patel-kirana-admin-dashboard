@@ -4,7 +4,7 @@
 </script>
 
 <div class="logo">
-  <img src={mark} alt={en.brand} width="32" height="32" />
+  <img src={mark} alt={en.brand} width="36" height="36" />
   <p class="wordmark" aria-hidden="true"><span class="name">{en.brandName}</span> <span class="tag">{en.brandTag}</span></p>
 </div>
 

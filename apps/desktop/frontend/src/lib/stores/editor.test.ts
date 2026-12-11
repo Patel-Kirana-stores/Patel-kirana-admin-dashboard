@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { dialogs } from '../feedback/dialogs.svelte';
+import { toasts } from '../feedback/toasts.svelte';
 import { detail, fail } from '../test/fixtures';
 
 const api = { product: vi.fn(), save: vi.fn(), markChecked: vi.fn() };
@@ -6,48 +8,59 @@ vi.mock('../api/catalog', async (orig) => ({ ...(await orig<typeof import('../ap
 
 const { ProductEditor } = await import('./editor.svelte');
 
+const last = () => toasts.items[toasts.items.length - 1];
+
 beforeEach(() => {
   vi.resetAllMocks();
+  toasts.clear();
+  while (dialogs.current) dialogs.cancel();
 });
 
 describe('ProductEditor', () => {
-  it('starts a new product from the searched name and tracks unsaved changes', async () => {
+  it('starts a new product from the searched name and asks before discarding changes', async () => {
     const ed = new ProductEditor(vi.fn());
     await ed.open('', 'namak');
     expect(ed.form.name).toBe('namak');
     expect(ed.dirty).toBe(false);
+    expect(await ed.requestClose()).toBe(true);
     ed.form.selling = '28';
     expect(ed.dirty).toBe(true);
-    expect(ed.requestClose()).toBe(false);
-    expect(ed.confirmDiscard).toBe(true);
+    const keep = ed.requestClose();
+    expect(dialogs.current?.title).toBe('Discard unsaved changes?');
+    dialogs.cancel();
+    expect(await keep).toBe(false);
+    const discard = ed.requestClose();
+    dialogs.answer({ ok: true, reason: '', pin: '' });
+    expect(await discard).toBe(true);
   });
 
-  it('loads, saves and reports success', async () => {
+  it('loads, saves and shows a success toast', async () => {
     const changed = vi.fn();
     const ed = new ProductEditor(changed);
     api.product.mockResolvedValue({ ok: true, value: detail('p1') });
     await ed.open('p1');
     expect(ed.form.selling).toBe('28');
-    expect(ed.requestClose()).toBe(true);
     ed.form.selling = '30';
     api.save.mockResolvedValue({ ok: true, value: detail('p1', { selling: '30' }) });
-    await ed.save();
+    expect(await ed.save()).toBe(true);
     expect(api.save).toHaveBeenCalledWith('p1', expect.objectContaining({ selling: '30' }));
-    expect(ed.status).toBe('Saved.');
+    expect(last()?.tone).toBe('success');
+    expect(last()?.text).toContain('Tata Salt');
     expect(ed.dirty).toBe(false);
     expect(changed).toHaveBeenCalled();
   });
 
-  it('shows field errors from Go', async () => {
+  it('shows field errors from Go and an error toast', async () => {
     const ed = new ProductEditor(vi.fn());
     await ed.open('');
     api.save.mockResolvedValue(fail('validation', { selling: 'required' }));
-    await ed.save();
+    expect(await ed.save()).toBe(false);
     expect(ed.errors).toEqual({ selling: 'required' });
-    expect(ed.status).toBe('Some fields need fixing.');
+    expect(last()?.tone).toBe('error');
+    expect(last()?.text).toBe('Some fields need fixing.');
   });
 
-  it('marks the price checked', async () => {
+  it('marks the price checked, and reports a refusal', async () => {
     const changed = vi.fn();
     const ed = new ProductEditor(changed);
     await ed.markChecked(); // nothing open yet
@@ -56,17 +69,17 @@ describe('ProductEditor', () => {
     await ed.open('p1');
     api.markChecked.mockResolvedValue({ ok: true, value: detail('p1') });
     await ed.markChecked();
-    expect(ed.status).toBe('Price marked as checked.');
+    expect(last()?.tone).toBe('success');
     expect(changed).toHaveBeenCalled();
     api.markChecked.mockResolvedValue(fail('forbidden'));
     await ed.markChecked();
-    expect(ed.status).toBe('Only the owner can do this.');
+    expect(last()?.text).toBe('Only the owner can do this.');
   });
 
   it('reports a product that is gone', async () => {
     const ed = new ProductEditor(vi.fn());
     api.product.mockResolvedValue(fail('not_found'));
     await ed.open('gone');
-    expect(ed.status).toBe('That product no longer exists.');
+    expect(last()?.text).toBe('That item no longer exists.');
   });
 });

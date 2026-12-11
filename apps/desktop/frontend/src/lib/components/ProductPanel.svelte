@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { dialogs } from '../feedback/dialogs.svelte';
   import { en } from '../i18n/en';
   import { ProductEditor } from '../stores/editor.svelte';
   import Button from './Button.svelte';
@@ -27,15 +28,15 @@
     void ed.open(id, name).then(() => nameInput?.focus());
   });
 
-  function close(): void {
-    if (ed.requestClose()) onclose();
+  async function close(): Promise<void> {
+    if (await ed.requestClose()) onclose();
   }
 
   function onkeydown(e: KeyboardEvent): void {
+    if (dialogs.current) return; // the dialog owns Esc while it is open
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (ed.confirmDiscard) ed.confirmDiscard = false;
-      else close();
+      void close();
     } else if (e.ctrlKey && e.key.toLowerCase() === 's') {
       e.preventDefault();
       void ed.save();
@@ -48,24 +49,18 @@
 <aside class="panel" aria-labelledby={titleId}>
   <header>
     <h2 id={titleId}>{ed.id ? en.product.editTitle : en.product.newTitle}</h2>
-    <Button variant="ghost" aria-label={en.product.close} onclick={close}>×</Button>
+    <Button variant="ghost" aria-label={en.product.close} onclick={() => void close()}>×</Button>
   </header>
   <div class="body">
     <ProductFields bind:form={ed.form} errors={ed.errors} bind:nameInput />
     {#if ed.detail}<PriceHistory rows={ed.detail.history} />{/if}
   </div>
   <footer>
-    {#if ed.confirmDiscard}
-      <span class="question">{en.product.discardQuestion}</span>
-      <Button variant="danger" onclick={onclose}>{en.product.discard}</Button>
-      <Button onclick={() => (ed.confirmDiscard = false)}>{en.product.keepEditing}</Button>
-    {:else}
-      <Button variant="primary" disabled={ed.busy} onclick={() => ed.save()}>{en.product.save}</Button>
-      {#if ed.id}
-        <Button disabled={ed.busy} onclick={() => ed.markChecked()}>{en.product.markChecked}</Button>
-      {/if}
+    <Button variant="primary" disabled={ed.busy} onclick={() => ed.save()}>{en.product.save}</Button>
+    {#if ed.id}
+      <Button disabled={ed.busy} onclick={() => ed.markChecked()}>{en.product.markChecked}</Button>
     {/if}
-    <p class="status" aria-live="polite">{ed.status}</p>
+    <span class="hint">{en.product.saveHint}</span>
   </footer>
 </aside>
 
@@ -124,15 +119,9 @@
     border-top: var(--border-width) solid var(--border);
   }
 
-  .question {
-    font-weight: var(--weight-strong);
-  }
-
-  .status {
-    flex-basis: 100%;
-    min-height: var(--space-5);
-    margin: 0;
+  .hint {
+    margin-left: auto;
     font: var(--type-label);
-    color: var(--text-secondary);
+    color: var(--text-muted);
   }
 </style>

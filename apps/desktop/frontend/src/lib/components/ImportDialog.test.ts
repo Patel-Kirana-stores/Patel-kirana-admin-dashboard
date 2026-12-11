@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toasts } from '../feedback/toasts.svelte';
 
 const api = { previewImport: vi.fn(), importProducts: vi.fn() };
 vi.mock('../api/catalog', () => api);
@@ -45,11 +46,10 @@ describe('ImportDialog', () => {
     expect(screen.getByText(/Same product as row 2/)).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Import 2 products' }));
     await waitFor(() => {
-      expect(screen.getByText('Imported: 1 new, 1 updated, 2 skipped.')).toBeInTheDocument();
+      expect(onimported).toHaveBeenCalled();
     });
-    expect(onimported).toHaveBeenCalled();
-    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onclose).toHaveBeenCalled();
+    expect(toasts.items.at(-1)).toMatchObject({ tone: 'success', text: 'Products imported', detail: '1 new, 1 updated, 2 skipped' });
   });
 
   it('explains a refused file, with the row', async () => {

@@ -1,8 +1,14 @@
 // Who is signed in, as Go reports it. The UI uses it only to show or hide
 // owner controls; Go checks the role on every call regardless.
-import { me as fetchMe } from '../api/app';
+/** Person is who signed in, as Go names them. */
+export interface Person {
+  id: string;
+  name: string;
+  role: string;
+}
 
 class MeStore {
+  id = $state('');
   name = $state('');
   role = $state('');
 
@@ -10,12 +16,10 @@ class MeStore {
     return this.role === 'owner';
   }
 
-  async load(): Promise<void> {
-    const r = await fetchMe();
-    if (r.ok) {
-      this.name = r.value.name;
-      this.role = r.value.role;
-    }
+  set(m: Person | null): void {
+    this.id = m?.id ?? '';
+    this.name = m?.name ?? '';
+    this.role = m?.role ?? '';
   }
 }
 

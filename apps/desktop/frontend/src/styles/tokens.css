@@ -3,22 +3,22 @@
  * Components use these variables only: no hard-coded colours or sizes.
  */
 :root {
-  /* §3 Brand brown: 700 is the brand colour (white on it ≈ 11:1). Used sparingly:
-     primary buttons, the selected nav item, the logo. Everything else is neutral. */
-  --brand-900: #2a180e;
-  --brand-800: #3f2617;
-  --brand-700: #55331f;
-  --brand-600: #6b4631;
-  --brand-500: #8a6650;
-  --brand-300: #cdb9aa;
-  --brand-200: #e4d8ce;
-  --brand-100: #f2ece7;
-  --brand-50: #f9f6f3;
+  /* §3 Brand brown: 700 is the brand colour, a very dark coffee (white on it ≈ 14:1).
+     Used for primary buttons, the selected nav item, the logo, figures that matter. */
+  --brand-900: #160c06;
+  --brand-800: #24150c;
+  --brand-700: #3d2416;
+  --brand-600: #563421;
+  --brand-500: #7a5640;
+  --brand-300: #c4ad9d;
+  --brand-200: #e0d2c7;
+  --brand-100: #efe7e0;
+  --brand-50: #f8f4f0;
 
   /* §3 Roles */
   --primary: var(--brand-700);
-  --primary-hover: var(--brand-800);
-  --primary-active: var(--brand-900);
+  --primary-hover: var(--brand-600); /* a dark brand lightens on hover */
+  --primary-active: var(--brand-800);
   --surface: #ffffff;
   --surface-sunken: #f7f6f4; /* sidebar, table header */
   --surface-hover: #f3f2f0; /* row and nav hover */
@@ -39,15 +39,26 @@
   --info: #1d4f91;
   --info-bg: #e8f0fb;
 
+  /* §7 Toasts: dark brand surface so they stand out over any screen */
+  --toast-bg: var(--brand-800);
+  --toast-muted: #d6cbc2;
+  --toast-action: #f3d9b5;
+  --toast-hover: rgb(255 255 255 / 0.1);
+  --toast-success: #6ee7a0;
+  --toast-error: #fca5a5;
+  --toast-warning: #fcd34d;
+  --toast-info: #a5c8fd;
+
   /* §4 Typography: system fonts only; Nirmala UI covers Indian scripts */
   --font-ui: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
   --font-num: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --type-amount: 600 28px/34px var(--font-display);
-  --type-page-title: 600 22px/28px var(--font-display);
+  --type-balance: 700 36px/44px var(--font-display);
+  --type-page-title: 600 26px/32px var(--font-display);
   --type-title: 600 20px/28px var(--font-display);
-  --type-metric: 600 22px/28px var(--font-display);
-  --type-wordmark: 600 15px/20px var(--font-ui);
+  --type-metric: 600 26px/32px var(--font-display);
+  --type-wordmark: 700 16px/20px var(--font-ui);
   --type-heading: 600 16px/24px var(--font-ui);
   --type-body: 400 15px/22px var(--font-ui);
   --type-label: 400 13px/18px var(--font-ui);
@@ -76,7 +87,7 @@
 
   /* §5 Sizes */
   --sidebar-width: 232px;
-  --logo-size: 32px;
+  --logo-size: 36px;
   --avatar-size: 28px;
   --nav-item-height: 36px;
   --control-height: 40px;
@@ -85,8 +96,15 @@
   --target-min: 36px;
   --content-max: 1280px;
   --khata-list-width: 360px;
+  --unlock-width: 420px;
+  --pin-key: 56px;
+  --pin-dot: 12px;
+  --chip-height: 32px;
+  --amount-width: 220px;
   --panel-width: 440px;
   --dialog-width: 720px;
+  --dialog-width-small: 460px;
+  --toast-width: 380px;
   --icon-row: 18px;
   --icon-nav: 20px;
   --nav-marker: 2px; /* highlighted table row */
@@ -97,7 +115,7 @@
   /* §10 Focus ring: 2 px brand with a 2 px white offset */
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
   /* text fields: the border turns brand and a soft halo replaces the offset ring */
-  --focus-ring-field: 0 0 0 3px rgb(85 51 31 / 0.16);
+  --focus-ring-field: 0 0 0 3px rgb(61 36 22 / 0.16);
 
   /* §8 Motion */
   --motion-fast: 120ms;

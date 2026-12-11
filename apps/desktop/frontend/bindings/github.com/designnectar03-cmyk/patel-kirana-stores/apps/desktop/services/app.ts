@@ -23,7 +23,7 @@ export function Info(): $CancellablePromise<$models.AppInfo> {
 }
 
 /**
- * Me returns the signed-in person.
+ * Me returns the signed-in person, or the locked error.
  */
 export function Me(): $CancellablePromise<$models.Me> {
     return $Call.ByID(3553315154);

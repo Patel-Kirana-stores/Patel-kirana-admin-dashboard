@@ -54,11 +54,11 @@ describe('catalog wrappers', () => {
   it('pass field errors and import details through', async () => {
     Catalog.Save.mockRejectedValue(goError({ code: 'validation', fields: [{ field: 'selling', code: 'above_mrp' }, { field: 'selling', code: 'x' }, 7, { field: 1 }] }));
     await expect(api.save('', api.emptyForm())).resolves.toEqual({
-      ok: false, code: 'validation', fields: { selling: 'above_mrp' }, importError: null,
+      ok: false, code: 'validation', fields: { selling: 'above_mrp' }, importError: null, rule: '', wait: 0,
     });
     Catalog.PreviewImport.mockRejectedValue(goError({ code: 'import', import: 'bad_csv', line: 4 }));
     await expect(api.previewImport('x')).resolves.toMatchObject({ ok: false, code: 'import', importError: { code: 'bad_csv', line: 4, column: '' } });
     Catalog.Search.mockRejectedValue(new Error('network'));
-    await expect(api.search('x')).resolves.toEqual({ ok: false, code: 'internal', fields: {}, importError: null });
+    await expect(api.search('x')).resolves.toEqual({ ok: false, code: 'internal', fields: {}, importError: null, rule: '', wait: 0 });
   });
 });

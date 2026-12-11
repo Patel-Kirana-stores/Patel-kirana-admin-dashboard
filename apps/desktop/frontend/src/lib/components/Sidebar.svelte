@@ -11,11 +11,13 @@
     pendingUploads: number;
     person: string;
     role: string;
+    onquick: () => void;
+    onlock: () => void;
   }
 
-  let { active, onselect, pendingUploads, person, role }: Props = $props();
+  let { active, onselect, pendingUploads, person, role, onquick, onlock }: Props = $props();
 
-  const ICONS: Record<Tab, IconName> = { prices: 'tag', khata: 'notebook' };
+  const ICONS: Record<Tab, IconName> = { prices: 'tag', khata: 'notebook', settings: 'settings' };
 </script>
 
 <aside class="sidebar">
@@ -36,7 +38,27 @@
         <kbd aria-hidden="true">{en.nav.shortcut(i + 1)}</kbd>
       </button>
     {/each}
+    {#if role === 'owner'}
+      <button
+        type="button"
+        class="item"
+        class:active={active === 'settings'}
+        aria-current={active === 'settings' ? 'page' : undefined}
+        onclick={() => {
+          onselect('settings');
+        }}
+      >
+        <Icon name={ICONS.settings} size="nav" />
+        <span class="label">{en.nav.settings}</span>
+      </button>
+    {/if}
   </nav>
+
+  <button type="button" class="quick" onclick={onquick}>
+    <Icon name="bolt" />
+    <span class="label">{en.nav.quickEntry}</span>
+    <kbd class="shown" aria-hidden="true">{en.nav.quickEntryKey}</kbd>
+  </button>
 
   <div class="foot">
     <div class="sync" class:waiting={pendingUploads > 0} role="status">
@@ -49,10 +71,13 @@
     {#if person}
       <div class="person">
         <span class="avatar" aria-hidden="true">{person.slice(0, 1).toUpperCase()}</span>
-        <div>
+        <div class="grow">
           <p class="strong">{person}</p>
           <p class="hint">{en.shell.roles[role] ?? role}</p>
         </div>
+        <button type="button" class="lock" title="{en.nav.lock} ({en.nav.lockKey})" aria-label="{en.nav.lock} ({en.nav.lockKey})" onclick={onlock}>
+          <Icon name="lock" />
+        </button>
       </div>
     {/if}
   </div>
@@ -105,13 +130,63 @@
   }
 
   .item.active {
-    background: var(--surface-selected);
-    color: var(--primary);
+    background: var(--primary);
+    color: var(--text-on-brand);
     font-weight: var(--weight-strong);
+  }
+
+  .item.active kbd {
+    color: var(--brand-200);
   }
 
   .label {
     flex: 1;
+  }
+
+  .quick {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: var(--nav-item-height);
+    margin: 0 var(--space-1);
+    padding: 0 var(--space-3);
+    border: var(--border-width) solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-primary);
+    font-weight: var(--weight-medium);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .quick:hover {
+    background: var(--surface-hover);
+  }
+
+  kbd.shown {
+    visibility: visible;
+  }
+
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .lock {
+    display: grid;
+    place-items: center;
+    width: var(--target-min);
+    height: var(--target-min);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .lock:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
   }
 
   kbd {

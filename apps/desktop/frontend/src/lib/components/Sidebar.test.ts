@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import Sidebar from './Sidebar.svelte';
 
-const base = { active: 'prices' as const, onselect: vi.fn(), pendingUploads: 0, person: 'Ramesh', role: 'owner' };
+const base = { active: 'prices' as const, onselect: vi.fn(), pendingUploads: 0, person: 'Ramesh', role: 'owner', onquick: vi.fn(), onlock: vi.fn() };
 
 describe('Sidebar', () => {
   it('shows the logo, the person and where the data is', () => {
@@ -26,5 +26,23 @@ describe('Sidebar', () => {
     render(Sidebar, { ...base, pendingUploads: 3, person: '' });
     expect(screen.getByRole('status')).toHaveTextContent('3 changes to upload Cloud sync is not set up yet');
     expect(screen.queryByText('Owner')).toBeNull();
+  });
+});
+
+describe('Sidebar owner tools', () => {
+  it('shows Settings only to the owner and reports quick entry and lock', async () => {
+    const onquick = vi.fn();
+    const onlock = vi.fn();
+    const onselect = vi.fn();
+    const { unmount } = render(Sidebar, { ...base, onquick, onlock, onselect });
+    await fireEvent.click(screen.getByRole('button', { name: /^Settings/ }));
+    expect(onselect).toHaveBeenCalledWith('settings');
+    await fireEvent.click(screen.getByRole('button', { name: /Quick entry/ }));
+    expect(onquick).toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('button', { name: /Lock/ }));
+    expect(onlock).toHaveBeenCalled();
+    unmount();
+    render(Sidebar, { ...base, role: 'helper' });
+    expect(screen.queryByRole('button', { name: /^Settings/ })).toBeNull();
   });
 });

@@ -1,6 +1,9 @@
 // Builders for frontend tests.
 import type { ProductDetail, ProductForm, ProductRow } from '../api/catalog';
 import type { Failure } from '../api/result';
+import type { CustomerDetail, CustomerRow, EntrySaved, LedgerLine, Overview } from '../api/khata';
+import type { PersonRow } from '../api/people';
+import type { Role } from '../../../bindings/github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth';
 
 export function row(id: string, name: string, extra: Partial<ProductRow> = {}): ProductRow {
   return { id, name, brand: '', size: '1 kg', price: '₹28', mrp: '', checkedDays: 3, stale: false, active: true, ...extra };
@@ -19,5 +22,46 @@ export function detail(id = 'p1', extra: Partial<ProductForm> = {}): ProductDeta
 }
 
 export function fail(code: Failure['code'], fields: Record<string, string> = {}): Failure {
-  return { ok: false, code, fields, importError: null };
+  return { ok: false, code, fields, importError: null, rule: '', wait: 0 };
+}
+
+// Khata and people builders.
+
+export function customerRow(id: string, name: string, extra: Partial<CustomerRow> = {}): CustomerRow {
+  return { id, name, phone: '', note: '', balance: '₹0', state: 'clear', dueDays: 0, overLimit: false, limit: '', active: true, ...extra };
+}
+
+export function line(id: string, extra: Partial<LedgerLine> = {}): LedgerLine {
+  return {
+    id, kind: 'udhaar', at: '2026-12-11T05:12:00Z', amount: '₹50', increase: true, note: '', by: 'Ramesh',
+    inCloud: false, reversed: false, reverses: '', balance: '₹50', state: 'due', canUndo: false, canReverse: true, ...extra,
+  };
+}
+
+export function customerDetail(id = 'c1', name = 'Ramesh Kumar', extra: Partial<CustomerDetail> = {}, rowExtra: Partial<CustomerRow> = {}): CustomerDetail {
+  return {
+    row: customerRow(id, name, { balance: '₹50', state: 'due', dueDays: 2, ...rowExtra }),
+    form: { name, phone: '', note: '', limit: '' },
+    lines: [line('e1')],
+    totalLines: 1,
+    hasOpening: false,
+    since: '2026-12-01T05:00:00Z',
+    ...extra,
+  };
+}
+
+export function entrySaved(d: CustomerDetail = customerDetail(), extra: Partial<EntrySaved> = {}): EntrySaved {
+  return { entryId: 'e9', kind: 'udhaar', amount: '₹50', customer: d, overLimit: false, canUndo: true, ...extra };
+}
+
+export function overviewOf(rows: CustomerRow[]): Overview {
+  return {
+    metrics: { due: '₹50', owing: 1, givenToday: '₹50', givenCount: 1, receivedToday: '₹0', receivedCount: 0, customers: rows.length, overLimit: 0 },
+    rows,
+    counts: { all: rows.length, dues: 1, removed: 0 },
+  };
+}
+
+export function person(id: string, name: string, role: Role, extra: Partial<PersonRow> = {}): PersonRow {
+  return { id, name, role, active: true, hasPin: true, isMe: false, ...extra };
 }

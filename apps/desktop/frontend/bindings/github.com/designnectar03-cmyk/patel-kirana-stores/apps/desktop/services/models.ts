@@ -14,6 +14,135 @@ export interface AppInfo {
 }
 
 /**
+ * AuditRow is one line of the security log.
+ */
+export interface AuditRow {
+    "at": string;
+    "who": string;
+    "event": string;
+    "detail": string;
+}
+
+/**
+ * BackupRow is one backup file.
+ */
+export interface BackupRow {
+    "name": string;
+
+    /**
+     * UTC RFC 3339
+     */
+    "at": string;
+    "size": string;
+}
+
+/**
+ * CustomerDetail is everything the customer pane shows.
+ */
+export interface CustomerDetail {
+    "row": CustomerRow;
+    "form": CustomerForm;
+    "lines": LedgerLine[] | null;
+    "totalLines": number;
+    "hasOpening": boolean;
+
+    /**
+     * when the customer was added, UTC RFC 3339
+     */
+    "since": string;
+}
+
+/**
+ * CustomerForm is a customer as the form edits it.
+ */
+export interface CustomerForm {
+    "name": string;
+    "phone": string;
+    "note": string;
+
+    /**
+     * plain rupees, "" for none
+     */
+    "limit": string;
+}
+
+/**
+ * CustomerQuery is the list's search box, filter tab and sort.
+ */
+export interface CustomerQuery {
+    "text": string;
+    "filter": string;
+    "sort": string;
+}
+
+/**
+ * CustomerRow is one line of the customer list.
+ */
+export interface CustomerRow {
+    "id": string;
+    "name": string;
+    "phone": string;
+    "note": string;
+
+    /**
+     * "₹1,240", always positive; State says which way
+     */
+    "balance": string;
+    "state": string;
+
+    /**
+     * whole days owing, when State is due
+     */
+    "dueDays": number;
+    "overLimit": boolean;
+
+    /**
+     * "" when none
+     */
+    "limit": string;
+    "active": boolean;
+}
+
+/**
+ * EntryForm is a quick entry as typed.
+ */
+export interface EntryForm {
+    "customerId": string;
+
+    /**
+     * udhaar | received
+     */
+    "kind": string;
+    "amount": string;
+    "note": string;
+}
+
+/**
+ * EntryPreview is the line under the amount box: the balance after the
+ * entry, before saving. Valid is false while the amount can't be read.
+ */
+export interface EntryPreview {
+    "valid": boolean;
+    "balance": string;
+    "state": string;
+    "overLimit": boolean;
+    "advance": boolean;
+}
+
+/**
+ * EntrySaved is what the UI needs after a khata write: the new state of
+ * the customer and enough to word the toast.
+ */
+export interface EntrySaved {
+    "entryId": string;
+    "kind": string;
+    "amount": string;
+    "customer": CustomerDetail;
+    "overLimit": boolean;
+    "canUndo": boolean;
+}
+
+/**
  * FieldIssue is one invalid field: which, and a code the UI turns into a
  * message under that field.
  */
@@ -73,12 +202,144 @@ export interface ImportSummary {
 }
 
 /**
+ * KhataMetrics is the strip above the customer list.
+ */
+export interface KhataMetrics {
+    "due": string;
+    "owing": number;
+    "givenToday": string;
+    "givenCount": number;
+    "receivedToday": string;
+    "receivedCount": number;
+    "customers": number;
+    "overLimit": number;
+}
+
+/**
+ * LedgerLine is one entry in a customer's ledger, newest first.
+ */
+export interface LedgerLine {
+    "id": string;
+    "kind": string;
+
+    /**
+     * UTC, RFC 3339; the UI shows it in IST
+     */
+    "at": string;
+    "amount": string;
+
+    /**
+     * adds to what the customer owes
+     */
+    "increase": boolean;
+    "note": string;
+    "by": string;
+    "inCloud": boolean;
+    "reversed": boolean;
+
+    /**
+     * for a reversal: the entry it cancels
+     */
+    "reverses": string;
+
+    /**
+     * running balance after this entry
+     */
+    "balance": string;
+    "state": string;
+    "canUndo": boolean;
+    "canReverse": boolean;
+}
+
+/**
+ * LockState is what the unlock screen needs: whether this is the first
+ * run, who can unlock, and who is signed in (if anyone).
+ */
+export interface LockState {
+    "needsSetup": boolean;
+    "people": PersonPick[] | null;
+    "me": Me | null;
+
+    /**
+     * minutes
+     */
+    "autoLock": number;
+}
+
+/**
  * Me is the signed-in person as the UI needs them: the UI shows owner-only
  * controls by role, but Go enforces the role on every call.
  */
 export interface Me {
+    "id": string;
     "name": string;
     "role": auth$0.Role;
+}
+
+/**
+ * OpeningForm is a balance carried over from the paper book.
+ */
+export interface OpeningForm {
+    "customerId": string;
+
+    /**
+     * the customer had paid ahead
+     */
+    "advance": boolean;
+    "amount": string;
+    "note": string;
+}
+
+/**
+ * Overview is the Khata screen's left side: metrics, tab counts and the
+ * customers matching the query.
+ */
+export interface Overview {
+    "metrics": KhataMetrics;
+    "rows": CustomerRow[] | null;
+    "counts": {"all": number, "dues": number, "removed": number};
+}
+
+/**
+ * PINForm changes a PIN. Current is needed only for your own PIN.
+ */
+export interface PINForm {
+    "personId": string;
+    "current": string;
+    "pin": string;
+    "confirm": string;
+}
+
+/**
+ * PersonForm adds a person.
+ */
+export interface PersonForm {
+    "name": string;
+    "role": auth$0.Role;
+    "pin": string;
+    "confirm": string;
+}
+
+/**
+ * PersonPick is someone on the unlock screen's picker.
+ */
+export interface PersonPick {
+    "id": string;
+    "name": string;
+    "role": auth$0.Role;
+    "hasPin": boolean;
+}
+
+/**
+ * PersonRow is one person in Settings.
+ */
+export interface PersonRow {
+    "id": string;
+    "name": string;
+    "role": auth$0.Role;
+    "active": boolean;
+    "hasPin": boolean;
+    "isMe": boolean;
 }
 
 /**
@@ -129,6 +390,16 @@ export interface ProductRow {
 }
 
 /**
+ * ReverseForm cancels an entry; it always needs an owner's PIN (PRD F3).
+ */
+export interface ReverseForm {
+    "customerId": string;
+    "entryId": string;
+    "reason": string;
+    "pin": string;
+}
+
+/**
  * SearchResult is what the Prices list shows. Mode is "results" for a
  * query, or "popular" for the empty search's list: most looked-up first,
  * then the rest by name.
@@ -141,6 +412,25 @@ export interface SearchResult {
      * products in the catalogue
      */
     "total": number;
+}
+
+/**
+ * SettingsView is everything Settings shows.
+ */
+export interface SettingsView {
+    "autoLock": number;
+    "staleDays": number;
+    "backupDir": string;
+    "backups": BackupRow[] | null;
+}
+
+/**
+ * SetupForm is the first run's owner name and PIN.
+ */
+export interface SetupForm {
+    "name": string;
+    "pin": string;
+    "confirm": string;
 }
 
 /**

@@ -2,6 +2,7 @@
   import type { Summary } from '../api/catalog';
   import { en } from '../i18n/en';
   import Metric from './Metric.svelte';
+  import MetricRow from './MetricRow.svelte';
 
   interface Props {
     summary: Summary;
@@ -15,7 +16,7 @@
   const fmt = (n: number) => n.toLocaleString('en-IN');
 </script>
 
-<section class="strip" aria-label={t.label}>
+<MetricRow label={t.label}>
   <Metric label={t.products} value={fmt(summary.products)} hint={t.productsHint(summary.inactive)} />
   <Metric
     label={t.stale}
@@ -26,16 +27,4 @@
   />
   <Metric label={t.changes} value={fmt(summary.changesWeek)} hint={t.changesHint} />
   <Metric label={t.uploads} value={fmt(pendingUploads)} hint={t.uploadsHint} />
-</section>
-
-<style>
-  /* One bordered strip split by hairlines, not four floating cards. */
-  .strip {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    overflow: hidden;
-    border: var(--border-width) solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-  }
-</style>
+</MetricRow>

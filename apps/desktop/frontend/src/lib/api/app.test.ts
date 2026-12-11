@@ -28,6 +28,6 @@ describe('appInfo', () => {
 
   it('turns a Go error into its code', async () => {
     info.mockRejectedValue(Object.assign(new Error('x'), { cause: { code: 'storage_unavailable' } }));
-    await expect(appInfo()).resolves.toEqual({ ok: false, code: 'storage_unavailable', fields: {}, importError: null });
+    await expect(appInfo()).resolves.toEqual({ ok: false, code: 'storage_unavailable', fields: {}, importError: null, rule: '', wait: 0 });
   });
 });

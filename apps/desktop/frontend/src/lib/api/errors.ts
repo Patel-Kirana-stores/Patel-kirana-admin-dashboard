@@ -28,6 +28,14 @@ export function errorMessage(err: unknown): string {
   return en.errors[errorCode(err)];
 }
 
+/** failureMessage is the sentence for a Failure, naming the rule when
+ * a business rule said no. */
+export function failureMessage(f: Failure): string {
+  if (f.code === 'rule') return en.rules[f.rule] ?? en.errors.rule;
+  if (f.code === 'pin_locked') return en.unlock.lockedFor(f.wait);
+  return en.errors[f.code];
+}
+
 function fieldsOf(raw: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!Array.isArray(raw)) return out;
@@ -58,5 +66,7 @@ export function failure(err: unknown): Failure {
     code: errorCode(err),
     fields: cause ? fieldsOf(cause.fields) : {},
     importError: cause ? importOf(cause) : null,
+    rule: typeof cause?.rule === 'string' ? cause.rule : '',
+    wait: typeof cause?.wait === 'number' ? cause.wait : 0,
   };
 }

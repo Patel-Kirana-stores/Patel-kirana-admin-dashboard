@@ -14,6 +14,8 @@ export default defineConfig({
     // The WebView2 runtime is evergreen Chromium; no legacy bundles needed.
     modulePreload: { polyfill: false },
     reportCompressedSize: true,
+    // scripts/check-size.mjs reads it to find what loads at start.
+    manifest: true,
   },
   plugins: [svelte(), wails('./bindings')],
   resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,

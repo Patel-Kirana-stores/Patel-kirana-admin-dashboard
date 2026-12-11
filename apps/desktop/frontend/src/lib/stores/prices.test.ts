@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fail, row } from '../test/fixtures';
+import { toasts } from '../feedback/toasts.svelte';
+import { detail, fail, row } from '../test/fixtures';
 
 const api = {
   search: vi.fn(),
@@ -17,6 +18,7 @@ const rows = [row('a', 'Tata Salt'), row('b', 'Tata Tea')];
 
 beforeEach(() => {
   vi.resetAllMocks();
+  toasts.clear();
   api.search.mockResolvedValue({ ok: true, value: { mode: 'results', rows, total: 2 } });
   api.stale.mockResolvedValue({ ok: true, value: { days: 30, total: 1, rows: [rows[0]] } });
   api.lookup.mockResolvedValue({ ok: true, value: undefined });
@@ -84,13 +86,14 @@ describe('PricesState', () => {
     await s.setStaleDays(7);
     expect(s.stale?.days).toBe(7);
     expect(api.summary).toHaveBeenCalledTimes(2);
-    api.markChecked.mockResolvedValue({ ok: true, value: {} });
+    api.markChecked.mockResolvedValue({ ok: true, value: detail('a') });
     await s.markChecked('a');
     expect(api.stale).toHaveBeenCalledTimes(2);
     const before = s.stale;
-    api.setStaleDays.mockResolvedValue({ ok: false, code: 'forbidden', fields: {}, importError: null });
+    api.setStaleDays.mockResolvedValue(fail('forbidden'));
     await s.setStaleDays(9);
     expect(s.stale).toBe(before);
+    expect(toasts.items.at(-1)).toMatchObject({ tone: 'error', text: 'Only the owner can do this.' });
   });
 
   it('shows failures', async () => {
@@ -100,7 +103,7 @@ describe('PricesState', () => {
     expect(s.failure).toBe('storage_unavailable');
     api.markChecked.mockResolvedValue(fail('forbidden'));
     await s.markChecked('a');
-    expect(s.failure).toBe('forbidden');
+    expect(toasts.items.at(-1)).toMatchObject({ tone: 'error', text: 'Only the owner can do this.' });
     s.navigate('Enter'); // nothing to pick
     expect(api.lookup).not.toHaveBeenCalled();
   });

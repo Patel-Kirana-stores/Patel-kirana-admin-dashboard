@@ -16,15 +16,34 @@ export interface Failure {
   /** field name → error code, for CodeValidation */
   fields: Record<string, string>;
   importError: ImportFailure | null;
+  /** for code "rule": which business rule said no */
+  rule: string;
+  /** for code "pin_locked": seconds until the next try */
+  wait: number;
 }
 
 export type Result<T> = { ok: true; value: T } | Failure;
+
+type LockedListener = () => void;
+const lockedListeners = new Set<LockedListener>();
+
+/**
+ * onLocked registers a function to run whenever Go answers "locked": the
+ * session expired while the screen still showed data. Returns an
+ * unsubscribe function.
+ */
+export function onLocked(fn: LockedListener): () => void {
+  lockedListeners.add(fn);
+  return () => lockedListeners.delete(fn);
+}
 
 /** call runs a binding and turns a rejection into a Failure. */
 export async function call<T>(fn: () => Promise<T>): Promise<Result<T>> {
   try {
     return { ok: true, value: await fn() };
   } catch (err) {
-    return failure(err);
+    const f = failure(err);
+    if (f.code === 'locked') for (const l of lockedListeners) l();
+    return f;
   }
 }

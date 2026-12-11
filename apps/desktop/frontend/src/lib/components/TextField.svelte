@@ -8,7 +8,11 @@
     hint?: string;
     /** shown inside the field, e.g. "₹" */
     prefix?: string;
-    inputmode?: 'text' | 'decimal';
+    inputmode?: 'text' | 'decimal' | 'numeric' | 'tel';
+    type?: 'text' | 'password' | 'tel';
+    placeholder?: string;
+    maxlength?: number;
+    autofocus?: boolean;
     optional?: boolean;
     input?: HTMLInputElement;
   }
@@ -20,6 +24,10 @@
     hint = '',
     prefix = '',
     inputmode = 'text',
+    type = 'text',
+    placeholder = '',
+    maxlength,
+    autofocus = false,
     optional = false,
     input = $bindable(),
   }: Props = $props();
@@ -34,12 +42,17 @@
   </label>
   <div class="control">
     {#if prefix}<span class="prefix" aria-hidden="true">{prefix}</span>{/if}
+    <!-- svelte-ignore a11y_autofocus -->
     <input
       {id}
       bind:this={input}
       bind:value
       class:prefixed={prefix !== ''}
       {inputmode}
+      {type}
+      {placeholder}
+      {maxlength}
+      {autofocus}
       autocomplete="off"
       spellcheck="false"
       aria-invalid={error ? 'true' : undefined}

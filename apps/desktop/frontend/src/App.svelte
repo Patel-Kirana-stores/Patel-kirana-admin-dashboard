@@ -1,18 +1,39 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import ConfirmDialog from './lib/components/ConfirmDialog.svelte';
   import ErrorBanner from './lib/components/ErrorBanner.svelte';
   import Sidebar from './lib/components/Sidebar.svelte';
+  import Toaster from './lib/components/Toaster.svelte';
+  import { dialogs } from './lib/feedback/dialogs.svelte';
   import { en } from './lib/i18n/en';
   import { isTextField, shortcutFor, type Tab } from './lib/keyboard';
-  import Khata from './lib/screens/Khata.svelte';
   import Prices from './lib/screens/Prices.svelte';
+  import Unlock from './lib/screens/Unlock.svelte';
   import { me } from './lib/stores/me.svelte';
   import { nav } from './lib/stores/nav.svelte';
+  import { session } from './lib/stores/session.svelte';
   import { shop } from './lib/stores/shop.svelte';
 
+  let quickOpen = $state(false);
+
+  // Off the first view, so loaded on demand (AGENTS.md §6.3).
+  const loadSetup = () => import('./lib/screens/Setup.svelte');
+  const loadKhata = () => import('./lib/screens/Khata.svelte');
+  const loadSettings = () => import('./lib/screens/Settings.svelte');
+  const loadQuick = () => import('./lib/components/QuickEntryDialog.svelte');
+
   onMount(() => {
-    void shop.load();
-    void me.load();
+    void session.load();
+  });
+
+  $effect(() => {
+    if (session.status === 'unlocked') void shop.load();
+    else quickOpen = false;
+  });
+
+  $effect(() => {
+    // A helper never lands on Settings, e.g. after an owner locks.
+    if (nav.tab === 'settings' && session.status === 'unlocked' && !me.isOwner) nav.show('prices');
   });
 
   function select(tab: Tab): void {
@@ -20,6 +41,8 @@
   }
 
   function onkeydown(e: KeyboardEvent): void {
+    session.touch();
+    if (session.status !== 'unlocked' || dialogs.current) return;
     const s = shortcutFor({
       key: e.key,
       altKey: e.altKey,
@@ -30,29 +53,54 @@
     });
     if (!s) return;
     e.preventDefault();
-    if (s.kind === 'switchTab') {
-      nav.show(s.tab);
-    } else {
-      nav.focusSearch();
-    }
+    if (s.kind === 'switchTab') nav.show(s.tab);
+    else if (s.kind === 'quickEntry') quickOpen = true;
+    else if (s.kind === 'lock') void session.lock();
+    else nav.focusSearch();
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} onpointerdown={() => { session.touch(); }} />
 
-<div class="app">
-  <Sidebar active={nav.tab} onselect={select} pendingUploads={shop.pendingUploads} person={me.name} role={me.role} />
-  <div class="main">
-    {#if shop.failure}<ErrorBanner message={en.errors[shop.failure]} />{/if}
-    <main>
-      {#if nav.tab === 'prices'}
-        <Prices />
-      {:else}
-        <Khata />
-      {/if}
-    </main>
+{#if session.status === 'setup'}
+  {#await loadSetup() then m}<m.default />{/await}
+{:else if session.status === 'locked'}
+  {#key session.people.length}<Unlock />{/key}
+{:else if session.status === 'unlocked'}
+  <div class="app">
+    <Sidebar
+      active={nav.tab}
+      onselect={select}
+      pendingUploads={shop.pendingUploads}
+      person={me.name}
+      role={me.role}
+      onquick={() => { quickOpen = true; }}
+      onlock={() => void session.lock()}
+    />
+    <div class="main">
+      {#if shop.failure}<ErrorBanner message={en.errors[shop.failure]} />{/if}
+      <main>
+        {#if nav.tab === 'prices'}
+          <Prices />
+        {:else if nav.tab === 'khata'}
+          {#await loadKhata() then m}<m.default />{/await}
+        {:else}
+          {#await loadSettings() then m}<m.default />{/await}
+        {/if}
+      </main>
+    </div>
   </div>
-</div>
+  {#if quickOpen}
+    {#await loadQuick() then m}<m.default onclose={() => { quickOpen = false; }} />{/await}
+  {/if}
+{:else if session.failure}
+  <ErrorBanner message={en.errors[session.failure]} />
+{/if}
+
+{#if dialogs.current}
+  {#key dialogs.current.id}<ConfirmDialog req={dialogs.current} />{/key}
+{/if}
+<Toaster />
 
 <style>
   .app {

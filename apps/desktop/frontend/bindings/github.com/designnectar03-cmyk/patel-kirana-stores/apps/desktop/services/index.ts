@@ -3,23 +3,50 @@
 
 import * as App from "./app.js";
 import * as Catalog from "./catalog.js";
+import * as Khata from "./khata.js";
+import * as People from "./people.js";
+import * as Settings from "./settings.js";
 export {
     App,
-    Catalog
+    Catalog,
+    Khata,
+    People,
+    Settings
 };
 
 export type {
     AppInfo,
+    AuditRow,
+    BackupRow,
+    CustomerDetail,
+    CustomerForm,
+    CustomerQuery,
+    CustomerRow,
+    EntryForm,
+    EntryPreview,
+    EntrySaved,
     FieldIssue,
     HistoryRow,
     ImportPreview,
     ImportRow,
     ImportSummary,
+    KhataMetrics,
+    LedgerLine,
+    LockState,
     Me,
+    OpeningForm,
+    Overview,
+    PINForm,
+    PersonForm,
+    PersonPick,
+    PersonRow,
     ProductDetail,
     ProductForm,
     ProductRow,
+    ReverseForm,
     SearchResult,
+    SettingsView,
+    SetupForm,
     StaleList,
     Summary
 } from "./models.js";
