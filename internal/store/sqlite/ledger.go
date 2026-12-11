@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ledger"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/money"
@@ -20,14 +21,17 @@ const timeLayout = sync.TimeLayout
 func formatTime(t time.Time) string { return t.UTC().Format(timeLayout) }
 
 // StoredEntry is a ledger entry as read back, with its sync state.
-type StoredEntry struct {
-	ledger.Entry
-	InCloud bool // the server has acknowledged it
-}
+type StoredEntry = ledger.Record
 
 // AppendEntry saves a validated entry and its outbox operation in one
 // transaction (AGENTS.md §4 rule 3): either both exist or neither does.
 func (db *DB) AppendEntry(ctx context.Context, e ledger.Entry, op ids.OpID) error {
+	return db.AppendEntryAudited(ctx, e, op, nil)
+}
+
+// AppendEntryAudited is AppendEntry with an audit row (a reversal or an
+// undo) written in the same transaction.
+func (db *DB) AppendEntryAudited(ctx context.Context, e ledger.Entry, op ids.OpID, audit *auth.AuditEvent) error {
 	payload, err := json.Marshal(sync.PayloadFromEntry(e))
 	if err != nil {
 		return fmt.Errorf("encode entry %s: %w", e.ID, err)
@@ -62,6 +66,9 @@ func (db *DB) AppendEntry(ctx context.Context, e ledger.Entry, op ids.OpID) erro
 		}); err != nil {
 			return fmt.Errorf("insert outbox: %w", err)
 		}
+		if audit != nil {
+			return insertAudit(ctx, q, audit)
+		}
 		return nil
 	})
 	if err != nil {
@@ -85,7 +92,7 @@ func (db *DB) Entries(ctx context.Context, store ids.StoreID, customer ids.Custo
 		if err != nil {
 			return nil, fmt.Errorf("read entry %s: %w", rows[i].ID, err)
 		}
-		out = append(out, StoredEntry{Entry: e, InCloud: rows[i].SyncedSeq.Valid})
+		out = append(out, ledger.Record{Entry: e, InCloud: rows[i].SyncedSeq.Valid})
 	}
 	return out, nil
 }

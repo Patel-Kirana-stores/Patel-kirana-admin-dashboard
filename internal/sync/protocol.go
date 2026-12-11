@@ -3,7 +3,9 @@
 package sync
 
 import (
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/catalog"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/customers"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ledger"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/money"
@@ -153,4 +155,55 @@ func optPaise(p money.Paise) *money.Paise {
 		return nil
 	}
 	return &p
+}
+
+// CustomerPayload is a customer as it travels to the server, upserted with
+// last-write-wins.
+type CustomerPayload struct {
+	ID               ids.CustomerID `json:"id"`
+	StoreID          ids.StoreID    `json:"store_id"`
+	Name             string         `json:"name"`
+	Phone            string         `json:"phone"`
+	Note             string         `json:"note"`
+	CreditLimitPaise *money.Paise   `json:"credit_limit_paise"`
+	Active           bool           `json:"active"`
+	CreatedAt        string         `json:"created_at"`
+	UpdatedAt        string         `json:"updated_at"`
+	UpdatedBy        ids.PersonID   `json:"updated_by"`
+	DeviceID         ids.DeviceID   `json:"device_id"`
+}
+
+// PayloadFromCustomer converts a customer change into its wire form.
+func PayloadFromCustomer(c *customers.Change) CustomerPayload {
+	x := &c.Customer
+	return CustomerPayload{
+		ID: x.ID, StoreID: x.StoreID, Name: x.Name, Phone: x.Phone, Note: x.Note,
+		CreditLimitPaise: optPaise(x.CreditLimit), Active: x.Active,
+		CreatedAt: x.CreatedAt.UTC().Format(TimeLayout), UpdatedAt: x.UpdatedAt.UTC().Format(TimeLayout),
+		UpdatedBy: c.By, DeviceID: c.Device,
+	}
+}
+
+// PersonPayload is an owner or helper as they travel to the server. The PIN
+// hash stays on the laptop: how other devices unlock is decided with the
+// cloud account (M3).
+type PersonPayload struct {
+	ID        ids.PersonID `json:"id"`
+	StoreID   ids.StoreID  `json:"store_id"`
+	Name      string       `json:"name"`
+	Role      auth.Role    `json:"role"`
+	Active    bool         `json:"active"`
+	CreatedAt string       `json:"created_at"`
+	UpdatedAt string       `json:"updated_at"`
+	DeviceID  ids.DeviceID `json:"device_id"`
+}
+
+// PayloadFromPerson converts a person change into its wire form.
+func PayloadFromPerson(c *auth.PersonChange) PersonPayload {
+	p := &c.Person
+	return PersonPayload{
+		ID: p.ID, StoreID: p.StoreID, Name: p.Name, Role: p.Role, Active: p.Active,
+		CreatedAt: p.CreatedAt.UTC().Format(TimeLayout), UpdatedAt: p.UpdatedAt.UTC().Format(TimeLayout),
+		DeviceID: c.Device,
+	}
 }

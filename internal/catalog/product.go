@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf8"
 
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/field"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/money"
 )
@@ -25,9 +25,9 @@ const (
 
 // Validation errors. Each is reported against a field in a FieldErrors.
 var (
-	ErrRequired        = errors.New("catalog: required")
-	ErrTooLong         = errors.New("catalog: too long")
-	ErrTextInvalid     = errors.New("catalog: contains control characters")
+	ErrRequired        = field.ErrRequired
+	ErrTooLong         = field.ErrTooLong
+	ErrTextInvalid     = field.ErrTextInvalid
 	ErrTooManyAliases  = errors.New("catalog: too many aliases")
 	ErrMRPBelowSelling = errors.New("catalog: selling price is above MRP")
 	ErrDuplicate       = errors.New("catalog: a product with this name, brand and size already exists")
@@ -116,38 +116,11 @@ const (
 )
 
 // FieldError is a problem with one input field.
-type FieldError struct {
-	Field string
-	Err   error
-}
+type FieldError = field.Error
 
 // FieldErrors lists every problem found in an input, so the owner can fix
 // them all at once.
-type FieldErrors []FieldError
-
-func (fe FieldErrors) Error() string {
-	parts := make([]string, len(fe))
-	for i, e := range fe {
-		parts[i] = e.Field + ": " + e.Err.Error()
-	}
-	return "invalid product: " + strings.Join(parts, "; ")
-}
-
-// Is lets errors.Is find any of the field errors.
-func (fe FieldErrors) Is(target error) bool {
-	for _, e := range fe {
-		if errors.Is(e.Err, target) {
-			return true
-		}
-	}
-	return false
-}
-
-func (fe *FieldErrors) add(field string, err error) {
-	if err != nil {
-		*fe = append(*fe, FieldError{Field: field, Err: err})
-	}
-}
+type FieldErrors = field.Errors
 
 // Input is a product as typed by the owner (or read from a CSV row).
 // Prices are text so parsing and its errors stay in Go.
@@ -180,26 +153,26 @@ func (in *Input) parse() (fields, error) {
 		err  error
 	)
 	f.name, err = cleanText(in.Name, MaxNameRunes, true)
-	errs.add(FieldName, err)
+	errs.Add(FieldName, err)
 	f.brand, err = cleanText(in.Brand, MaxBrandRunes, false)
-	errs.add(FieldBrand, err)
+	errs.Add(FieldBrand, err)
 	f.size, err = cleanText(in.Size, MaxSizeRunes, false)
-	errs.add(FieldSize, err)
+	errs.Add(FieldSize, err)
 	f.category, err = cleanText(in.Category, MaxCategoryRunes, false)
-	errs.add(FieldCategory, err)
+	errs.Add(FieldCategory, err)
 	f.supplier, err = cleanText(in.Supplier, MaxSupplierRunes, false)
-	errs.add(FieldSupplier, err)
+	errs.Add(FieldSupplier, err)
 	f.aliases, err = cleanAliases(in.Aliases)
-	errs.add(FieldAliases, err)
+	errs.Add(FieldAliases, err)
 	f.selling, err = parsePrice(in.Selling, true)
-	errs.add(FieldSelling, err)
+	errs.Add(FieldSelling, err)
 	f.mrp, err = parsePrice(in.MRP, false)
-	errs.add(FieldMRP, err)
+	errs.Add(FieldMRP, err)
 	f.purchase, err = parsePrice(in.Purchase, false)
-	errs.add(FieldPurchase, err)
+	errs.Add(FieldPurchase, err)
 	// Selling above MRP is illegal in India; only check once both parsed.
 	if f.selling > 0 && f.mrp > 0 && f.selling > f.mrp {
-		errs.add(FieldSelling, ErrMRPBelowSelling)
+		errs.Add(FieldSelling, ErrMRPBelowSelling)
 	}
 	f.active = in.Active
 	if len(errs) > 0 {
@@ -209,23 +182,8 @@ func (in *Input) parse() (fields, error) {
 }
 
 func cleanText(s string, maxRunes int, required bool) (string, error) {
-	s = strings.Join(strings.Fields(s), " ")
-	if s == "" {
-		if required {
-			return "", ErrRequired
-		}
-		return "", nil
-	}
-	if !utf8.ValidString(s) || strings.ContainsFunc(s, isControl) {
-		return "", ErrTextInvalid
-	}
-	if utf8.RuneCountInString(s) > maxRunes {
-		return "", ErrTooLong
-	}
-	return s, nil
+	return field.Text(s, maxRunes, required)
 }
-
-func isControl(r rune) bool { return r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) }
 
 // cleanAliases trims each alias, drops empty ones and duplicates (after
 // normalising), and checks the limits.

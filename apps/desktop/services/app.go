@@ -28,13 +28,18 @@ func NewApp(store AppStore, session *Session, version string, log *slog.Logger) 
 // Me is the signed-in person as the UI needs them: the UI shows owner-only
 // controls by role, but Go enforces the role on every call.
 type Me struct {
+	ID   string    `json:"id"`
 	Name string    `json:"name"`
 	Role auth.Role `json:"role"`
 }
 
-// Me returns the signed-in person.
-func (a *App) Me() Me {
-	return Me{Name: a.session.Name(), Role: a.session.Actor().Role}
+// Me returns the signed-in person, or the locked error.
+func (a *App) Me() (Me, error) {
+	actor, err := a.session.Actor()
+	if err != nil {
+		return Me{}, &Error{Code: CodeLocked, err: err}
+	}
+	return Me{ID: actor.Person.String(), Name: a.session.Name(), Role: actor.Role}, nil
 }
 
 // AppInfo is what the shell shows about the app.

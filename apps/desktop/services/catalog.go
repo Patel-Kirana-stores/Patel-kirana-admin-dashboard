@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/catalog"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/money"
@@ -62,13 +63,17 @@ type SearchResult struct {
 // Search finds products for what's typed in the search box. The owner also
 // sees inactive products, so they can be switched back on.
 func (c *Catalog) Search(ctx context.Context, query string) (SearchResult, error) {
+	actor, err := c.actor()
+	if err != nil {
+		return SearchResult{}, err
+	}
 	staleDays, err := c.store.StaleDays(ctx)
 	if err != nil {
 		return SearchResult{}, c.internal(ctx, "read stale days", err)
 	}
 	now := c.now()
 	res := SearchResult{Mode: "results", Total: c.cat.Count(), Rows: []ProductRow{}}
-	owner := c.session.Actor().RequireOwner() == nil
+	owner := actor.RequireOwner() == nil
 	if isBlank(query) {
 		res.Mode = "popular"
 		for _, p := range c.cat.Browse(browseCount, owner) {
@@ -113,7 +118,11 @@ func (c *Catalog) Save(ctx context.Context, id string, form ProductForm) (Produc
 			return ProductDetail{}, fail(CodeNotFound, err)
 		}
 	}
-	p, err := c.cat.Save(ctx, c.session.Actor(), pid, form.input())
+	actor, err := c.actor()
+	if err != nil {
+		return ProductDetail{}, err
+	}
+	p, err := c.cat.Save(ctx, actor, pid, form.input())
 	if err != nil {
 		return ProductDetail{}, c.mapErr(ctx, "save product", err)
 	}
@@ -126,7 +135,11 @@ func (c *Catalog) MarkChecked(ctx context.Context, id string) (ProductDetail, er
 	if err != nil {
 		return ProductDetail{}, fail(CodeNotFound, err)
 	}
-	p, err := c.cat.MarkChecked(ctx, c.session.Actor(), pid)
+	actor, err := c.actor()
+	if err != nil {
+		return ProductDetail{}, err
+	}
+	p, err := c.cat.MarkChecked(ctx, actor, pid)
 	if err != nil {
 		return ProductDetail{}, c.mapErr(ctx, "mark price checked", err)
 	}
@@ -184,8 +197,8 @@ func (c *Catalog) Summary(ctx context.Context) (Summary, error) {
 
 // SetStaleDays changes how many days make a price stale. Owner only.
 func (c *Catalog) SetStaleDays(ctx context.Context, days int) (StaleList, error) {
-	if err := c.session.Actor().RequireOwner(); err != nil {
-		return StaleList{}, fail(CodeForbidden, err)
+	if err := c.requireOwner(); err != nil {
+		return StaleList{}, c.mapErr(ctx, "set stale days", err)
 	}
 	if days < minStaleDays || days > maxStaleDays {
 		return StaleList{}, &Error{Code: CodeValidation, Fields: []FieldIssue{{Field: "days", Code: fieldCode(errDaysRange)}}, err: errDaysRange}
@@ -216,21 +229,21 @@ func (c *Catalog) detail(ctx context.Context, p *catalog.Product) (ProductDetail
 	return d, nil
 }
 
-// mapErr turns a domain error into a UI error, logging the ones that mean
-// something broke.
 func (c *Catalog) mapErr(ctx context.Context, what string, err error) error {
-	if err == nil {
-		return nil
-	}
-	if e := domainError(err); e != nil {
-		return e
-	}
-	return c.internal(ctx, what, err)
+	return mapErr(ctx, c.log, c.now(), what, err)
 }
 
 func (c *Catalog) internal(ctx context.Context, what string, err error) error {
-	c.log.ErrorContext(ctx, what, "err", err)
-	return fail(CodeStorageUnavailable, err)
+	return internalErr(ctx, c.log, what, err)
+}
+
+// actor is the signed-in person, or the locked error for the UI.
+func (c *Catalog) actor() (auth.Actor, error) {
+	a, err := c.session.Actor()
+	if err != nil {
+		return auth.Actor{}, &Error{Code: CodeLocked, err: err}
+	}
+	return a, nil
 }
 
 func isBlank(s string) bool {
@@ -255,4 +268,12 @@ func plain(p money.Paise) string {
 		return ""
 	}
 	return p.Plain()
+}
+
+func (c *Catalog) requireOwner() error {
+	a, err := c.actor()
+	if err != nil {
+		return err
+	}
+	return a.RequireOwner()
 }

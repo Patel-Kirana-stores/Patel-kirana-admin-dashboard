@@ -94,13 +94,18 @@ type ReversalDraft struct {
 	CreatedBy ids.PersonID
 	Role      auth.Role // role of CreatedBy; only the owner may reverse
 	DeviceID  ids.DeviceID
+	// Undo marks the maker taking back their own entry within UndoWindow;
+	// it needs no owner, but nothing else about the reversal changes.
+	Undo bool
 }
 
 // Reverse appends an entry that cancels d.Original exactly: same amount,
 // opposite direction, linked to it, with the reason as its note.
 func (b *Book) Reverse(d ReversalDraft) (Entry, error) {
-	if err := auth.RequireOwner(d.Role); err != nil {
-		return Entry{}, err
+	if !d.Undo {
+		if err := auth.RequireOwner(d.Role); err != nil {
+			return Entry{}, err
+		}
 	}
 	reason := strings.TrimSpace(d.Reason)
 	if reason == "" {
@@ -111,6 +116,14 @@ func (b *Book) Reverse(d ReversalDraft) (Entry, error) {
 		return Entry{}, ErrNotFound
 	}
 	target := b.entries[i]
+	if d.Undo {
+		if target.CreatedBy != d.CreatedBy {
+			return Entry{}, ErrUndoNotYours
+		}
+		if age := d.CreatedAt.Sub(target.CreatedAt); age < 0 || age > UndoWindow {
+			return Entry{}, ErrUndoExpired
+		}
+	}
 	e := Entry{
 		ID:              d.ID,
 		StoreID:         b.store,
@@ -128,6 +141,31 @@ func (b *Book) Reverse(d ReversalDraft) (Entry, error) {
 		return Entry{}, err
 	}
 	return e, nil
+}
+
+// HasOpening reports whether the customer has an opening balance that
+// hasn't been reversed. A customer gets at most one: the paper book is
+// carried over once (PRD F3).
+func (b *Book) HasOpening() bool {
+	for i := range b.entries {
+		e := &b.entries[i]
+		if e.Kind != KindOpening {
+			continue
+		}
+		if _, reversed := b.reversedBy[e.ID]; !reversed {
+			return true
+		}
+	}
+	return false
+}
+
+// Entry returns the entry with id, if the book has it.
+func (b *Book) Entry(id ids.EntryID) (Entry, bool) {
+	i, ok := b.index[id]
+	if !ok {
+		return Entry{}, false
+	}
+	return b.entries[i], true
 }
 
 // Balance is what the customer owes now.

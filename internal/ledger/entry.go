@@ -67,7 +67,15 @@ var (
 	ErrDuplicateID       = errors.New("ledger: entry id already used")
 	ErrReversalMismatch  = errors.New("ledger: reversal doesn't mirror the entry it reverses")
 	ErrReversalReference = errors.New("ledger: only reversals reference another entry")
+	ErrUndoExpired       = errors.New("ledger: the undo window has passed; the owner can reverse it")
+	ErrUndoNotYours      = errors.New("ledger: only the person who made an entry can undo it")
+	ErrOpeningExists     = errors.New("ledger: the customer already has an opening balance")
 )
+
+// UndoWindow is how long after saving an entry its maker may undo it
+// without the owner: long enough to catch a slip of the finger at the
+// counter, short enough that it isn't a way round the owner's reversal.
+const UndoWindow = 2 * time.Minute
 
 // Entry is one line in a customer's khata. Entries are never edited or
 // deleted; a mistake is corrected by a reversal.
@@ -204,4 +212,10 @@ func Balance(entries []Entry) money.Paise {
 		sum += entries[i].Signed()
 	}
 	return sum
+}
+
+// Record is a stored entry with its sync state.
+type Record struct {
+	Entry
+	InCloud bool // the server has acknowledged it
 }

@@ -1,8 +1,10 @@
 // Command seed loads a product CSV into a desktop data folder, as the
-// store's owner, for development, demos and screenshots. Never used by the
-// shipped app.
+// store's owner, for development, demos and screenshots. With -khata it
+// also sets up demo people and a month of khata entries (khata.go). Never
+// used by the shipped app.
 //
 //	go run ./scripts/seed -data C:\scratch\pks scripts/seed/products-sample.csv
+//	go run ./scripts/seed -data C:\scratch\pks -khata scripts/seed/products-sample.csv
 package main
 
 import (
@@ -22,14 +24,15 @@ import (
 
 func main() {
 	data := flag.String("data", "", "data folder (the app's PKS_DATA_DIR)")
+	khata := flag.Bool("khata", false, "also add demo people, customers and entries")
 	flag.Parse()
-	if err := run(context.Background(), *data, flag.Args()); err != nil {
+	if err := run(context.Background(), *data, *khata, flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, "seed:", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, dir string, files []string) (err error) {
+func run(ctx context.Context, dir string, khata bool, files []string) (err error) {
 	if dir == "" || !filepath.IsAbs(dir) || len(files) != 1 {
 		return errors.New("usage: seed -data <absolute folder> <products.csv>")
 	}
@@ -55,5 +58,8 @@ func run(ctx context.Context, dir string, files []string) (err error) {
 		return fmt.Errorf("import: %w", err)
 	}
 	fmt.Printf("imported: %d new, %d updated, %d unchanged, %d skipped\n", res.New, res.Updated, res.Unchanged, res.Skipped)
-	return nil
+	if !khata {
+		return nil
+	}
+	return seedKhata(ctx, db, id)
 }

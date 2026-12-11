@@ -378,13 +378,13 @@ func mergeInto(old Product, f *fields, has map[string]bool) (Product, FieldError
 	var errs FieldErrors
 	if has[FieldAliases] {
 		merged, err := cleanAliases(append(p.Aliases, f.aliases...))
-		errs.add(FieldAliases, err)
+		errs.Add(FieldAliases, err)
 		if err == nil {
 			p.Aliases = merged
 		}
 	}
 	if p.MRP > 0 && p.Selling > p.MRP {
-		errs.add(FieldSelling, ErrMRPBelowSelling)
+		errs.Add(FieldSelling, ErrMRPBelowSelling)
 	}
 	return p, errs
 }

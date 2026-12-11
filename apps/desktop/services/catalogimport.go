@@ -46,8 +46,8 @@ type ImportSummary struct {
 // PreviewImport reads a CSV file's text and shows what importing it would
 // do. Owner only, like the import itself.
 func (c *Catalog) PreviewImport(ctx context.Context, text string) (ImportPreview, error) {
-	if err := c.session.Actor().RequireOwner(); err != nil {
-		return ImportPreview{}, fail(CodeForbidden, err)
+	if err := c.requireOwner(); err != nil {
+		return ImportPreview{}, c.mapErr(ctx, "preview import", err)
 	}
 	pv, err := c.cat.PreviewImport(text)
 	if err != nil {
@@ -87,7 +87,11 @@ func importRowOf(r *catalog.ImportRow) ImportRow {
 
 // Import saves every valid row of a CSV file. Owner only.
 func (c *Catalog) Import(ctx context.Context, text string) (ImportSummary, error) {
-	res, err := c.cat.Import(ctx, c.session.Actor(), text)
+	actor, err := c.actor()
+	if err != nil {
+		return ImportSummary{}, err
+	}
+	res, err := c.cat.Import(ctx, actor, text)
 	if err != nil {
 		return ImportSummary{}, c.mapErr(ctx, "import products", err)
 	}

@@ -12,9 +12,10 @@ const appFolder = "PatelKiranaStores"
 
 // Config is the desktop app's configuration, read once at startup.
 type Config struct {
-	DataDir string // holds the database and logs
-	DBPath  string
-	LogPath string
+	DataDir   string // holds the database and logs
+	DBPath    string
+	LogPath   string
+	BackupDir string
 }
 
 // loadConfig reads the environment through getenv. PKS_DATA_DIR overrides
@@ -37,5 +38,7 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		DataDir: dir,
 		DBPath:  filepath.Join(dir, "data", "store.db"),
 		LogPath: filepath.Join(dir, "logs", "store-manager.log"),
+		// Kept beside the data so a backup copies the same user-only folder.
+		BackupDir: filepath.Join(dir, "backups"),
 	}, nil
 }

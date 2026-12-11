@@ -9,9 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/sqlite"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/testutil"
 )
 
 func TestApp_InfoFromRealDatabase(t *testing.T) {
@@ -34,8 +37,13 @@ func TestApp_InfoFromRealDatabase(t *testing.T) {
 	if got != (AppInfo{Version: "0.1.0", PendingUploads: 0}) {
 		t.Fatalf("Info() = %+v", got)
 	}
-	if me := app.Me(); me != (Me{Name: "Owner", Role: auth.RoleOwner}) {
-		t.Fatalf("Me() = %+v", me)
+	me, err := app.Me()
+	if err != nil || me != (Me{ID: testutil.ID[ids.PersonID](1).String(), Name: "Owner", Role: auth.RoleOwner}) {
+		t.Fatalf("Me() = %+v, %v", me, err)
+	}
+	locked := NewApp(db, NewSession(func() time.Time { return testutil.T0 }, 0), "0.1.0", slog.New(slog.DiscardHandler))
+	if _, err := locked.Me(); string(MarshalError(err)) != `{"code":"locked"}` {
+		t.Fatalf("locked Me() err = %v", err)
 	}
 }
 

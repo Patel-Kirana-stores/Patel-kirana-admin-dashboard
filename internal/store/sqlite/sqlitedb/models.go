@@ -8,6 +8,15 @@ import (
 	"database/sql"
 )
 
+type AuditLog struct {
+	ID       string
+	StoreID  string
+	At       string
+	PersonID sql.NullString
+	Event    string
+	Detail   string
+}
+
 type Customer struct {
 	ID               string
 	StoreID          string
@@ -49,8 +58,9 @@ type LocalIdentity struct {
 }
 
 type LocalSetting struct {
-	ID        int64
-	StaleDays int64
+	ID              int64
+	StaleDays       int64
+	AutoLockMinutes int64
 }
 
 type Outbox struct {
@@ -74,6 +84,12 @@ type Person struct {
 	Active    int64
 	CreatedAt string
 	UpdatedAt string
+}
+
+type PinFailure struct {
+	PersonID    string
+	Failures    int64
+	LockedUntil sql.NullString
 }
 
 type PriceChange struct {

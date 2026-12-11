@@ -18,7 +18,7 @@ import (
 )
 
 func ownerSession() *Session {
-	return NewSession(auth.Actor{Person: testutil.ID[ids.PersonID](1), Role: auth.RoleOwner}, "Owner")
+	return signedIn(auth.Actor{Person: testutil.ID[ids.PersonID](1), Role: auth.RoleOwner}, "Owner")
 }
 
 type fixture struct {
@@ -54,7 +54,7 @@ func newFixture(t *testing.T, role auth.Role) *fixture {
 		t.Fatal(err)
 	}
 	logs := &bytes.Buffer{}
-	session := NewSession(auth.Actor{Person: id.Owner, Role: role}, id.OwnerName)
+	session := signedIn(auth.Actor{Person: id.Owner, Role: role}, id.OwnerName)
 	return &fixture{
 		svc: NewCatalog(cat, db, id.Store, session, clock, slog.New(slog.NewJSONHandler(logs, nil))),
 		db:  db, now: &now, owner: auth.Actor{Person: id.Owner, Role: auth.RoleOwner}, logs: logs,
@@ -147,7 +147,7 @@ func TestCatalog_PopularAndLookups(t *testing.T) {
 func mustSaveAsOwner(t *testing.T, f *fixture, form ProductForm) string {
 	t.Helper()
 	ownerSvc := *f.svc
-	ownerSvc.session = NewSession(f.owner, "Owner")
+	ownerSvc.session = signedIn(f.owner, "Owner")
 	d, err := ownerSvc.Save(ctx, "", form)
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func TestCatalog_InactiveOnlyForOwner(t *testing.T) {
 	if res, _ := f.svc.Search(ctx, "salt"); len(res.Rows) != 0 {
 		t.Fatal("helper sees an inactive product")
 	}
-	f.svc.session = NewSession(f.owner, "Owner")
+	f.svc.session = signedIn(f.owner, "Owner")
 	if res, _ := f.svc.Search(ctx, "salt"); len(res.Rows) != 1 || res.Rows[0].Active {
 		t.Fatal("owner should see the inactive product, marked inactive")
 	}
@@ -269,7 +269,7 @@ func TestCatalog_Summary(t *testing.T) {
 	if s, err := f.svc.Summary(ctx); err != nil || s != (Summary{StaleDays: 30}) {
 		t.Fatalf("empty Summary = %+v, %v", s, err)
 	}
-	f.svc.session = NewSession(f.owner, "Owner")
+	f.svc.session = signedIn(f.owner, "Owner")
 	d := mustSaveAsOwner(t, f, saltForm())
 	form := saltForm()
 	form.Name, form.Active = "Old Soap", false
@@ -396,7 +396,7 @@ func TestFieldCode_UnknownIsInvalid(t *testing.T) {
 	if got := fieldCode(errors.New("new kind of problem")); got != "invalid" {
 		t.Fatalf("fieldCode = %q", got)
 	}
-	if domainError(errors.New("x")) != nil {
+	if domainError(errors.New("x"), testutil.T0) != nil {
 		t.Fatal("unknown error mapped as a domain error")
 	}
 }

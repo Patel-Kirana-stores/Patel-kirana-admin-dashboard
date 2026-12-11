@@ -5,18 +5,22 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"embed"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/designnectar03-cmyk/patel-kirana-stores/apps/desktop/services"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/backup"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/catalog"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/customers"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/logfile"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/sqlite"
@@ -58,27 +62,36 @@ func run() error {
 }
 
 func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
-	ctx := context.Background()
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
 	start := time.Now()
 	db, err := sqlite.Open(ctx, cfg.DBPath)
 	if err != nil {
 		return fmt.Errorf("open local database: %w", err)
 	}
+	var wg sync.WaitGroup
 	defer func() {
+		// Stop the backup loop before closing the database it reads.
+		stop()
+		wg.Wait()
 		closeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		err = errors.Join(err, db.Close(closeCtx))
 	}()
-	svcs, products, err := newServices(ctx, db, log)
+	var app *application.App
+	openFolder := func(dir string) error { return app.Env.OpenFileManager(dir, false) }
+	w, err := newServices(ctx, db, cfg, openFolder, log)
 	if err != nil {
 		return err
 	}
-	log.Info("started", "version", version, "products", products, "startup_ms", time.Since(start).Milliseconds())
+	wg.Go(func() { w.backups.Run(ctx, time.Hour, log) })
+	log.Info("started", "version", version, "products", w.products, "customers", w.customers,
+		"startup_ms", time.Since(start).Milliseconds())
 
-	app := application.New(application.Options{
+	app = application.New(application.Options{
 		Name:         brand,
 		Description:  "Prices and khata for the counter",
-		Services:     svcs,
+		Services:     w.services,
 		Assets:       application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 		MarshalError: services.MarshalError,
 		Logger:       wailsLog,
@@ -92,7 +105,7 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 		Height:           768,
 		MinWidth:         1024,
 		MinHeight:        640,
-		BackgroundColour: application.NewRGB(0xFA, 0xF8, 0xF6), // --page
+		BackgroundColour: application.NewRGB(0xFF, 0xFF, 0xFF), // --page
 		URL:              "/",
 	})
 	if err := app.Run(); err != nil {
@@ -102,23 +115,60 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 	return nil
 }
 
-// newServices loads this laptop's identity and the catalogue and returns
-// the Wails services, plus the product count for the startup log.
-func newServices(ctx context.Context, db *sqlite.DB, log *slog.Logger) ([]application.Service, int, error) {
+// wiring is what newServices builds.
+type wiring struct {
+	services  []application.Service
+	backups   *backup.Backups
+	products  int
+	customers int
+}
+
+// newServices loads this laptop's identity, the catalogue and the khata,
+// and returns the Wails services. The app starts locked.
+func newServices(ctx context.Context, db *sqlite.DB, cfg Config, openFolder services.FolderOpener, log *slog.Logger) (wiring, error) {
 	id, err := db.Bootstrap(ctx, time.Now())
 	if err != nil {
-		return nil, 0, fmt.Errorf("load identity: %w", err)
+		return wiring{}, fmt.Errorf("load identity: %w", err)
 	}
-	// Until PIN unlock (M2) the app runs as the store's first owner.
-	session := services.NewSession(auth.Actor{Person: id.Owner, Role: auth.RoleOwner}, id.OwnerName)
+	idle, err := db.AutoLockMinutes(ctx)
+	if err != nil {
+		return wiring{}, fmt.Errorf("read auto-lock: %w", err)
+	}
+	session := services.NewSession(time.Now, time.Duration(idle)*time.Minute)
 	cat, err := catalog.Open(ctx, db, catalog.Config{
 		Store: id.Store, Device: id.Device, Now: time.Now, NewID: ids.New[[16]byte],
 	})
 	if err != nil {
-		return nil, 0, fmt.Errorf("load catalogue: %w", err)
+		return wiring{}, fmt.Errorf("load catalogue: %w", err)
 	}
-	return []application.Service{
-		application.NewService(services.NewApp(db, session, version, log)),
-		application.NewService(services.NewCatalog(cat, db, id.Store, session, time.Now, log)),
-	}, cat.Count(), nil
+	khata, err := customers.Open(ctx, db, customers.Config{
+		Store: id.Store, Device: id.Device, Now: time.Now, NewID: ids.New[[16]byte],
+	})
+	if err != nil {
+		return wiring{}, fmt.Errorf("load khata: %w", err)
+	}
+	people, err := auth.NewPeople(db, auth.PeopleConfig{
+		Store: id.Store, Device: id.Device, Now: time.Now, NewID: ids.New[[16]byte],
+		Rand: rand.Reader, Hash: auth.DefaultHashParams,
+	})
+	if err != nil {
+		return wiring{}, fmt.Errorf("set up people: %w", err)
+	}
+	backups := backup.New(db, cfg.BackupDir, india, time.Now)
+	return wiring{
+		services: []application.Service{
+			application.NewService(services.NewApp(db, session, version, log)),
+			application.NewService(services.NewPeople(people, db, id.Store, session, time.Now, log)),
+			application.NewService(services.NewCatalog(cat, db, id.Store, session, time.Now, log)),
+			application.NewService(services.NewKhata(khata, db, people, id.Store, session, time.Now, log)),
+			application.NewService(services.NewSettings(db, backups, openFolder, session, time.Now, log)),
+		},
+		backups:   backups,
+		products:  cat.Count(),
+		customers: khata.Totals().Active,
+	}, nil
 }
+
+// india names backup files by the shop's calendar day. India has no
+// daylight saving, so a fixed zone is exact.
+var india = time.FixedZone("IST", 5*3600+30*60)
