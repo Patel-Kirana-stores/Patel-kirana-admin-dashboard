@@ -62,6 +62,9 @@ type Input struct {
 	Phone       string
 	Note        string
 	CreditLimit string // empty or 0 = no limit
+	// ConfirmSimilar says the person saw the customers with a similar name
+	// (Similar) and is adding someone different. Only Add reads it.
+	ConfirmSimilar bool
 }
 
 // parse validates every field and returns all problems together.

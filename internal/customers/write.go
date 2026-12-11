@@ -46,6 +46,14 @@ func (k *Khata) Add(ctx context.Context, actor auth.Actor, in Input) (Row, error
 	if err := k.checkPhone(c.Phone, c.ID); err != nil {
 		return Row{}, err
 	}
+	if len(k.Similar(c.Name, c.ID)) > 0 {
+		if !in.ConfirmSimilar {
+			return Row{}, ErrSimilarName
+		}
+		if c.Note == "" {
+			return Row{}, field.Errors{{Field: FieldNote, Err: ErrNoteNeeded}}
+		}
+	}
 	if err := k.save(ctx, actor, c); err != nil {
 		return Row{}, err
 	}
@@ -172,16 +180,25 @@ type EntryInput struct {
 	Kind     ledger.Kind // udhaar or received
 	Amount   string
 	Note     string
+	// ID, when set, is the entry's ID, chosen when the person opened the
+	// review. Saving the same ID twice saves once: a double Enter, a retry
+	// after a slow disk or a second click can never make two entries.
+	ID ids.EntryID
+	// Confirmed says the person saw the warnings and chose to save anyway.
+	Confirmed bool
 }
 
 // Saved is the result of a khata write: the entry and the customer after it.
 type Saved struct {
 	Entry ledger.Entry
 	Row   Row
+	// Replayed is true when an entry with this ID already existed; nothing
+	// new was written.
+	Replayed bool
 }
 
 // AddEntry records credit given or a payment received (PRD F3). Anyone
-// signed in may; a credit limit only warns (the caller reads OverLimit).
+// signed in may. An entry with warnings (CheckEntry) needs Confirmed.
 func (k *Khata) AddEntry(ctx context.Context, actor auth.Actor, in EntryInput) (Saved, error) {
 	if in.Kind != ledger.KindUdhaar && in.Kind != ledger.KindReceived {
 		return Saved{}, ErrKindInvalid
@@ -190,7 +207,11 @@ func (k *Khata) AddEntry(ctx context.Context, actor auth.Actor, in EntryInput) (
 	if err != nil {
 		return Saved{}, err
 	}
-	return k.append(ctx, in.Customer, func(_ *ledger.Book, id ids.EntryID) (ledger.Entry, *auth.AuditEvent, error) {
+	return k.appendWith(ctx, in.Customer, in.ID, func(b *ledger.Book, id ids.EntryID) (ledger.Entry, *auth.AuditEvent, error) {
+		row, _ := k.Get(in.Customer) // present: appendWith checked it under the write lock
+		if c := k.check(row, b, in.Kind, amount, note); len(c.Warnings) > 0 && !in.Confirmed {
+			return ledger.Entry{}, nil, ErrNeedsConfirm
+		}
 		e, err := ledger.New(ledger.Draft{
 			ID: id, StoreID: k.cfg.Store, CustomerID: in.Customer, Kind: in.Kind, Amount: amount, Note: note,
 			CreatedAt: k.cfg.Now(), CreatedBy: actor.Person, DeviceID: k.cfg.Device,
@@ -236,14 +257,13 @@ func (k *Khata) Reverse(ctx context.Context, actor auth.Actor, customer ids.Cust
 	return k.reverse(ctx, actor, customer, entry, reason, false)
 }
 
-// Undo takes back an entry the signed-in owner saved moments ago
-// (ledger.UndoWindow) without asking for a reason or PIN again: the fix
-// for a slip of the finger (DESIGN.md §7, Toast). Helpers ask the owner to
-// reverse instead, so a helper can never quietly cancel a payment.
+// Undo takes back an entry the signed-in person saved moments ago
+// (ledger.UndoWindow) without asking for a reason or PIN: the fix for a
+// slip of the finger, open to helpers too because they make most entries.
+// Only the maker may undo, only within the window, and both entries stay
+// in the book with an audit row, so nothing can be quietly cancelled;
+// anything older needs the owner's reversal.
 func (k *Khata) Undo(ctx context.Context, actor auth.Actor, customer ids.CustomerID, entry ids.EntryID) (Saved, error) {
-	if err := actor.RequireOwner(); err != nil {
-		return Saved{}, err
-	}
 	return k.reverse(ctx, actor, customer, entry, UndoReason, true)
 }
 
@@ -282,24 +302,38 @@ type build func(b *ledger.Book, id ids.EntryID) (ledger.Entry, *auth.AuditEvent,
 // check the entry against their history, save entry + outbox (+ audit) in
 // one transaction, then update the cached summary.
 func (k *Khata) append(ctx context.Context, customer ids.CustomerID, fn build) (Saved, error) {
+	return k.appendWith(ctx, customer, ids.EntryID{}, fn)
+}
+
+// appendWith is append with an entry ID chosen in advance; an entry that
+// already has that ID is returned as it is (Saved.Replayed).
+func (k *Khata) appendWith(ctx context.Context, customer ids.CustomerID, id ids.EntryID, fn build) (Saved, error) {
 	k.write.Lock()
 	defer k.write.Unlock()
 	row, ok := k.Get(customer)
 	if !ok {
 		return Saved{}, ErrNotFound
 	}
-	if !row.Active {
-		return Saved{}, ErrInactive
-	}
 	b, err := k.book(ctx, customer)
 	if err != nil {
 		return Saved{}, err
 	}
-	raw, err := k.cfg.NewID()
-	if err != nil {
-		return Saved{}, fmt.Errorf("new entry id: %w", err)
+	if !id.IsZero() {
+		if prev, found := b.Entry(id); found {
+			return Saved{Entry: prev, Row: row, Replayed: true}, nil
+		}
 	}
-	e, audit, err := fn(b, ids.EntryID(raw))
+	if !row.Active {
+		return Saved{}, ErrInactive
+	}
+	if id.IsZero() {
+		raw, err := k.cfg.NewID()
+		if err != nil {
+			return Saved{}, fmt.Errorf("new entry id: %w", err)
+		}
+		id = ids.EntryID(raw)
+	}
+	e, audit, err := fn(b, id)
 	if err != nil {
 		return Saved{}, err
 	}
@@ -316,42 +350,6 @@ func (k *Khata) append(ctx context.Context, customer ids.CustomerID, fn build) (
 	out := *r
 	k.mu.Unlock()
 	return Saved{Entry: e, Row: out}, nil
-}
-
-// Preview is what an entry would do to a balance, for the confirm line
-// under the amount box; nothing is saved.
-type Preview struct {
-	Balance   money.Paise
-	OverLimit bool
-	Advance   bool // a payment larger than what is owed
-}
-
-// PreviewEntry returns the balance after an entry of kind and amount.
-func (k *Khata) PreviewEntry(customer ids.CustomerID, kind ledger.Kind, amountText string) (Preview, error) {
-	row, ok := k.Get(customer)
-	if !ok {
-		return Preview{}, ErrNotFound
-	}
-	amount, err := parseAmount(amountText)
-	if err != nil {
-		return Preview{}, field.Errors{{Field: FieldAmount, Err: err}}
-	}
-	var signed money.Paise
-	switch kind {
-	case ledger.KindUdhaar:
-		signed = amount
-	case ledger.KindReceived:
-		signed = -amount
-	default:
-		return Preview{}, ErrKindInvalid
-	}
-	after := row
-	after.Balance += signed
-	return Preview{
-		Balance:   after.Balance,
-		OverLimit: kind == ledger.KindUdhaar && after.OverLimit(),
-		Advance:   kind == ledger.KindReceived && after.Balance < 0,
-	}, nil
 }
 
 func parseEntry(amountText, noteText string) (money.Paise, string, error) {

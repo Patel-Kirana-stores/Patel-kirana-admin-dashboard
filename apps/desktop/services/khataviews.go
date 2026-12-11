@@ -84,10 +84,13 @@ type CustomerForm struct {
 	Phone string `json:"phone"`
 	Note  string `json:"note"`
 	Limit string `json:"limit"` // plain rupees, "" for none
+	// ConfirmSimilar: the person saw the similar names and is adding a
+	// different customer (RuleSimilarName otherwise).
+	ConfirmSimilar bool `json:"confirmSimilar"`
 }
 
 func (f *CustomerForm) input() customers.Input {
-	return customers.Input{Name: f.Name, Phone: f.Phone, Note: f.Note, CreditLimit: f.Limit}
+	return customers.Input{Name: f.Name, Phone: f.Phone, Note: f.Note, CreditLimit: f.Limit, ConfirmSimilar: f.ConfirmSimilar}
 }
 
 func customerFormOf(c *customers.Customer) CustomerForm {
@@ -126,7 +129,7 @@ func lineOf(l *customers.Line, people map[ids.PersonID]string, actor auth.Actor,
 	if !out.Reversed {
 		out.CanReverse = true
 		age := now.Sub(l.CreatedAt)
-		out.CanUndo = actor.Role == auth.RoleOwner && l.CreatedBy == actor.Person && age >= 0 && age <= ledger.UndoWindow
+		out.CanUndo = l.CreatedBy == actor.Person && age >= 0 && age <= ledger.UndoWindow
 	}
 	return out
 }
@@ -159,6 +162,10 @@ type EntryForm struct {
 	Kind       string `json:"kind"` // udhaar | received
 	Amount     string `json:"amount"`
 	Note       string `json:"note"`
+	// EntryID is the ID Check handed out for this review ("" lets Go pick
+	// one). Confirmed: the person saw the warnings and chose to save.
+	EntryID   string `json:"entryId"`
+	Confirmed bool   `json:"confirmed"`
 }
 
 // EntrySaved is what the UI needs after a khata write: the new state of
@@ -170,14 +177,54 @@ type EntrySaved struct {
 	Customer  CustomerDetail `json:"customer"`
 	OverLimit bool           `json:"overLimit"`
 	CanUndo   bool           `json:"canUndo"`
+	Replayed  bool           `json:"replayed"` // it was already saved; nothing new was written
 }
 
-// EntryPreview is the line under the amount box: the balance after the
-// entry, before saving. Valid is false while the amount can't be read.
-type EntryPreview struct {
-	Valid     bool   `json:"valid"`
-	Balance   string `json:"balance"`
-	State     string `json:"state"`
-	OverLimit bool   `json:"overLimit"`
-	Advance   bool   `json:"advance"`
+// EntryCheck is an entry as Go read it, before saving: who, what, the
+// balance before and after, and the warnings to confirm.
+type EntryCheck struct {
+	Customer    CustomerRow    `json:"customer"`
+	Kind        string         `json:"kind"`
+	Amount      string         `json:"amount"` // "₹1,200"
+	Paise       int64          `json:"paise"`  // the same amount, for "one thousand two hundred rupees"
+	Note        string         `json:"note"`
+	Before      string         `json:"before"` // always positive; the states say which way
+	BeforeState string         `json:"beforeState"`
+	After       string         `json:"after"`
+	AfterState  string         `json:"afterState"`
+	Warnings    []EntryWarning `json:"warnings"`
+	EntryID     string         `json:"entryId"` // save with this: saving it twice saves once
+}
+
+// EntryWarning is one reason to look twice before saving.
+type EntryWarning struct {
+	Code    string `json:"code"`    // customers.WarningCode
+	Minutes int    `json:"minutes"` // duplicate: whole minutes ago
+	By      string `json:"by"`      // duplicate: who made it
+	Typical string `json:"typical"` // unusual: the customer's usual amount
+	Limit   string `json:"limit"`   // over_limit
+	Advance string `json:"advance"` // advance: what the shop would then hold
+}
+
+func entryCheckOf(c *customers.Check, kind string, id ids.EntryID, people map[ids.PersonID]string, now time.Time) EntryCheck {
+	out := EntryCheck{
+		Customer: customerRowOf(&c.Row, now), Kind: kind, Amount: c.Amount.String(), Paise: int64(c.Amount),
+		Note: c.Note, Before: abs(c.Row.Balance).String(), BeforeState: stateOf(c.Row.Balance),
+		After: abs(c.After).String(), AfterState: stateOf(c.After),
+		Warnings: make([]EntryWarning, len(c.Warnings)), EntryID: id.String(),
+	}
+	for i, w := range c.Warnings {
+		ew := EntryWarning{Code: string(w.Code), Minutes: int(w.Ago / time.Minute), By: people[w.By]}
+		if w.Typical > 0 {
+			ew.Typical = w.Typical.String()
+		}
+		if w.Limit > 0 {
+			ew.Limit = w.Limit.String()
+		}
+		if w.Advance > 0 {
+			ew.Advance = w.Advance.String()
+		}
+		out.Warnings[i] = ew
+	}
+	return out
 }

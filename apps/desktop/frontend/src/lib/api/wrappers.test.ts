@@ -4,7 +4,7 @@ import { Role } from '../../../bindings/github.com/designnectar03-cmyk/patel-kir
 const fn = () => vi.fn();
 const Khata = {
   Overview: fn(), Pick: fn(), Customer: fn(), AddCustomer: fn(), UpdateCustomer: fn(), SetCustomerActive: fn(),
-  Preview: fn(), AddEntry: fn(), AddOpening: fn(), Reverse: fn(), Undo: fn(),
+  Check: fn(), Similar: fn(), AddEntry: fn(), AddOpening: fn(), Reverse: fn(), Undo: fn(),
 };
 const People = {
   State: fn(), Setup: fn(), Unlock: fn(), Lock: fn(), List: fn(), Add: fn(), Update: fn(), SetActive: fn(), ChangePIN: fn(), Audit: fn(),
@@ -39,16 +39,19 @@ describe('khata wrappers', () => {
       Khata[name].mockResolvedValue(detail);
       await expect(call()).resolves.toMatchObject({ ok: true, value: { lines: [] } });
     }
-    expect(Khata.AddCustomer).toHaveBeenCalledWith({ name: 'Ramesh', phone: '', note: '', limit: '' });
+    expect(Khata.AddCustomer).toHaveBeenCalledWith({ name: 'Ramesh', phone: '', note: '', limit: '', confirmSimilar: false });
+    Khata.Similar.mockResolvedValue(null);
+    await expect(khata.similar('Ramesh')).resolves.toEqual({ ok: true, value: [] });
+    expect(Khata.Similar).toHaveBeenCalledWith('Ramesh', '');
   });
 
   it('send entry forms and unwrap saved entries', async () => {
-    Khata.Preview.mockResolvedValue({ valid: true });
-    await khata.preview('c1', 'udhaar', '50');
-    expect(Khata.Preview).toHaveBeenCalledWith({ customerId: 'c1', kind: 'udhaar', amount: '50', note: '' });
+    Khata.Check.mockResolvedValue({ entryId: 'e1', warnings: null });
+    await expect(khata.check({ customerId: 'c1', kind: 'udhaar', amount: '50', note: 'atta' })).resolves.toMatchObject({ ok: true, value: { warnings: [] } });
+    expect(Khata.Check).toHaveBeenCalledWith({ customerId: 'c1', kind: 'udhaar', amount: '50', note: 'atta', entryId: '', confirmed: false });
     const saved = { entryId: 'e1', customer: detail };
     for (const [name, call] of [
-      ['AddEntry', () => khata.addEntry('c1', 'received', '20', 'cash')],
+      ['AddEntry', () => khata.addEntry({ customerId: 'c1', kind: 'received', amount: '20', note: 'cash', entryId: 'e1', confirmed: true })],
       ['AddOpening', () => khata.addOpening('c1', true, '100', '')],
       ['Reverse', () => khata.reverse('c1', 'e1', 'wrong', '1357')],
       ['Undo', () => khata.undo('c1', 'e1')],

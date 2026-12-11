@@ -110,7 +110,8 @@ func (s *shop) customer(t testing.TB, name string) CustomerDetail {
 
 func (s *shop) give(t testing.TB, id, kind, amount string) EntrySaved {
 	t.Helper()
-	sv, err := s.khata.AddEntry(ctx, EntryForm{CustomerID: id, Kind: kind, Amount: amount})
+	// Confirmed: these tests build histories; the warnings have their own tests.
+	sv, err := s.khata.AddEntry(ctx, EntryForm{CustomerID: id, Kind: kind, Amount: amount, Confirmed: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,14 +137,21 @@ func TestKhata_CounterFlow(t *testing.T) {
 	if c.Row.State != StateClear || c.Row.Balance != "₹0" || len(c.Lines) != 0 {
 		t.Fatalf("new customer = %+v", c.Row)
 	}
-	pv, err := s.khata.Preview(ctx, EntryForm{CustomerID: c.Row.ID, Kind: "udhaar", Amount: "110"})
-	if err != nil || pv != (EntryPreview{Valid: true, Balance: "₹110", State: StateDue}) {
-		t.Fatalf("Preview = %+v %v", pv, err)
+	ck, err := s.khata.Check(ctx, EntryForm{CustomerID: c.Row.ID, Kind: "udhaar", Amount: "110", Note: " atta "})
+	if err != nil || ck.Amount != "₹110" || ck.Paise != 11000 || ck.Note != "atta" || ck.Before != "₹0" || ck.BeforeState != StateClear ||
+		ck.After != "₹110" || ck.AfterState != StateDue || len(ck.Warnings) != 0 || ck.Customer.Name != "Ramesh P." || ck.EntryID == "" {
+		t.Fatalf("Check = %+v %v", ck, err)
 	}
-	if pv, _ := s.khata.Preview(ctx, EntryForm{CustomerID: c.Row.ID, Kind: "udhaar", Amount: "1."}); pv.Valid {
-		t.Fatal("half-typed amount previewed as valid")
+	if w := wireOf(t, func() error {
+		_, err := s.khata.Check(ctx, EntryForm{CustomerID: c.Row.ID, Kind: "udhaar", Amount: "1.234"})
+		return err
+	}()); w.Code != CodeValidation || w.Fields[0].Field != "amount" {
+		t.Fatalf("bad amount: %+v", w)
 	}
-	sv := s.give(t, c.Row.ID, "udhaar", "110")
+	sv, err := s.khata.AddEntry(ctx, EntryForm{CustomerID: c.Row.ID, Kind: "udhaar", Amount: "110", EntryID: ck.EntryID})
+	if err != nil || sv.EntryID != ck.EntryID || sv.Replayed {
+		t.Fatalf("save with the review's ID = %+v %v", sv, err)
+	}
 	if sv.Amount != "₹110" || sv.Customer.Row.Balance != "₹110" || !sv.CanUndo || sv.Customer.Lines[0].By != "Suresh Patel" {
 		t.Fatalf("saved = %+v", sv)
 	}
@@ -193,18 +201,23 @@ func TestKhata_ReverseNeedsOwnerPINEvenForTheOwner(t *testing.T) {
 	}
 }
 
-func TestKhata_HelperReversesWithOwnerPINAndCannotUndo(t *testing.T) {
+func TestKhata_HelperUndoesOwnAndReversesWithOwnerPIN(t *testing.T) {
 	t.Parallel()
 	s := newShop(t)
 	c := s.customer(t, "Ramesh")
+	byOwner := s.give(t, c.Row.ID, "udhaar", "40")
 	s.signInHelper(t)
+	if w := wireOf(t, func() error { _, err := s.khata.Undo(ctx, c.Row.ID, byOwner.EntryID); return err }()); w.Rule != RuleUndoNotYours {
+		t.Fatalf("helper undoing the owner's entry: %+v", w)
+	}
+	slip := s.give(t, c.Row.ID, "udhaar", "1200")
+	if !slip.CanUndo || !slip.Customer.Lines[0].CanUndo || slip.Customer.Lines[1].CanUndo {
+		t.Fatalf("helper's undo offers = %+v", slip.Customer.Lines)
+	}
+	if u, err := s.khata.Undo(ctx, c.Row.ID, slip.EntryID); err != nil || u.Customer.Row.Balance != "₹40" {
+		t.Fatalf("helper undo = %+v %v", u, err)
+	}
 	sv := s.give(t, c.Row.ID, "received", "500")
-	if sv.CanUndo || sv.Customer.Lines[0].CanUndo {
-		t.Fatal("helper offered undo")
-	}
-	if w := wireOf(t, func() error { _, err := s.khata.Undo(ctx, c.Row.ID, sv.EntryID); return err }()); w.Code != CodeForbidden {
-		t.Fatalf("helper undo: %+v", w)
-	}
 	if w := wireOf(t, func() error {
 		_, err := s.khata.Reverse(ctx, ReverseForm{CustomerID: c.Row.ID, EntryID: sv.EntryID, Reason: "x", PIN: "1357"})
 		return err
@@ -347,7 +360,8 @@ func TestKhata_BadIDsAndLocked(t *testing.T) {
 			_, err := s.khata.Reverse(ctx, ReverseForm{CustomerID: c.Row.ID, EntryID: "x"})
 			return err
 		},
-		"preview":   func() error { _, err := s.khata.Preview(ctx, EntryForm{CustomerID: "x"}); return err },
+		"check":     func() error { _, err := s.khata.Check(ctx, EntryForm{CustomerID: "x"}); return err },
+		"similar":   func() error { _, err := s.khata.Similar(ctx, "Asha", "x"); return err },
 		"no entry":  func() error { _, err := s.khata.Undo(ctx, c.Row.ID, testutil.ID[ids.EntryID](5).String()); return err },
 		"opening":   func() error { _, err := s.khata.AddOpening(ctx, OpeningForm{CustomerID: "x"}); return err },
 		"update":    func() error { _, err := s.khata.UpdateCustomer(ctx, "x", CustomerForm{}); return err },
@@ -364,10 +378,72 @@ func TestKhata_BadIDsAndLocked(t *testing.T) {
 		"customer": func() error { _, err := s.khata.Customer(ctx, c.Row.ID, 0); return err },
 		"add":      func() error { _, err := s.khata.AddCustomer(ctx, CustomerForm{Name: "x"}); return err },
 		"entry":    func() error { _, err := s.khata.AddEntry(ctx, EntryForm{CustomerID: c.Row.ID}); return err },
-		"preview":  func() error { _, err := s.khata.Preview(ctx, EntryForm{CustomerID: c.Row.ID}); return err },
+		"check":    func() error { _, err := s.khata.Check(ctx, EntryForm{CustomerID: c.Row.ID}); return err },
+		"similar":  func() error { _, err := s.khata.Similar(ctx, "Asha", ""); return err },
 	} {
 		if w := wireOf(t, call()); w.Code != CodeLocked {
 			t.Errorf("%s while locked: %+v", name, w)
 		}
+	}
+}
+
+func TestKhata_WarningsNeedConfirmAndSaveOnce(t *testing.T) {
+	t.Parallel()
+	s := newShop(t)
+	c := s.customer(t, "Gurpreet Singh")
+	for _, a := range []string{"100", "120", "90"} {
+		s.give(t, c.Row.ID, "udhaar", a)
+		*s.now = s.now.Add(time.Hour)
+	}
+	s.give(t, c.Row.ID, "udhaar", "110")
+	*s.now = s.now.Add(2 * time.Minute)
+	form := EntryForm{CustomerID: c.Row.ID, Kind: "udhaar", Amount: "110"}
+	ck, err := s.khata.Check(ctx, form)
+	if err != nil || len(ck.Warnings) != 1 || ck.Warnings[0] != (EntryWarning{Code: "duplicate", Minutes: 2, By: "Suresh Patel"}) {
+		t.Fatalf("duplicate = %+v %v", ck.Warnings, err)
+	}
+	ck, _ = s.khata.Check(ctx, EntryForm{CustomerID: c.Row.ID, Kind: "udhaar", Amount: "1100"})
+	if len(ck.Warnings) != 1 || ck.Warnings[0].Code != "unusual" || ck.Warnings[0].Typical != "₹110" {
+		t.Fatalf("unusual = %+v", ck.Warnings)
+	}
+	ck, _ = s.khata.Check(ctx, EntryForm{CustomerID: c.Row.ID, Kind: "received", Amount: "500"})
+	if len(ck.Warnings) != 1 || ck.Warnings[0].Advance != "₹80" || ck.AfterState != StateAdvance {
+		t.Fatalf("advance = %+v", ck)
+	}
+	form.EntryID = ck.EntryID
+	if w := wireOf(t, func() error { _, err := s.khata.AddEntry(ctx, form); return err }()); w.Rule != RuleNeedsConfirm {
+		t.Fatalf("unconfirmed: %+v", w)
+	}
+	form.Confirmed = true
+	first, err := s.khata.AddEntry(ctx, form)
+	if err != nil || first.Customer.Row.Balance != "₹530" {
+		t.Fatalf("confirmed = %+v %v", first.Customer.Row, err)
+	}
+	again, err := s.khata.AddEntry(ctx, form)
+	if err != nil || !again.Replayed || again.EntryID != first.EntryID || again.Customer.TotalLines != 5 {
+		t.Fatalf("second Enter = %+v %v", again, err)
+	}
+	form.EntryID = "not-an-id"
+	if w := wireOf(t, func() error { _, err := s.khata.AddEntry(ctx, form); return err }()); w.Code != CodeValidation || w.Fields[0].Field != "entryId" {
+		t.Fatalf("bad id: %+v", w)
+	}
+}
+
+func TestKhata_SimilarNames(t *testing.T) {
+	t.Parallel()
+	s := newShop(t)
+	first := s.customer(t, "Ramesh Kumar")
+	got, err := s.khata.Similar(ctx, "ramesh kumar", "")
+	if err != nil || len(got) != 1 || got[0].ID != first.Row.ID {
+		t.Fatalf("Similar = %+v %v", got, err)
+	}
+	if got, _ := s.khata.Similar(ctx, "Ramesh Kumar", first.Row.ID); len(got) != 0 {
+		t.Fatalf("editing lists itself: %+v", got)
+	}
+	if w := wireOf(t, func() error { _, err := s.khata.AddCustomer(ctx, CustomerForm{Name: "Ramesh  Kumar"}); return err }()); w.Rule != RuleSimilarName {
+		t.Fatalf("namesake: %+v", w)
+	}
+	if d, err := s.khata.AddCustomer(ctx, CustomerForm{Name: "Ramesh Kumar", Note: "Station road", ConfirmSimilar: true}); err != nil || d.Row.Note != "Station road" {
+		t.Fatalf("confirmed namesake = %+v %v", d.Row, err)
 	}
 }

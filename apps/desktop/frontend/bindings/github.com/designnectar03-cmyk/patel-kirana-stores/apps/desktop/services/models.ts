@@ -64,6 +64,12 @@ export interface CustomerForm {
      * plain rupees, "" for none
      */
     "limit": string;
+
+    /**
+     * ConfirmSimilar: the person saw the similar names and is adding a
+     * different customer (RuleSimilarName otherwise).
+     */
+    "confirmSimilar": boolean;
 }
 
 /**
@@ -104,6 +110,40 @@ export interface CustomerRow {
 }
 
 /**
+ * EntryCheck is an entry as Go read it, before saving: who, what, the
+ * balance before and after, and the warnings to confirm.
+ */
+export interface EntryCheck {
+    "customer": CustomerRow;
+    "kind": string;
+
+    /**
+     * "₹1,200"
+     */
+    "amount": string;
+
+    /**
+     * the same amount, for "one thousand two hundred rupees"
+     */
+    "paise": number;
+    "note": string;
+
+    /**
+     * always positive; the states say which way
+     */
+    "before": string;
+    "beforeState": string;
+    "after": string;
+    "afterState": string;
+    "warnings": EntryWarning[] | null;
+
+    /**
+     * save with this: saving it twice saves once
+     */
+    "entryId": string;
+}
+
+/**
  * EntryForm is a quick entry as typed.
  */
 export interface EntryForm {
@@ -115,18 +155,13 @@ export interface EntryForm {
     "kind": string;
     "amount": string;
     "note": string;
-}
 
-/**
- * EntryPreview is the line under the amount box: the balance after the
- * entry, before saving. Valid is false while the amount can't be read.
- */
-export interface EntryPreview {
-    "valid": boolean;
-    "balance": string;
-    "state": string;
-    "overLimit": boolean;
-    "advance": boolean;
+    /**
+     * EntryID is the ID Check handed out for this review ("" lets Go pick
+     * one). Confirmed: the person saw the warnings and chose to save.
+     */
+    "entryId": string;
+    "confirmed": boolean;
 }
 
 /**
@@ -140,6 +175,46 @@ export interface EntrySaved {
     "customer": CustomerDetail;
     "overLimit": boolean;
     "canUndo": boolean;
+
+    /**
+     * it was already saved; nothing new was written
+     */
+    "replayed": boolean;
+}
+
+/**
+ * EntryWarning is one reason to look twice before saving.
+ */
+export interface EntryWarning {
+    /**
+     * customers.WarningCode
+     */
+    "code": string;
+
+    /**
+     * duplicate: whole minutes ago
+     */
+    "minutes": number;
+
+    /**
+     * duplicate: who made it
+     */
+    "by": string;
+
+    /**
+     * unusual: the customer's usual amount
+     */
+    "typical": string;
+
+    /**
+     * over_limit
+     */
+    "limit": string;
+
+    /**
+     * advance: what the shop would then hold
+     */
+    "advance": string;
 }
 
 /**

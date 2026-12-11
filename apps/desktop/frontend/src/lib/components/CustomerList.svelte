@@ -199,8 +199,9 @@
     clip-path: inset(50%);
   }
 
+
   ul {
-    max-height: calc(100vh - 300px);
+    max-height: calc(100vh - 340px);
     margin: 0;
     padding: 0;
     overflow-y: auto;

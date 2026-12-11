@@ -12,11 +12,31 @@ import (
 func BenchmarkAddEntry(b *testing.B) {
 	s := newShop(b)
 	c := s.customer(b, "Ramesh Kumar")
-	form := EntryForm{CustomerID: c.Row.ID, Kind: "udhaar", Amount: "10"}
+	// Confirmed: the same ₹10 again and again is a duplicate by design; the
+	// save still runs every check before it writes.
+	form := EntryForm{CustomerID: c.Row.ID, Kind: "udhaar", Amount: "10", Confirmed: true}
 	b.ResetTimer()
 	for b.Loop() {
 		if _, err := s.khata.AddEntry(ctx, form); err != nil {
 			b.Fatal(err)
+		}
+	}
+}
+
+// BenchmarkCheck is the review step (and the live line under the amount)
+// for a customer with 1,000 entries: it reads their book each time.
+func BenchmarkCheck(b *testing.B) {
+	s := newShop(b)
+	c := s.customer(b, "Ramesh Kumar")
+	for range 1000 {
+		s.give(b, c.Row.ID, "udhaar", "10")
+	}
+	form := EntryForm{CustomerID: c.Row.ID, Kind: "udhaar", Amount: "1200"}
+	b.ResetTimer()
+	for b.Loop() {
+		ck, err := s.khata.Check(ctx, form)
+		if err != nil || len(ck.Warnings) == 0 {
+			b.Fatal(ck.Warnings, err)
 		}
 	}
 }

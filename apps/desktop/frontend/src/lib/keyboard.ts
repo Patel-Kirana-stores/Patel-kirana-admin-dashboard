@@ -11,7 +11,9 @@ export type Shortcut =
   | { kind: 'focusSearch' }
   | { kind: 'switchTab'; tab: Tab }
   | { kind: 'quickEntry' }
-  | { kind: 'lock' };
+  | { kind: 'lock' }
+  | { kind: 'newCustomer' }
+  | { kind: 'undoEntry' };
 
 export interface KeyLike {
   key: string;
@@ -21,6 +23,9 @@ export interface KeyLike {
   shiftKey: boolean;
   /** true when focus is in a text field, where "/" must type a slash */
   inTextField: boolean;
+  /** true when focus is in a field whose own Ctrl+Z (text undo) matters:
+   * any text field except a search box */
+  nativeUndo: boolean;
 }
 
 export function shortcutFor(e: KeyLike): Shortcut | null {
@@ -33,6 +38,12 @@ export function shortcutFor(e: KeyLike): Shortcut | null {
   if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
     return { kind: 'focusSearch' };
   }
+  if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'n') {
+    return { kind: 'newCustomer' };
+  }
+  if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.nativeUndo) {
+    return { kind: 'undoEntry' };
+  }
   if (e.key === '/' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.inTextField) {
     return { kind: 'focusSearch' };
   }
@@ -41,6 +52,11 @@ export function shortcutFor(e: KeyLike): Shortcut | null {
     return tab ? { kind: 'switchTab', tab } : null;
   }
   return null;
+}
+
+/** wantsNativeUndo is true for text fields where Ctrl+Z should undo typing. */
+export function wantsNativeUndo(el: Element | null): boolean {
+  return isTextField(el) && !(el instanceof HTMLInputElement && el.type === 'search');
 }
 
 export function isTextField(el: Element | null): boolean {

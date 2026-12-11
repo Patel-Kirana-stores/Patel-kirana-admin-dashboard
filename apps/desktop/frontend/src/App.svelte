@@ -6,7 +6,7 @@
   import Toaster from './lib/components/Toaster.svelte';
   import { dialogs } from './lib/feedback/dialogs.svelte';
   import { en } from './lib/i18n/en';
-  import { isTextField, shortcutFor, type Tab } from './lib/keyboard';
+  import { isTextField, shortcutFor, wantsNativeUndo, type Tab } from './lib/keyboard';
   import Prices from './lib/screens/Prices.svelte';
   import Unlock from './lib/screens/Unlock.svelte';
   import { me } from './lib/stores/me.svelte';
@@ -21,6 +21,7 @@
   const loadKhata = () => import('./lib/screens/Khata.svelte');
   const loadSettings = () => import('./lib/screens/Settings.svelte');
   const loadQuick = () => import('./lib/components/QuickEntryDialog.svelte');
+  const loadKhataStore = () => import('./lib/stores/khata.svelte');
 
   onMount(() => {
     void session.load();
@@ -50,12 +51,18 @@
       metaKey: e.metaKey,
       shiftKey: e.shiftKey,
       inTextField: isTextField(document.activeElement),
+      nativeUndo: wantsNativeUndo(document.activeElement),
     });
     if (!s) return;
+    // An open dialog (a review, a form, quick entry) owns the keyboard;
+    // only Ctrl+L still locks.
+    if (s.kind !== 'lock' && document.querySelector('dialog[open]')) return;
     e.preventDefault();
     if (s.kind === 'switchTab') nav.show(s.tab);
     else if (s.kind === 'quickEntry') quickOpen = true;
     else if (s.kind === 'lock') void session.lock();
+    else if (s.kind === 'newCustomer') nav.newCustomer();
+    else if (s.kind === 'undoEntry') void loadKhataStore().then((m) => m.khata.undoLast());
     else nav.focusSearch();
   }
 </script>

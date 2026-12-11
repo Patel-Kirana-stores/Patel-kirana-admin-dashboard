@@ -153,7 +153,9 @@ func openOn(t *testing.T, store *memStore) *fixture {
 
 func (f *fixture) add(t *testing.T, name, phone string) Row {
 	t.Helper()
-	r, err := f.k.Add(bg, owner, Input{Name: name, Phone: phone})
+	// ConfirmSimilar: some tests add namesakes on purpose; similar_test.go
+	// covers the refusal.
+	r, err := f.k.Add(bg, owner, Input{Name: name, Phone: phone, Note: "test", ConfirmSimilar: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +164,8 @@ func (f *fixture) add(t *testing.T, name, phone string) Row {
 
 func (f *fixture) entry(t *testing.T, c ids.CustomerID, k ledger.Kind, amount string) Saved {
 	t.Helper()
-	s, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c, Kind: k, Amount: amount})
+	// Confirmed: these tests build histories; check_test.go covers warnings.
+	s, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c, Kind: k, Amount: amount, Confirmed: true})
 	if err != nil {
 		t.Fatal(err)
 	}

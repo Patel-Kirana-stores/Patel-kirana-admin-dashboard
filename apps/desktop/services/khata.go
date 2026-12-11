@@ -198,32 +198,74 @@ func (s *Khata) SetCustomerActive(ctx context.Context, id string, active bool) (
 	return s.detail(ctx, actor, cid, 0)
 }
 
-// Preview shows the balance an entry would leave. It never fails on what's
-// typed: an unreadable amount gives Valid false.
-func (s *Khata) Preview(_ context.Context, form EntryForm) (EntryPreview, error) {
+// Check reads an entry as typed: the balance it would leave and its
+// warnings. The UI calls it as the amount changes (to show the line under
+// the box) and again when the person asks to review, and saves with the
+// EntryID it returns.
+func (s *Khata) Check(ctx context.Context, form EntryForm) (EntryCheck, error) {
 	if _, err := s.actor(); err != nil {
-		return EntryPreview{}, err
+		return EntryCheck{}, err
 	}
 	cid, err := ids.Parse[ids.CustomerID](form.CustomerID)
 	if err != nil {
-		return EntryPreview{}, fail(CodeNotFound, err)
+		return EntryCheck{}, fail(CodeNotFound, err)
 	}
-	p, err := s.k.PreviewEntry(cid, ledger.Kind(form.Kind), form.Amount)
+	c, err := s.k.CheckEntry(ctx, customers.EntryInput{Customer: cid, Kind: ledger.Kind(form.Kind), Amount: form.Amount, Note: form.Note})
 	if err != nil {
-		return EntryPreview{}, nil //nolint:nilerr // an amount still being typed is not an error
+		return EntryCheck{}, s.mapErr(ctx, "check entry", err)
 	}
-	return EntryPreview{Valid: true, Balance: abs(p.Balance).String(), State: stateOf(p.Balance), OverLimit: p.OverLimit, Advance: p.Advance}, nil
+	id, err := ids.New[ids.EntryID]()
+	if err != nil {
+		return EntryCheck{}, s.internal(ctx, "new entry id", err)
+	}
+	people, err := s.people.PeopleNames(ctx, s.storeID)
+	if err != nil {
+		return EntryCheck{}, s.internal(ctx, "read people", err)
+	}
+	return entryCheckOf(&c, form.Kind, id, people, s.now()), nil
 }
 
-// AddEntry saves udhaar or a payment received.
+// Similar lists active customers with a name like name, for the add
+// customer form: "Already in the khata: Ramesh Kumar". except leaves out
+// the customer being edited ("" for none).
+func (s *Khata) Similar(_ context.Context, name, except string) ([]CustomerRow, error) {
+	if _, err := s.actor(); err != nil {
+		return nil, err
+	}
+	var self ids.CustomerID
+	if except != "" {
+		id, err := ids.Parse[ids.CustomerID](except)
+		if err != nil {
+			return nil, fail(CodeNotFound, err)
+		}
+		self = id
+	}
+	rows := s.k.Similar(name, self)
+	now := s.now()
+	out := make([]CustomerRow, len(rows))
+	for i := range rows {
+		out[i] = customerRowOf(&rows[i], now)
+	}
+	return out, nil
+}
+
+// AddEntry saves udhaar or a payment received. Saving the same EntryID
+// again returns the entry already saved, so a double Enter saves once; an
+// entry with warnings needs Confirmed (RuleNeedsConfirm).
 func (s *Khata) AddEntry(ctx context.Context, form EntryForm) (EntrySaved, error) {
 	actor, cid, err := s.actorAnd(form.CustomerID)
 	if err != nil {
 		return EntrySaved{}, err
 	}
-	saved, err := s.k.AddEntry(ctx, actor, customers.EntryInput{
-		Customer: cid, Kind: ledger.Kind(form.Kind), Amount: form.Amount, Note: form.Note,
-	})
+	in := customers.EntryInput{
+		Customer: cid, Kind: ledger.Kind(form.Kind), Amount: form.Amount, Note: form.Note, Confirmed: form.Confirmed,
+	}
+	if form.EntryID != "" {
+		if in.ID, err = ids.Parse[ids.EntryID](form.EntryID); err != nil {
+			return EntrySaved{}, &Error{Code: CodeValidation, Fields: []FieldIssue{{Field: "entryId", Code: "invalid"}}, err: err}
+		}
+	}
+	saved, err := s.k.AddEntry(ctx, actor, in)
 	if err != nil {
 		return EntrySaved{}, s.mapErr(ctx, "add entry", err)
 	}
@@ -289,7 +331,7 @@ func (s *Khata) Reverse(ctx context.Context, form ReverseForm) (EntrySaved, erro
 	return s.saved(ctx, actor, &saved)
 }
 
-// Undo takes back the owner's own entry saved moments ago.
+// Undo takes back the signed-in person's own entry saved moments ago.
 func (s *Khata) Undo(ctx context.Context, customerID, entryID string) (EntrySaved, error) {
 	actor, cid, err := s.actorAnd(customerID)
 	if err != nil {
@@ -314,7 +356,7 @@ func (s *Khata) saved(ctx context.Context, actor auth.Actor, sv *customers.Saved
 	return EntrySaved{
 		EntryID: sv.Entry.ID.String(), Kind: string(sv.Entry.Kind), Amount: sv.Entry.Amount.String(),
 		Customer: d, OverLimit: sv.Entry.Kind == ledger.KindUdhaar && sv.Row.OverLimit(),
-		CanUndo: actor.Role == auth.RoleOwner && sv.Entry.Kind != ledger.KindReversal,
+		CanUndo: sv.Entry.Kind != ledger.KindReversal && sv.Entry.CreatedBy == actor.Person, Replayed: sv.Replayed,
 	}, nil
 }
 

@@ -14,6 +14,7 @@ export const ICON_PATHS = {
   plus: ['M12 5l0 14', 'M5 12l14 0'],
   fileImport: ['M14 3v4a1 1 0 0 0 1 1h4', 'M5 13v-8a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-5.5m-9.5 -2h7m-3 -3l3 3l-3 3'],
   chevron: ['M9 6l6 6l-6 6'],
+  arrowLeft: ['M5 12l14 0', 'M5 12l6 6', 'M5 12l6 -6'],
   pencil: ['M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4', 'M13.5 6.5l4 4'],
   x: ['M18 6l-12 12', 'M6 6l12 12'],
   success: [CIRCLE, 'M9 12l2 2l4 -4'],

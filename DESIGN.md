@@ -147,14 +147,29 @@ A compact admin scale: dense like the reference dashboards, nothing big or heavy
 Right-side panel (400 px, full window height, `--shadow-panel`) over the page, not a new page. Fields in this order: name, brand, size, selling price, MRP, purchase price, aliases (chips input), category, supplier, active. "Mark price checked" secondary button. Price history list at the bottom. Save: primary button; `Ctrl+S` saves; `Esc` closes (asks only if there are unsaved changes).
 
 ### 6.4 Khata
-Page header "Khata" with "Add customer" (primary). Then a `MetricRow`: **To collect** (total owed, "N customers owe", turns `--warning` when > 0; a button that opens Dues sorted by amount) · **Udhaar today** · **Received today** (each with the entry count; reversed entries don't count) · **Customers** ("N over their limit"). All figures come from Go. Below, two columns: customers (left, `--khata-list-width` 340 px) and the open customer (right).
-- **Customer list** (card): `SearchBox` (name, phone digits or note; prefix matches first), segmented tabs **All · Dues · Removed** with counts, and a Sort select (Name · Amount due · Oldest due · Recent). Rows: initial avatar, name with note and phone under it, balance on the right (`--danger` owed, `--success` advance, muted "—" when settled) with "for N days" since the oldest unpaid udhaar and "Over limit" in `--warning`. `↑ ↓` from the search box move, `Enter` opens. No match → "Add “Gopal” as a customer" (also on `Enter`).
-- **Customer pane** (card): name (`--type-title`), phone, note, "Customer since"; the balance on the right at `--type-balance` (24 px) in the state colour, with "for N days" and the limit. Owner actions: Edit, Opening balance (once, until one exists), Remove customer / Bring back. A customer can't be removed while they owe or hold an advance.
-- **Entry box** (sunken): `₹` amount at `--type-heading`, **Udhaar** (primary) and **Received** (secondary); chips ₹10 ₹20 ₹50 ₹100 *add* to the amount; "Add a note" link. Under it, a live preview from Go for both buttons ("Udhaar: After this: owes ₹160 · Goes over the ₹500 limit"; "Received: … · More than what is owed: the rest becomes an advance"). `Enter` saves Udhaar, `Shift+Enter` Received. Field errors replace the preview. A removed customer shows "Bring them back to add entries" instead.
-- **Ledger** ("Entries"): newest first, rows of time ("Today 10:42") · kind · note · by whom, signed amount (`+` red udhaar, `−` green payment), "Bal. ₹160" after it, and a sync icon (laptop = on this laptop, cloud tick = in the cloud). Reversed entries are struck through with a red "Reversed" tag; reversals read "Cancels an earlier entry". Actions in the row: **Undo** (the owner's own entry, for 2 minutes) or **Reverse** (owner). "Show older entries (100 of 340)" pages by 100.
-- **Saving** shows a toast "₹50 udhaar added for Ramesh Kumar · Now owes ₹160" with **Undo** for 8 s (owner); over the limit it is a warning toast. Nothing ever blocks udhaar.
-- **Quick entry from anywhere:** `F2` (or the sidebar button) opens a small dialog: customer type-ahead with balances → `Enter` → amount → `U`/`Enter` Udhaar, `R`/`Shift+Enter` Received; `Backspace` on an empty amount goes back to the customer. Saving closes it and shows the same toast.
-- **Customer dialog** (add/edit): name, mobile (10 digits, `+91`/0 accepted, unique), note, credit limit (owner only). **Opening balance dialog** (owner): owes / paid in advance, amount, note; once per customer.
+The khata is used at the counter by people who may have little schooling, so it asks **one thing at a time in one centred column** (`--counter-width` 560 px). No two columns, no list of every customer beside the work, and no grid of figures. Page header "Khata", subtitle "Type a name to add udhaar or a payment.", and "Add customer" (secondary, also `Ctrl+N`).
+
+```
+ 1 Name                 2 Amount                        3 Check (dialog)        4 Saved
+┌──────────────────┐   ┌────────────────────────────┐  ┌────────────────────┐  ┌──────────────────┐
+│ 🔍 gurp          │   │ ← Gurpreet Singh   ₹3,190  │  │ Save udhaar?     × │  │ 🔍 Whose khata?  │
+│ Gurpreet  ₹3,190 │ → │   Dhaba             owes   │→ │ ₹150 · Gurpreet    │→ │ Recent …         │
+│ + Add “gurp”     │   │ ┌ ₹ 150 ────────────────┐  │  │ ₹3,190 → ₹3,340    │  │ toast: Undo      │
+└──────────────────┘   │ One hundred fifty rupees   │  │ [Back Esc][Save ⏎] │  └──────────────────┘
+                       │ [Udhaar given U][Payment R]│  └────────────────────┘
+                       │ Last entries · Full khata  │
+                       └────────────────────────────┘
+```
+
+1. **Name.** One large `SearchBox` ("Type a name, phone or area"), focused. Empty, it lists the five most **recent** customers; typing shows the best five matches (prefix first), never everyone. Each row: name, note or phone, balance in its state colour. The last option is "Add new customer “gopal”" once something is typed. `↑ ↓` choose, `Enter` opens. Under the box, two plain links: "₹6,385 to collect from 7 customers" (all customers, Dues first) and "All customers (10)".
+2. **Amount.** `CounterHeader`: a back arrow (`Esc` on an empty amount does the same), the name at `--type-page-title` with note and phone, and the balance at `--type-balance` in the state colour with "for N days" and the limit. Then one large amount box (`--counter-amount-height` 56 px, `--type-counter-amount` 30 px), the amount **in words** under it ("One hundred fifty rupees", Indian lakh/thousand names), "↑ ↓ change by ₹10 · Shift ↑ ↓ by ₹100", an optional note, and two large buttons (`--counter-button-height` 52 px): **Udhaar given** (`--primary`, key `U`) and **Payment received** (`--success` outline, key `R`). `Enter` alone never saves: it asks "Now press U for udhaar or R for payment." Under it, the last three entries and "Full khata (N entries)". A removed customer shows "Bring them back to add entries" instead of the amount.
+3. **Check.** `EntryReview` dialog: kind, amount and its words, the customer, balance before → after, the note, and any **warnings** from Go (the same entry within 10 minutes, five times the customer's usual amount, ₹10,000 or more, over the credit limit, more than they owe, paise). `Enter` saves; with warnings the button reads "Save anyway" and needs `Ctrl+Enter` (plain `Enter` only shakes the warning). A held key never saves twice: the check gives the entry its ID, and Go saves an ID once.
+4. **Saved.** Toast "₹150 udhaar added for Gurpreet Singh · Now owes ₹3,340 · Ctrl+Z to undo" with **Undo** (8 s), and the screen is back at an empty name box. `Ctrl+Z` (outside a text field) asks, then undoes the person's own last entry within 2 minutes.
+
+- **Full khata** (from "Full khata", `--khata-wide` 760 px): the same header, "Customer since", owner actions (Edit, Opening balance once, Remove customer / Bring back; a customer can't be removed while they owe or hold an advance), and the ledger: newest first, time · kind · note · by whom, signed amount (`+` red udhaar, `−` green payment), "Bal. ₹160", sync icon. Reversed entries are struck through with a "Reversed" tag. **Undo** (the maker's own entry, 2 minutes) or **Reverse** (owner PIN). "Show older entries (100 of 340)" pages by 100. Back or `Esc` returns to the amount.
+- **All customers** (from the links, 760 px): "Back to search", then the list with tabs **All · Dues · Removed** and Sort (Name · Amount due · Oldest due · Recent). Choosing one opens its amount step.
+- **Quick entry** (`F2` or the sidebar button, from any screen): a dialog with steps 1–3 (no "Add new customer"); saving closes it.
+- **Customer dialog** (add/edit): name, mobile (10 digits, `+91`/0 accepted, unique), note, credit limit (owner only). A name like an existing customer's ("Ramesh Kumar" / "ramesh kumar", or one letter apart in names of 8+ letters) lists them with **Open**; adding anyway needs "Add as a different customer" and a note to tell them apart. **Opening balance dialog** (owner): owes / paid in advance, amount, note; once per customer.
 
 ### 6.5 Reverse entry dialog
 A danger `ConfirmDialog` "Reverse entry": the entry (kind, amount, note), its date and the balance now; a required **Reason** and the **Owner PIN** (always, even when the owner is signed in, so a reversal is a deliberate act). A wrong PIN shows in the dialog and keeps the reason; 5 wrong PINs lock PIN entry as on the unlock screen. Confirm button "Reverse ₹110". Reversals are written to the security log.
@@ -173,14 +188,12 @@ Sidebar item, owner only (Go also refuses helpers). Page header, then cards:
 |---|---|
 | `Button` | Weight 500, no shadow. Variants: `primary` (`--primary` bg, white text, hover `--primary-hover`, pressed `--primary-active`), `secondary` (white bg, `--border-strong`, hover `--surface-hover`), `ghost` (no border), `danger`. Optional leading icon. One primary per area. 32 px tall. |
 | `Input` / `Select` | 32 px, white, 1 px `--border-strong`, 8 px radius; focus = `--primary` border with a soft 3 px brown halo (`--focus-ring-field`); other controls get the 2 px `--focus-ring`. Errors under the field in `--danger`, linked with `aria-describedby`. |
-| `AmountInput` | `₹` prefix, digits only, max ₹10,00,000 per entry; `Enter` submits. |
-| `QuickChips` | ₹10 ₹20 ₹50 ₹100; sets the amount, doesn't save. |
 | `SearchBox` | 38 px, search icon, clear button, `/` and `Ctrl+K` focus. Debounce 0 ms (local search is fast enough). |
 | `LedgerRow`, `CustomerRow` | 40 px min height, 1 px divider, hover `--surface-hover`, selected `--surface-selected`, keyboard focus ring. |
 | `SyncBadge` | 4 states (§3 colours): All saved (cloud-check icon) · Offline, N waiting (wifi-off) · Uploading N (refresh, rotating only while active) · Problem (alert; click opens details). |
 | `Toaster` / toasts | Bottom-right stack (max 3, oldest leaves first), `--toast-width` 380 px, dark `--toast-bg` surface with a coloured status icon, main line, optional muted detail, optional action (e.g. **Undo**) and ×. Success and info 4 s, warning 6 s, error 8 s (`role="alert"`; the rest `role="status"`). Every save, delete and failure confirms itself here (`feedback/toasts.svelte.ts`). |
 | `ConfirmDialog` | The one confirm/alert dialog, driven by a queue (`feedback/dialogs.svelte.ts`, `await dialogs.ask(...)`): title, body, optional facts box, optional required Reason and PIN fields, Cancel + confirm (`danger` tone for removals, discards and reversals). An async `check` runs while it stays open, so a wrong PIN is shown in place. Used for every delete, discard and irreversible action. |
-| `Dialog` | Native `<dialog>` opened with `showModal()` (focus trap and `Esc` for free), centred, `--dialog-width` max, 12 px radius, `--shadow-dialog`, `--backdrop` behind it. |
+| `Dialog` | Native `<dialog>` opened with `showModal()` (focus trap and `Esc` for free), centred, `--dialog-width` max, 12 px radius, `--shadow-dialog`, `--backdrop` behind it. Always a × close button ("Close (Esc)") top-right, because not everyone knows `Esc`. |
 | `TextField` | `Input` with label, optional "(optional)" tag, `₹` prefix for prices, hint or error underneath. |
 | `ChipsInput` | Aliases: `Enter` or `,` adds a chip, `Backspace` on empty input removes the last, × removes one; duplicates ignored. |
 | `ResultList` / `ProductHeader` / `ProductLine` | The product table (§6.2): `role="listbox"` driven from the search box with `aria-activedescendant`; column header row; one product's cells. Shared with the stale list. |
@@ -196,7 +209,10 @@ Sidebar item, owner only (Go also refuses helpers). Page header, then cards:
 | `Icon` | One Tabler outline icon by name (`src/lib/icons.ts`), 18 px (`row`) or 20 px (`nav`), stroke 1.75, `currentColor`. |
 | `ErrorBanner` | Full-width strip at the top of the page area, `--danger` on `--danger-bg`, `role="alert"`. Only for "the app can't work" errors (local data unreadable); everything else is inline. |
 | `PinPad` | 3×4 grid of `--pin-key` 56 px keys (Clear, 0, ⌫ on the last row), digits as `--pin-dot` dots; a hidden password input keeps keyboard entry and screen readers working. |
-| `CustomerList` / `CustomerRowView` / `CustomerPane` / `EntryBox` / `LedgerList` | §6.4. |
+| `CustomerFinder` | §6.4 step 1: `SearchBox` plus at most five matches (recent when empty) as a listbox, optional "Add new customer" option. Used by the Khata screen and quick entry. |
+| `CounterEntry` / `CounterHeader` / `RecentLines` | §6.4 step 2: amount, words, note, the two action buttons; the customer header with back arrow and balance; the last three entries. |
+| `EntryReview` / `EntryWarnings` | §6.4 step 3. |
+| `CustomerList` / `CustomerRowView` / `CustomerPane` / `LedgerList` | §6.4 all customers and full khata. |
 | `CustomerDialog` / `OpeningDialog` / `QuickEntryDialog` | §6.4. Field errors from Go under each field; other failures as a toast. |
 | `PeopleCard` / `PersonDialog` / `PinDialog` / `SecurityCard` / `BackupsCard` / `AuditCard` | §6.6. |
 
@@ -220,12 +236,16 @@ The app is local-first, so most things never load. These rules keep it feeling i
 
 | Key | Action |
 |---|---|
-| `/` or `Ctrl+K` | Focus search |
+| `/` or `Ctrl+K` | Focus search (on Khata: back to the name box) |
 | `↑ ↓` / `Enter` | Move through results / open |
 | `Esc` | Clear search, close panel or dialog |
 | `F2` | Quick khata entry from anywhere |
-| `Enter` / `Shift+Enter` (in an amount) | Save as Udhaar / Received |
-| `U` / `R` (in quick entry) | Udhaar / Received |
+| `↑ ↓` / `Shift ↑ ↓` (in an amount) | ±₹10 / ±₹100 |
+| `U` / `R` (in an amount) | Udhaar given / Payment received → the check |
+| `Enter` / `Ctrl+Enter` (in the check) | Save / save despite warnings |
+| `Esc` (in an amount) | Clear it; when empty, back to the name box |
+| `Ctrl+N` | Add customer |
+| `Ctrl+Z` (outside a text field) | Undo your last entry (2 minutes) |
 | `Ctrl+S` | Save in product panel |
 | `Ctrl+L` | Lock now |
 | `Alt+1…4` | Switch tabs |

@@ -1,22 +1,31 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import Button from '../components/Button.svelte';
+  import CounterEntry from '../components/CounterEntry.svelte';
   import CustomerDialog from '../components/CustomerDialog.svelte';
+  import CustomerFinder from '../components/CustomerFinder.svelte';
   import CustomerList from '../components/CustomerList.svelte';
   import CustomerPane from '../components/CustomerPane.svelte';
-  import EmptyState from '../components/EmptyState.svelte';
-  import Metric from '../components/Metric.svelte';
-  import MetricRow from '../components/MetricRow.svelte';
+  import Icon from '../components/Icon.svelte';
   import OpeningDialog from '../components/OpeningDialog.svelte';
   import PageHeader from '../components/PageHeader.svelte';
-  import type { CustomerDetail } from '../api/khata';
+  import RecentLines from '../components/RecentLines.svelte';
+  import type { CustomerDetail, CustomerRow } from '../api/khata';
   import { en } from '../i18n/en';
+  import { EntryDraft } from '../stores/entry.svelte';
   import { khata } from '../stores/khata.svelte';
+  import { nav } from '../stores/nav.svelte';
   import { session } from '../stores/session.svelte';
 
+  // DESIGN.md §6.4: one column, one step at a time. Type a name → the
+  // customer's amount step → check → saved, back to the name box. The full
+  // khata and the list of every customer are their own steps, not columns.
   type Open = { kind: 'add'; name: string } | { kind: 'edit' } | { kind: 'opening' } | null;
   let open = $state<Open>(null);
   let entryFocus = $state(0);
+  let findFocus = $state(0);
+  const draft = new EntryDraft();
+  const f = en.khata.find;
 
   // Reload when someone unlocks; untracked so the store's own reads
   // (query, selection) don't make this run again.
@@ -31,56 +40,99 @@
     });
   });
 
-  // Picking a customer puts the cursor in the amount box.
+  // Ctrl+N from any screen lands here and opens Add customer.
   $effect(() => {
-    if (khata.selectedId) untrack(() => (entryFocus += 1));
+    if (nav.newCustomerPending) {
+      untrack(() => {
+        nav.newCustomerPending = false;
+        open = { kind: 'add', name: '' };
+      });
+    }
   });
 
+  // Ctrl+K or / goes back to the name box from any step.
+  let searchSeen = nav.focusSearchRequest;
+  $effect(() => {
+    const n = nav.focusSearchRequest;
+    if (n === searchSeen) return;
+    searchSeen = n;
+    untrack(() => { toFind(); });
+  });
+
+  // A customer's amount step starts fresh, with the cursor in the amount box.
+  $effect(() => {
+    const id = khata.view === 'entry' ? khata.selectedId : null;
+    untrack(() => {
+      draft.setCustomer(id);
+      if (id) entryFocus += 1;
+    });
+  });
+
+  function toFind(): void {
+    khata.openFind();
+    findFocus += 1;
+  }
+
   const m = $derived(khata.overview?.metrics);
+  const detail = $derived(khata.detail && khata.detail.row.id === khata.selectedId ? khata.detail : null);
 </script>
 
 <div class="page">
   <PageHeader title={en.khata.title} subtitle={en.khata.subtitle}>
     {#snippet actions()}
-      <Button variant="primary" icon="userPlus" onclick={() => { open = { kind: 'add', name: '' }; }}>{en.khata.addCustomer}</Button>
+      <Button icon="userPlus" onclick={() => { open = { kind: 'add', name: '' }; }}>{en.khata.addCustomer}</Button>
     {/snippet}
   </PageHeader>
 
-  {#if m}
-    <MetricRow label={en.khata.metrics.label}>
-      <Metric
-        label={en.khata.metrics.due}
-        value={m.due}
-        hint={en.khata.metrics.dueHint(m.owing)}
-        attention={m.owing > 0}
-        onclick={() => { khata.setQuery({ filter: 'dues', sort: 'amount' }); }}
-      />
-      <Metric label={en.khata.metrics.given} value={m.givenToday} hint={en.khata.metrics.givenHint(m.givenCount)} />
-      <Metric label={en.khata.metrics.received} value={m.receivedToday} hint={en.khata.metrics.receivedHint(m.receivedCount)} />
-      <Metric label={en.khata.metrics.customers} value={String(m.customers)} hint={en.khata.metrics.customersHint(m.overLimit)} attention={m.overLimit > 0} />
-    </MetricRow>
-  {/if}
-
-  <div class="columns">
-    <CustomerList onadd={(name: string) => { open = { kind: 'add', name }; }} />
-    {#if khata.detail}
+  {#if khata.view === 'entry' && detail}
+    <div class="column">
+      <CounterEntry row={detail.row} {draft} focusRequest={entryFocus} onsaved={toFind} onleave={toFind}>
+        <RecentLines lines={detail.lines} total={detail.totalLines} onmore={() => { khata.openHistory(); }} />
+      </CounterEntry>
+    </div>
+  {:else if khata.view === 'history' && detail}
+    <div class="column wide">
       <CustomerPane
-        detail={khata.detail}
-        focusRequest={entryFocus}
+        {detail}
         onedit={() => { open = { kind: 'edit' }; }}
         onopening={() => { open = { kind: 'opening' }; }}
+        onback={() => void khata.select(detail.row.id)}
       />
-    {:else}
-      <div class="placeholder">
-        <EmptyState text={en.khata.pickCustomer} />
-        <p class="hint">{en.khata.pickHint}</p>
-      </div>
-    {/if}
-  </div>
+    </div>
+  {:else if khata.view === 'all'}
+    <div class="column wide">
+      <button type="button" class="back" onclick={toFind}><Icon name="arrowLeft" />{en.khata.backToSearch}</button>
+      <CustomerList onadd={(name: string) => { open = { kind: 'add', name }; }} />
+    </div>
+  {:else}
+    <div class="column">
+      <CustomerFinder
+        label={f.label}
+        placeholder={f.placeholder}
+        focusRequest={findFocus}
+        onchoose={(r: CustomerRow) => void khata.select(r.id)}
+        onadd={(name: string) => { open = { kind: 'add', name }; }}
+      />
+      <p class="keys">{f.keys}</p>
+      {#if m}
+        <div class="links">
+          {#if m.owing > 0}
+            <button type="button" class="link" onclick={() => { khata.openAll(true); }}>{f.collect(m.due, m.owing)}</button>
+          {/if}
+          <button type="button" class="link" onclick={() => { khata.openAll(); }}>{f.all(m.customers)}</button>
+        </div>
+      {/if}
+    </div>
+  {/if}
 </div>
 
 {#if open?.kind === 'add'}
-  <CustomerDialog name={open.name} onclose={() => { open = null; }} onsaved={(d: CustomerDetail) => void khata.show(d)} />
+  <CustomerDialog
+    name={open.name}
+    onclose={() => { open = null; }}
+    onsaved={(d: CustomerDetail) => void khata.show(d)}
+    onopen={(id: string) => void khata.select(id)}
+  />
 {:else if open?.kind === 'edit' && khata.detail}
   <CustomerDialog
     editing={{ id: khata.detail.row.id, form: khata.detail.form }}
@@ -97,24 +149,55 @@
     gap: var(--space-6);
   }
 
-  .columns {
+  .column {
     display: grid;
-    grid-template-columns: var(--khata-list-width) minmax(0, 1fr);
-    gap: var(--space-6);
-    align-items: start;
+    gap: var(--space-3);
+    width: 100%;
+    max-width: var(--counter-width);
+    margin: 0 auto;
   }
 
-  .placeholder {
-    display: grid;
-    justify-items: center;
-    padding: var(--space-7);
-    border: var(--border-width) dashed var(--border-strong);
-    border-radius: var(--radius);
+  .column.wide {
+    max-width: var(--khata-wide);
   }
 
-  .hint {
+  .keys {
     margin: 0;
     font: var(--type-label);
     color: var(--text-muted);
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: var(--border-width) solid var(--border);
+  }
+
+  .link,
+  .back {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-primary);
+    font: var(--type-body);
+    font-weight: var(--weight-medium);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: start;
+    text-decoration: none;
+    color: var(--text-secondary);
+  }
+
+  .back:hover {
+    color: var(--text-primary);
   }
 </style>

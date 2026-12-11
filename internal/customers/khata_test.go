@@ -194,7 +194,7 @@ func TestAddEntry_Validation(t *testing.T) {
 	if len(f.store.entries) != 0 {
 		t.Fatal("a rejected entry was saved")
 	}
-	s, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c.ID, Kind: ledger.KindUdhaar, Amount: "₹ 110.50", Note: " atta "})
+	s, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c.ID, Kind: ledger.KindUdhaar, Amount: "₹ 110.50", Note: " atta ", Confirmed: true})
 	if err != nil || s.Entry.Amount != money.Paise(11050) || s.Entry.Note != "atta" || s.Entry.CreatedBy != helper.Person || s.Row.Balance != 11050 {
 		t.Fatalf("AddEntry = %+v %v", s, err)
 	}
@@ -262,64 +262,38 @@ func TestReverse_NeedsOwnerAndReasonAndAudits(t *testing.T) {
 	}
 }
 
-func TestUndo_OwnersOwnEntryWithinWindow(t *testing.T) {
+func TestUndo_MakersOwnEntryWithinWindow(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	c := f.add(t, "Ramesh", "")
-	mine, err := f.k.AddEntry(bg, owner, EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Amount: "500"})
+	mine, err := f.k.AddEntry(bg, owner, EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Amount: "500", Confirmed: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	theirs := f.entry(t, c.ID, ledger.KindUdhaar, "20")
-	if _, err := f.k.Undo(bg, helper, c.ID, theirs.Entry.ID); !errors.Is(err, auth.ErrForbidden) {
-		t.Fatalf("helper undo: %v", err)
-	}
+	theirs := f.entry(t, c.ID, ledger.KindUdhaar, "20") // made by the helper
 	if _, err := f.k.Undo(bg, owner, c.ID, theirs.Entry.ID); !errors.Is(err, ledger.ErrUndoNotYours) {
 		t.Fatalf("owner undoing helper's: %v", err)
 	}
+	if _, err := f.k.Undo(bg, helper, c.ID, mine.Entry.ID); !errors.Is(err, ledger.ErrUndoNotYours) {
+		t.Fatalf("helper undoing owner's: %v", err)
+	}
+	// A helper fixes their own slip without the owner.
+	h, err := f.k.Undo(bg, helper, c.ID, theirs.Entry.ID)
+	if err != nil || h.Entry.CreatedBy != helper.Person {
+		t.Fatalf("helper undo = %+v %v", h, err)
+	}
 	*f.now = f.now.Add(time.Minute)
 	u, err := f.k.Undo(bg, owner, c.ID, mine.Entry.ID)
-	if err != nil || u.Entry.Note != UndoReason || u.Row.Balance != rupees(20) {
+	if err != nil || u.Entry.Note != UndoReason || u.Row.Balance != 0 {
 		t.Fatalf("Undo = %+v %v", u, err)
 	}
-	if f.store.audits[0].Event != EventUndone {
-		t.Fatalf("audit = %+v", f.store.audits)
+	if len(f.store.audits) != 2 || f.store.audits[0].Event != EventUndone || f.store.audits[0].Person != helper.Person {
+		t.Fatalf("audits = %+v", f.store.audits)
 	}
-	late, _ := f.k.AddEntry(bg, owner, EntryInput{Customer: c.ID, Kind: ledger.KindUdhaar, Amount: "5"})
+	late, _ := f.k.AddEntry(bg, owner, EntryInput{Customer: c.ID, Kind: ledger.KindUdhaar, Amount: "5", Confirmed: true})
 	*f.now = f.now.Add(ledger.UndoWindow + time.Second)
 	if _, err := f.k.Undo(bg, owner, c.ID, late.Entry.ID); !errors.Is(err, ledger.ErrUndoExpired) {
 		t.Fatalf("late undo: %v", err)
-	}
-}
-
-func TestPreviewEntry(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t)
-	c, _ := f.k.Add(bg, owner, Input{Name: "Ramesh", CreditLimit: "500"})
-	f.entry(t, c.ID, ledger.KindUdhaar, "450")
-	for name, tt := range map[string]struct {
-		kind ledger.Kind
-		amt  string
-		want Preview
-	}{
-		"under limit":  {ledger.KindUdhaar, "50", Preview{Balance: rupees(500)}},
-		"over limit":   {ledger.KindUdhaar, "51", Preview{Balance: rupees(501), OverLimit: true}},
-		"part payment": {ledger.KindReceived, "450", Preview{Balance: 0}},
-		"advance":      {ledger.KindReceived, "500", Preview{Balance: rupees(-50), Advance: true}},
-	} {
-		got, err := f.k.PreviewEntry(c.ID, tt.kind, tt.amt)
-		if err != nil || got != tt.want {
-			t.Errorf("%s: %+v %v", name, got, err)
-		}
-	}
-	if _, err := f.k.PreviewEntry(c.ID, ledger.KindUdhaar, ""); err == nil {
-		t.Error("empty amount")
-	}
-	if _, err := f.k.PreviewEntry(c.ID, ledger.KindReversal, "5"); !errors.Is(err, ErrKindInvalid) {
-		t.Error("reversal kind")
-	}
-	if _, err := f.k.PreviewEntry(ids.CustomerID{9}, ledger.KindUdhaar, "5"); !errors.Is(err, ErrNotFound) {
-		t.Error("missing")
 	}
 }
 
@@ -394,7 +368,7 @@ func TestConcurrentEntries_KeepTheSumExact(t *testing.T) {
 			if i%2 == 1 {
 				kind = ledger.KindReceived
 			}
-			_, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c.ID, Kind: kind, Amount: "7"})
+			_, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c.ID, Kind: kind, Amount: "7", Confirmed: true})
 			done <- err
 		}()
 	}

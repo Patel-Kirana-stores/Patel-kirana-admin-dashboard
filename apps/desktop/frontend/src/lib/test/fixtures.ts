@@ -1,7 +1,7 @@
 // Builders for frontend tests.
 import type { ProductDetail, ProductForm, ProductRow } from '../api/catalog';
 import type { Failure } from '../api/result';
-import type { CustomerDetail, CustomerRow, EntrySaved, LedgerLine, Overview } from '../api/khata';
+import type { CustomerDetail, CustomerRow, EntryCheck, EntrySaved, EntryWarning, LedgerLine, Overview } from '../api/khata';
 import type { PersonRow } from '../api/people';
 import type { Role } from '../../../bindings/github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth';
 
@@ -25,6 +25,11 @@ export function fail(code: Failure['code'], fields: Record<string, string> = {})
   return { ok: false, code, fields, importError: null, rule: '', wait: 0 };
 }
 
+/** ruleFail is a business-rule refusal such as needs_confirm. */
+export function ruleFail(rule: string): Failure {
+  return { ...fail('rule'), rule };
+}
+
 // Khata and people builders.
 
 export function customerRow(id: string, name: string, extra: Partial<CustomerRow> = {}): CustomerRow {
@@ -41,7 +46,7 @@ export function line(id: string, extra: Partial<LedgerLine> = {}): LedgerLine {
 export function customerDetail(id = 'c1', name = 'Ramesh Kumar', extra: Partial<CustomerDetail> = {}, rowExtra: Partial<CustomerRow> = {}): CustomerDetail {
   return {
     row: customerRow(id, name, { balance: '₹50', state: 'due', dueDays: 2, ...rowExtra }),
-    form: { name, phone: '', note: '', limit: '' },
+    form: { name, phone: '', note: '', limit: '', confirmSimilar: false },
     lines: [line('e1')],
     totalLines: 1,
     hasOpening: false,
@@ -51,7 +56,19 @@ export function customerDetail(id = 'c1', name = 'Ramesh Kumar', extra: Partial<
 }
 
 export function entrySaved(d: CustomerDetail = customerDetail(), extra: Partial<EntrySaved> = {}): EntrySaved {
-  return { entryId: 'e9', kind: 'udhaar', amount: '₹50', customer: d, overLimit: false, canUndo: true, ...extra };
+  return { entryId: 'e9', kind: 'udhaar', amount: '₹50', customer: d, overLimit: false, canUndo: true, replayed: false, ...extra };
+}
+
+export function entryCheck(extra: Partial<EntryCheck> = {}): EntryCheck {
+  return {
+    customer: customerRow('c1', 'Ramesh Kumar', { note: 'Gali 3', phone: '9000000101', balance: '₹100', state: 'due' }),
+    kind: 'udhaar', amount: '₹50', paise: 5000, note: '', before: '₹100', beforeState: 'due', after: '₹150', afterState: 'due',
+    warnings: [], entryId: 'e9', ...extra,
+  };
+}
+
+export function warning(code: string, extra: Partial<EntryWarning> = {}): EntryWarning {
+  return { code, minutes: 0, by: '', typical: '', limit: '', advance: '', ...extra };
 }
 
 export function overviewOf(rows: CustomerRow[]): Overview {

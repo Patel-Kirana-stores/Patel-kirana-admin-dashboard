@@ -55,6 +55,7 @@
   --font-display: var(--font-ui);
   --font-num: var(--font-ui);
   --type-amount: 600 20px/26px var(--font-display);
+  --type-counter-amount: 600 30px/36px var(--font-display);
   --type-balance: 600 24px/30px var(--font-display);
   --type-page-title: 600 18px/24px var(--font-display);
   --type-title: 600 15px/22px var(--font-display);
@@ -96,7 +97,11 @@
   --row-min-height: 40px;
   --target-min: 30px;
   --content-max: 1280px;
-  --khata-list-width: 340px;
+  /* §6.4 Khata: one column, one step at a time */
+  --counter-width: 560px; /* name box, amount step */
+  --khata-wide: 760px; /* full khata, all customers */
+  --counter-amount-height: 56px;
+  --counter-button-height: 52px;
   --unlock-width: 360px;
   --pin-key: 48px;
   --pin-dot: 10px;

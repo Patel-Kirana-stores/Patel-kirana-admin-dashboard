@@ -73,13 +73,15 @@ describe('App', () => {
     render(App);
     await screen.findByRole('heading', { name: 'Prices' });
     await fireEvent.keyDown(window, { key: '2', altKey: true });
-    expect(await screen.findByText('Pick a customer to see their khata.')).toBeInTheDocument();
+    expect(await screen.findByRole('searchbox', { name: 'Whose khata?' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Khata/ })).toHaveAttribute('aria-current', 'page');
 
     (document.activeElement as HTMLElement | null)?.blur();
     await fireEvent.keyDown(window, { key: '/' });
     await tick();
-    expect(screen.getByRole('searchbox', { name: 'Search customers' })).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByRole('searchbox', { name: 'Whose khata?' })).toHaveFocus();
+    });
 
     await fireEvent.keyDown(window, { key: '1', altKey: true });
     expect(screen.getByRole('searchbox', { name: 'Search products' })).toBeInTheDocument();

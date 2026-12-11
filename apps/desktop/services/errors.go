@@ -49,6 +49,8 @@ const (
 	RuleSetupDone       = "setup_done"
 	RulePersonInactive  = "person_inactive"
 	RuleNoPIN           = "no_pin"
+	RuleNeedsConfirm    = "needs_confirm" // an entry with warnings was not confirmed
+	RuleSimilarName     = "similar_name"  // a customer with a similar name exists
 )
 
 // FieldIssue is one invalid field: which, and a code the UI turns into a
@@ -161,6 +163,8 @@ var rules = []struct {
 	{auth.ErrSetupDone, RuleSetupDone},
 	{auth.ErrInactive, RulePersonInactive},
 	{auth.ErrNoPIN, RuleNoPIN},
+	{customers.ErrNeedsConfirm, RuleNeedsConfirm},
+	{customers.ErrSimilarName, RuleSimilarName},
 }
 
 // fieldCodes names each field-level domain error for the UI.
@@ -185,6 +189,7 @@ var fieldCodes = []struct {
 	{customers.ErrPhoneInvalid, "phone_invalid"},
 	{customers.ErrPhoneTaken, "phone_taken"},
 	{customers.ErrAmountZero, "amount_zero"},
+	{customers.ErrNoteNeeded, "note_needed"},
 	{auth.ErrPINFormat, "pin_format"},
 	{auth.ErrPINWeak, "pin_weak"},
 	{auth.ErrPINMismatch, "pin_mismatch"},

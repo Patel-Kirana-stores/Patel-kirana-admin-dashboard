@@ -8,7 +8,7 @@ export type CustomerRow = M.CustomerRow;
 export type CustomerForm = M.CustomerForm;
 export type LedgerLine = M.LedgerLine;
 export type KhataMetrics = M.KhataMetrics;
-export type EntryPreview = M.EntryPreview;
+export type EntryWarning = M.EntryWarning;
 
 export type EntryKind = 'udhaar' | 'received';
 export type CustomerFilter = 'all' | 'dues' | 'removed';
@@ -34,9 +34,23 @@ export interface EntrySaved extends Omit<M.EntrySaved, 'customer'> {
   customer: CustomerDetail;
 }
 
+export interface EntryCheck extends Omit<M.EntryCheck, 'warnings'> {
+  warnings: EntryWarning[];
+}
+
+/** EntryForm is an entry to check or save. entryId is the one Check gave. */
+export interface EntryForm {
+  customerId: string;
+  kind: EntryKind;
+  amount: string;
+  note: string;
+  entryId: string;
+  confirmed: boolean;
+}
+
 /** emptyCustomer is a new customer's starting values. */
 export function emptyCustomer(name = ''): CustomerForm {
-  return { name, phone: '', note: '', limit: '' };
+  return { name, phone: '', note: '', limit: '', confirmSimilar: false };
 }
 
 function detail(d: M.CustomerDetail): CustomerDetail {
@@ -74,12 +88,19 @@ export function setCustomerActive(id: string, active: boolean): Promise<Result<C
   return call(async () => detail(await Khata.SetCustomerActive(id, active)));
 }
 
-export function preview(customerId: string, kind: EntryKind, amount: string): Promise<Result<EntryPreview>> {
-  return call(() => Khata.Preview({ customerId, kind, amount, note: '' }));
+export function similar(name: string, except = ''): Promise<Result<CustomerRow[]>> {
+  return call(async () => (await Khata.Similar(name, except)) ?? []);
 }
 
-export function addEntry(customerId: string, kind: EntryKind, amount: string, note: string): Promise<Result<EntrySaved>> {
-  return call(async () => saved(await Khata.AddEntry({ customerId, kind, amount, note })));
+export function check(f: Omit<EntryForm, 'entryId' | 'confirmed'>): Promise<Result<EntryCheck>> {
+  return call(async () => {
+    const c = await Khata.Check({ ...f, entryId: '', confirmed: false });
+    return { ...c, warnings: c.warnings ?? [] };
+  });
+}
+
+export function addEntry(f: EntryForm): Promise<Result<EntrySaved>> {
+  return call(async () => saved(await Khata.AddEntry(f)));
 }
 
 export function addOpening(customerId: string, advance: boolean, amount: string, note: string): Promise<Result<EntrySaved>> {

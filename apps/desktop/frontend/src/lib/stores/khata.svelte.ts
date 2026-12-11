@@ -1,9 +1,9 @@
 // The Khata screen's state: the customer list, the open customer and the
 // entry being typed. Balances and previews always come from Go.
 import * as api from '../api/khata';
-import type { CustomerDetail, CustomerQuery, EntryKind, EntryPreview, EntrySaved, LedgerLine, Overview } from '../api/khata';
+import type { CustomerDetail, CustomerQuery, EntryForm, EntryKind, EntrySaved, LedgerLine, Overview } from '../api/khata';
 import { failureMessage } from '../api/errors';
-import type { Failure } from '../api/result';
+import type { Failure, Result } from '../api/result';
 import { dialogs } from '../feedback/dialogs.svelte';
 import { toasts } from '../feedback/toasts.svelte';
 import { formatWhen } from '../format';
@@ -17,19 +17,31 @@ export const PAGE = 100;
 /** How long the Undo button stays on a saved-entry toast, in ms. */
 export const UNDO_TOAST_MS = 8000;
 
+/** How long the maker may undo an entry (ledger.UndoWindow); Go enforces it. */
+export const UNDO_WINDOW_MS = 2 * 60 * 1000;
+
+/** LastSaved is the entry Ctrl+Z takes back. */
+export interface LastSaved {
+  customerId: string;
+  entryId: string;
+  kind: EntryKind;
+  amount: string;
+  name: string;
+  at: number;
+}
+
+/** View is the step the Khata screen shows: one thing at a time (DESIGN.md §6.4). */
+export type View = 'find' | 'entry' | 'history' | 'all';
+
 export class KhataStore {
+  view = $state<View>('find');
   query = $state<CustomerQuery>({ text: '', filter: 'all', sort: 'name' });
   overview = $state<Overview | null>(null);
   selectedId = $state<string | null>(null);
   detail = $state<CustomerDetail | null>(null);
-  amount = $state('');
-  note = $state('');
-  previews = $state<Record<EntryKind, EntryPreview | null>>({ udhaar: null, received: null });
-  saving = $state(false);
-  /** field → error code for the entry form */
-  entryErrors = $state<Record<string, string>>({});
+  /** the newest entry this person saved here, for Ctrl+Z */
+  lastSaved = $state<LastSaved | null>(null);
   private lines = PAGE;
-  private previewSeq = 0;
 
   async refresh(): Promise<void> {
     const r = await api.overview(this.query);
@@ -42,11 +54,28 @@ export class KhataStore {
     void this.refresh();
   }
 
+  /** openFind goes back to the name box. */
+  openFind(): void {
+    this.view = 'find';
+    void this.refresh();
+  }
+
+  /** openAll shows every customer, optionally only those who owe. */
+  openAll(dues = false): void {
+    this.view = 'all';
+    this.setQuery(dues ? { filter: 'dues', sort: 'amount' } : { filter: 'all', sort: 'name', text: '' });
+  }
+
+  openHistory(): void {
+    if (this.detail) this.view = 'history';
+  }
+
+  /** select opens a customer's entry step; null goes back to the name box. */
   async select(id: string | null): Promise<void> {
+    this.view = id ? 'entry' : 'find';
     if (id === this.selectedId && this.detail) return;
     this.selectedId = id;
     this.lines = PAGE;
-    this.clearEntry();
     if (!id) {
       this.detail = null;
       return;
@@ -68,76 +97,64 @@ export class KhataStore {
 
   /** show puts a freshly saved customer on screen and in the list. */
   async show(d: CustomerDetail): Promise<void> {
+    // An edit made in the full khata stays there; a new customer goes to the amount.
+    if (this.view !== 'history' || this.selectedId !== d.row.id) this.view = 'entry';
     this.selectedId = d.row.id;
     this.detail = d;
     this.lines = PAGE;
     await this.refresh();
   }
 
-  clearEntry(): void {
-    this.amount = '';
-    this.note = '';
-    this.entryErrors = {};
-    this.previews = { udhaar: null, received: null };
-  }
-
-  /** updatePreview asks Go what each kind of entry would leave owing. */
-  async updatePreview(): Promise<void> {
-    const id = this.selectedId;
-    const seq = ++this.previewSeq;
-    this.entryErrors = {};
-    if (!id || this.amount.trim() === '') {
-      this.previews = { udhaar: null, received: null };
-      return;
-    }
-    const [u, r] = await Promise.all([api.preview(id, 'udhaar', this.amount), api.preview(id, 'received', this.amount)]);
-    if (seq !== this.previewSeq) return; // a newer keystroke won
-    this.previews = {
-      udhaar: u.ok && u.value.valid ? u.value : null,
-      received: r.ok && r.value.valid ? r.value : null,
-    };
-  }
-
-  /** save records the typed entry for the open customer. */
-  async save(kind: EntryKind): Promise<boolean> {
-    if (!this.selectedId || this.saving) return false;
-    this.saving = true;
-    const f = await this.record(this.selectedId, kind, this.amount, this.note);
-    this.saving = false;
-    if (f) {
-      this.entryErrors = f.fields;
-      return false;
-    }
-    this.clearEntry();
-    return true;
-  }
-
   /**
    * record saves an entry for any customer (the pane or F2), shows the
-   * toast with Undo, and refreshes what's on screen. It returns the
-   * failure, already toasted, or null.
+   * toast with Undo, remembers it for Ctrl+Z and refreshes what's on
+   * screen. Failures are toasted, except needs_confirm, which the caller
+   * answers with a fresh review.
    */
-  async record(customerId: string, kind: EntryKind, amount: string, note: string): Promise<Failure | null> {
-    const r = await api.addEntry(customerId, kind, amount, note);
+  async record(f: EntryForm): Promise<Result<EntrySaved>> {
+    const r = await api.addEntry(f);
     if (!r.ok) {
-      this.toastFailure(r);
+      if (!(r.code === 'rule' && r.rule === 'needs_confirm')) this.toastFailure(r);
       return r;
     }
     await this.applied(r.value);
     const s = r.value;
     const name = s.customer.row.name;
-    const text = kind === 'udhaar' ? en.khata.toasts.udhaar(s.amount, name) : en.khata.toasts.received(s.amount, name);
-    const detail = s.overLimit
-      ? `${en.khata.toasts.balance(s.customer.row.balance, s.customer.row.state)} · ${en.khata.toasts.overLimit}`
-      : en.khata.toasts.balance(s.customer.row.balance, s.customer.row.state);
+    const kind = f.kind;
+    this.lastSaved = s.canUndo ? { customerId: f.customerId, entryId: s.entryId, kind, amount: s.amount, name, at: Date.now() } : null;
+    const t = en.khata.toasts;
+    const balance = t.balance(s.customer.row.balance, s.customer.row.state);
     toasts.show({
       tone: s.overLimit ? 'warning' : 'success',
-      text,
-      detail,
+      text: kind === 'udhaar' ? t.udhaar(s.amount, name) : t.received(s.amount, name),
+      detail: [balance, s.overLimit ? t.overLimit : '', s.canUndo ? t.undoKey : ''].filter(Boolean).join(' · '),
       duration: UNDO_TOAST_MS,
-      ...(s.canUndo ? { action: { label: en.feedback.undo, run: () => void this.undo(customerId, s.entryId) } } : {}),
+      ...(s.canUndo ? { action: { label: en.feedback.undo, run: () => void this.undo(f.customerId, s.entryId) } } : {}),
     });
-    return null;
+    return r;
+  }
+
+  /** undoLast takes back this person's last entry, after a confirm (Ctrl+Z). */
+  async undoLast(): Promise<void> {
+    const l = this.lastSaved;
+    if (!l || Date.now() - l.at > UNDO_WINDOW_MS) {
+      this.lastSaved = null;
+      toasts.show({ tone: 'info', text: en.khata.undoDialog.nothing, detail: en.khata.undoDialog.nothingHint });
+      return;
+    }
+    const d = en.khata.undoDialog;
+    const a = await dialogs.ask({
+      title: d.title,
+      body: d.body,
+      facts: [
+        [d.customer, l.name],
+        [d.entry, `${en.khata.ledger.kinds[l.kind] ?? l.kind} ${l.amount}`],
+      ],
+      confirm: d.confirm(l.amount),
+      tone: 'danger',
+    });
+    if (!a.ok) return;
+    await this.undo(l.customerId, l.entryId);
   }
 
   async undo(customerId: string, entryId: string): Promise<void> {
@@ -146,6 +163,7 @@ export class KhataStore {
       this.toastFailure(r);
       return;
     }
+    if (this.lastSaved?.entryId === entryId) this.lastSaved = null;
     await this.applied(r.value);
     toasts.show({ tone: 'info', text: en.khata.toasts.undone, detail: en.khata.toasts.balance(r.value.customer.row.balance, r.value.customer.row.state) });
   }

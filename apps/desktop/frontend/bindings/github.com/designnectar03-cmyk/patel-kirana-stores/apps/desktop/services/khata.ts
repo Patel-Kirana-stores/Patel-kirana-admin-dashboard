@@ -22,7 +22,9 @@ export function AddCustomer(form: $models.CustomerForm): $CancellablePromise<$mo
 }
 
 /**
- * AddEntry saves udhaar or a payment received.
+ * AddEntry saves udhaar or a payment received. Saving the same EntryID
+ * again returns the entry already saved, so a double Enter saves once; an
+ * entry with warnings needs Confirmed (RuleNeedsConfirm).
  */
 export function AddEntry(form: $models.EntryForm): $CancellablePromise<$models.EntrySaved> {
     return $Call.ByID(876925063, form);
@@ -33,6 +35,16 @@ export function AddEntry(form: $models.EntryForm): $CancellablePromise<$models.E
  */
 export function AddOpening(form: $models.OpeningForm): $CancellablePromise<$models.EntrySaved> {
     return $Call.ByID(2007201131, form);
+}
+
+/**
+ * Check reads an entry as typed: the balance it would leave and its
+ * warnings. The UI calls it as the amount changes (to show the line under
+ * the box) and again when the person asks to review, and saves with the
+ * EntryID it returns.
+ */
+export function Check(form: $models.EntryForm): $CancellablePromise<$models.EntryCheck> {
+    return $Call.ByID(1541246738, form);
 }
 
 /**
@@ -57,14 +69,6 @@ export function Pick(text: string): $CancellablePromise<$models.CustomerRow[] | 
 }
 
 /**
- * Preview shows the balance an entry would leave. It never fails on what's
- * typed: an unreadable amount gives Valid false.
- */
-export function Preview(form: $models.EntryForm): $CancellablePromise<$models.EntryPreview> {
-    return $Call.ByID(2822942510, form);
-}
-
-/**
  * Reverse cancels an entry with an opposite one, approved by an owner's
  * PIN. The reversal is recorded as that owner's.
  */
@@ -80,7 +84,16 @@ export function SetCustomerActive(id: string, active: boolean): $CancellableProm
 }
 
 /**
- * Undo takes back the owner's own entry saved moments ago.
+ * Similar lists active customers with a name like name, for the add
+ * customer form: "Already in the khata: Ramesh Kumar". except leaves out
+ * the customer being edited ("" for none).
+ */
+export function Similar(name: string, except: string): $CancellablePromise<$models.CustomerRow[] | null> {
+    return $Call.ByID(1987886087, name, except);
+}
+
+/**
+ * Undo takes back the signed-in person's own entry saved moments ago.
  */
 export function Undo(customerID: string, entryID: string): $CancellablePromise<$models.EntrySaved> {
     return $Call.ByID(2293612064, customerID, entryID);

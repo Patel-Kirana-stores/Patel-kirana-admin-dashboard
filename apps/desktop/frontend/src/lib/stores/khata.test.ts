@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { dialogs } from '../feedback/dialogs.svelte';
 import { toasts } from '../feedback/toasts.svelte';
-import { customerDetail, customerRow, entrySaved, fail, line, overviewOf } from '../test/fixtures';
+import { customerDetail, customerRow, entrySaved, fail, line, overviewOf, ruleFail } from '../test/fixtures';
 
 const api = {
-  overview: vi.fn(), customer: vi.fn(), preview: vi.fn(), addEntry: vi.fn(), undo: vi.fn(), reverse: vi.fn(), setCustomerActive: vi.fn(),
+  overview: vi.fn(), customer: vi.fn(), addEntry: vi.fn(), undo: vi.fn(), reverse: vi.fn(), setCustomerActive: vi.fn(),
 };
 vi.mock('../api/khata', async (orig) => ({ ...(await orig<typeof import('../api/khata')>()), ...api }));
 const appInfo = vi.fn();
 vi.mock('../api/app', () => ({ appInfo }));
 
-const { KhataStore, PAGE, UNDO_TOAST_MS } = await import('./khata.svelte');
+const { KhataStore, PAGE, UNDO_TOAST_MS, UNDO_WINDOW_MS } = await import('./khata.svelte');
+
+const form = (extra = {}) => ({ customerId: 'c1', kind: 'udhaar' as const, amount: '50', note: 'atta', entryId: 'e9', confirmed: false, ...extra });
 
 const last = () => toasts.items.at(-1);
 
@@ -46,39 +48,17 @@ describe('KhataStore', () => {
     expect(k.detail).toBeNull();
   });
 
-  it('previews both kinds and drops stale previews', async () => {
+  it('saves an entry with an Undo toast, remembers it for Ctrl+Z, and undo puts it back', async () => {
     const k = await opened();
-    k.amount = '';
-    await k.updatePreview();
-    expect(api.preview).not.toHaveBeenCalled();
-    let release: (v: unknown) => void = () => undefined;
-    api.preview.mockImplementationOnce(() => new Promise((r) => { release = r; }));
-    api.preview.mockResolvedValueOnce({ ok: true, value: { valid: true, balance: '₹0', state: 'clear', overLimit: false, advance: false } });
-    k.amount = '5';
-    const old = k.updatePreview();
-    api.preview.mockResolvedValue({ ok: true, value: { valid: true, balance: '₹100', state: 'due', overLimit: true, advance: false } });
-    k.amount = '50';
-    await k.updatePreview();
-    release({ ok: true, value: { valid: true, balance: 'old', state: 'due', overLimit: false, advance: false } });
-    await old;
-    expect(k.previews.udhaar?.balance).toBe('₹100');
-    api.preview.mockResolvedValue({ ok: true, value: { valid: false, balance: '', state: '', overLimit: false, advance: false } });
-    await k.updatePreview();
-    expect(k.previews.received).toBeNull();
-  });
-
-  it('saves an entry with an Undo toast, and undo puts it back', async () => {
-    const k = await opened();
-    k.amount = '50';
-    k.note = 'atta';
     api.addEntry.mockResolvedValue({ ok: true, value: entrySaved(customerDetail('c1', 'Ramesh Kumar', {}, { balance: '₹100' })) });
-    expect(await k.save('udhaar')).toBe(true);
-    expect(api.addEntry).toHaveBeenCalledWith('c1', 'udhaar', '50', 'atta');
-    expect(k.amount).toBe('');
+    const r = await k.record(form());
+    expect(r.ok).toBe(true);
+    expect(api.addEntry).toHaveBeenCalledWith(form());
     expect(k.detail?.row.balance).toBe('₹100');
     expect(appInfo).toHaveBeenCalled();
+    expect(k.lastSaved).toMatchObject({ customerId: 'c1', entryId: 'e9', kind: 'udhaar', amount: '₹50', name: 'Ramesh Kumar' });
     const t = last();
-    expect(t).toMatchObject({ tone: 'success', text: '₹50 udhaar added for Ramesh Kumar', detail: 'Now owes ₹100' });
+    expect(t).toMatchObject({ tone: 'success', text: '₹50 udhaar added for Ramesh Kumar', detail: 'Now owes ₹100 · Ctrl+Z to undo' });
     expect(UNDO_TOAST_MS).toBeGreaterThan(4000);
     api.undo.mockResolvedValue({ ok: true, value: entrySaved() });
     t?.action?.run();
@@ -86,32 +66,58 @@ describe('KhataStore', () => {
       expect(last()?.text).toBe('Entry undone');
     });
     expect(api.undo).toHaveBeenCalledWith('c1', 'e9');
+    expect(k.lastSaved).toBeNull();
   });
 
   it('warns when an entry crosses the credit limit, and records for another customer', async () => {
     const k = await opened();
     const other = customerDetail('c2', 'Sita', {}, { balance: '₹900' });
     api.addEntry.mockResolvedValue({ ok: true, value: entrySaved(other, { overLimit: true, canUndo: false, kind: 'received' }) });
-    expect(await k.record('c2', 'received', '20', '')).toBeNull();
+    expect((await k.record(form({ customerId: 'c2', kind: 'received' }))).ok).toBe(true);
     expect(last()).toMatchObject({ tone: 'warning', text: '₹50 received from Sita', detail: 'Now owes ₹900 · Over the credit limit', action: null });
     expect(k.detail?.row.id).toBe('c1'); // the open customer stays
+    expect(k.lastSaved).toBeNull(); // nothing this person can undo
   });
 
-  it('keeps the typed entry and shows field errors when Go refuses it', async () => {
+  it('toasts refusals, but leaves needs_confirm and locked to others', async () => {
     const k = await opened();
-    k.amount = '0';
     api.addEntry.mockResolvedValue(fail('validation', { amount: 'amount_zero' }));
-    expect(await k.save('udhaar')).toBe(false);
-    expect(k.amount).toBe('0');
-    expect(k.entryErrors).toEqual({ amount: 'amount_zero' });
+    expect((await k.record(form({ amount: '0' }))).ok).toBe(false);
     expect(last()).toMatchObject({ tone: 'error', text: 'Some fields need fixing.', detail: 'Enter an amount above zero.' });
     api.undo.mockResolvedValue(fail('rule'));
     await k.undo('c1', 'e1');
     expect(last()?.tone).toBe('error');
     const before = toasts.items.length;
     api.addEntry.mockResolvedValue(fail('locked'));
-    await k.record('c1', 'udhaar', '1', '');
-    expect(toasts.items.length).toBe(before); // the lock screen explains
+    await k.record(form());
+    api.addEntry.mockResolvedValue(ruleFail('needs_confirm'));
+    await k.record(form());
+    expect(toasts.items.length).toBe(before);
+  });
+
+  it('Ctrl+Z asks before undoing the last entry, and says when there is nothing to undo', async () => {
+    const k = await opened();
+    await k.undoLast();
+    expect(last()).toMatchObject({ tone: 'info', text: 'Nothing to undo' });
+    api.addEntry.mockResolvedValue({ ok: true, value: entrySaved() });
+    await k.record(form());
+    const asking = k.undoLast();
+    expect(dialogs.current?.title).toBe('Undo the last entry?');
+    expect(dialogs.current?.facts).toEqual([['Customer', 'Ramesh Kumar'], ['Entry', 'Udhaar ₹50']]);
+    dialogs.cancel();
+    await asking;
+    expect(api.undo).not.toHaveBeenCalled();
+    api.undo.mockResolvedValue({ ok: true, value: entrySaved() });
+    const again = k.undoLast();
+    dialogs.answer({ ok: true, reason: '', pin: '' });
+    await again;
+    expect(api.undo).toHaveBeenCalledWith('c1', 'e9');
+    // Past the window, Go would refuse: don't even ask.
+    await k.record(form());
+    if (k.lastSaved) k.lastSaved.at -= UNDO_WINDOW_MS + 1;
+    await k.undoLast();
+    expect(dialogs.current).toBeNull();
+    expect(last()?.text).toBe('Nothing to undo');
   });
 
   it('reverses only after a reason and owner PIN, keeping the dialog open on a wrong PIN', async () => {

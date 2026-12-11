@@ -5,6 +5,8 @@ class Nav {
   tab = $state<Tab>('prices');
   /** bumped to ask the current screen to focus its search box */
   focusSearchRequest = $state(0);
+  /** Ctrl+N was pressed; the Khata screen opens Add customer and clears it */
+  newCustomerPending = $state(false);
 
   show(tab: Tab): void {
     this.tab = tab;
@@ -12,6 +14,11 @@ class Nav {
 
   focusSearch(): void {
     this.focusSearchRequest += 1;
+  }
+
+  newCustomer(): void {
+    this.tab = 'khata';
+    this.newCustomerPending = true;
   }
 }
 

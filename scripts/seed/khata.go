@@ -107,7 +107,7 @@ func seedKhata(ctx context.Context, db *sqlite.DB, id sqlite.Identity) error {
 		for i, e := range c.entries {
 			// Spread the day's entries over shop hours, oldest first.
 			now = real.AddDate(0, 0, -e.daysAgo).Add(-time.Duration(len(c.entries)-i) * 37 * time.Minute)
-			sv, err := k.AddEntry(ctx, actor, customers.EntryInput{Customer: row.ID, Kind: e.kind, Amount: e.amount, Note: e.note})
+			sv, err := k.AddEntry(ctx, actor, customers.EntryInput{Customer: row.ID, Kind: e.kind, Amount: e.amount, Note: e.note, Confirmed: true}) // demo history: warnings are expected (the ₹1200 slip)
 			if err != nil {
 				return fmt.Errorf("entry for %s: %w", c.name, err)
 			}
