@@ -21,18 +21,18 @@ Source of truth for tokens: `apps/desktop/frontend/src/styles/tokens.css` mirror
 
 - **Name:** Patel Kirana Stores, always in full ("PKS" is never shown to users).
 - **Logo mark:** a white "PK" monogram on a flat, rounded `--brand-700` tile. The letters are drawn from plain shapes (no font), so the mark is ours and reads at 16 px. One geometry in `scripts/appicon.py` produces both `apps/desktop/frontend/src/assets/logo-mark.svg` (the app) and `apps/desktop/build/appicon.png` (taskbar, window, installer; the `.ico` is generated from it). Never redraw, recolour, stretch or add effects to it.
-- **Wordmark:** "Patel Kirana" in `--type-wordmark` (`--text-primary`), with "Stores" under it in `--type-label`, `--text-muted`. Sits right of the mark with 12 px between. In the app it heads the sidebar at a 36 px mark; on documents and statements the mark is at least 24 px.
-- **Colours:** a very dark coffee brown (`--brand-700`, `#3D2416`) is the only brand colour, used sparingly: primary buttons, the selected nav item, the logo, focus, toasts. Everything reads as near-black brown, never tan. Everything else is white and neutral greys; status colours (warning, success, info, danger) appear only where they carry meaning.
+- **Wordmark:** "Patel Kirana" in `--type-wordmark` (`--text-primary`), with "Stores" under it in `--type-label`, `--text-muted`. Sits right of the mark with 12 px between. In the app it heads the sidebar at a 30 px mark; on documents and statements the mark is at least 24 px.
+- **Colours:** an espresso brown close to black (`--brand-700`, `#26140A`) is the only brand colour, used sparingly: primary buttons, the selected nav item, the logo, focus, toasts. Everything reads as near-black brown, never tan. Everything else is white and neutral greys; status colours (warning, success, info, danger) appear only where they carry meaning.
 - **Voice:** plain, warm, exact (§11).
 
 ## 3. Colour tokens
 
 | Token | Hex | Use |
 |---|---|---|
-| `--brand-900` | `#160C06` | Reserved (deepest shade) |
-| `--brand-800` | `#24150C` | Primary button pressed (`--primary-active`); toast surface (`--toast-bg`) |
-| **`--brand-700`** | **`#3D2416`** | **The brand colour** (`--primary`): primary buttons, the selected nav item (solid, white text), focus ring, logo tile, keyboard-highlight marker. White on it ≈ 14:1 |
-| `--brand-600` / `--brand-500` | `#563421` / `#7A5640` | `--primary-hover` (a dark brand lightens on hover) / charts |
+| `--brand-900` | `#0D0703` | Reserved (deepest shade) |
+| `--brand-800` | `#170C06` | Primary button pressed (`--primary-active`); toast surface (`--toast-bg`) |
+| **`--brand-700`** | **`#26140A`** | **The brand colour** (`--primary`): primary buttons, the selected nav item (solid, white text), focus ring, logo tile, keyboard-highlight marker. White on it ≈ 17:1 |
+| `--brand-600` / `--brand-500` | `#3D2416` / `#6B4A36` | `--primary-hover` (a dark brand lightens on hover) / charts |
 | `--brand-300` … `--brand-50` | `#C4AD9D` … `#F8F4F0` | Charts; `--brand-50` tints the selected customer row and the "You" tag |
 | `--toast-*` | see tokens.css | Light status colours on the dark toast surface (success `#6EE7A0`, error `#FCA5A5`, warning `#FCD34D`, info `#A5C8FD`) |
 | `--surface` / `--page` | `#FFFFFF` | Page, cards, inputs, dialogs |
@@ -53,32 +53,37 @@ Source of truth for tokens: `apps/desktop/frontend/src/styles/tokens.css` mirror
 Rules:
 - Text colour on a tinted background is that status's strong colour (`--warning` on `--warning-bg`), never black.
 - **Udhaar amounts** are `--text-primary` with a `+`; **Received** amounts are `--success` with a `−`. Never rely on colour alone: the sign and the word are always shown.
-- Brown backgrounds only ever carry white text (≈ 14:1 on `--brand-700`). Brown is never a large background: no brown sidebar, header bar or tiles.
+- Brown backgrounds only ever carry white text (≈ 17:1 on `--brand-700`). Brown is never a large background: no brown sidebar, header bar or tiles.
 
 ## 4. Typography
 
-No web fonts: they cost load time. Use the Windows system fonts, which also cover Indian scripts.
+One typeface, **Plus Jakarta Sans** (SIL OFL 1.1), bundled inside the app (`src/styles/fonts.css`, from `@fontsource-variable/plus-jakarta-sans`): never loaded from the network. Only the latin subset (text, tabular digits) and latin-ext (the `₹` sign) ship, about 49 KB of woff2 in all. See [ADR 0005](docs/decisions/0005-compact-scale-and-bundled-font.md).
 
 ```css
---font-ui: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
---font-num: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; /* with tabular-nums */
+--font-ui: "Plus Jakarta Sans Variable", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+--font-display: var(--font-ui);
+--font-num: var(--font-ui); /* with tabular-nums */
 ```
 
-`Nirmala UI` ships with Windows and renders Devanagari, Gujarati and other Indian scripts, so aliases and Hindi strings work offline.
+`Nirmala UI` ships with Windows and renders Devanagari, Gujarati and other Indian scripts, so aliases and Hindi strings fall back to it, offline.
 
 | Token | Size / line-height / weight | Use |
 |---|---|---|
-| `--type-amount` | 28 / 34 / 600 | Balance due |
-| `--type-page-title` | 22 / 28 / 600, display face | Page header title ("Prices") |
-| `--type-title` | 20 / 28 / 600, display face | Dialog and panel titles |
-| `--type-metric` | 22 / 28 / 600, display face | Figures in the metric strip |
-| `--type-wordmark` | 15 / 20 / 600 | "Patel Kirana" in the logo |
-| `--type-heading` | 16 / 24 / 600 | Card titles |
-| `--type-body` | 15 / 22 / 400 | Rows, inputs, buttons (default) |
-| `--type-label` | 13 / 18 / 400 | Labels, metadata, badges, table column headers (at 500) |
+A compact admin scale: dense like the reference dashboards, nothing big or heavy.
 
-- `--font-display` (`Segoe UI Variable Display`) for the large sizes above; `--font-ui` for everything else.
-- Minimum size 13 px. No uppercase labels. Weights: 400, 500 (product names, nav items, buttons, column headers) and 600 (titles, figures, selected nav item).
+| Token | Size / line-height / weight | Use |
+|---|---|---|
+| `--type-balance` | 24 / 30 / 600 | A customer's balance in the khata pane |
+| `--type-amount` | 20 / 26 / 600 | Amount inputs |
+| `--type-page-title` | 18 / 24 / 600 | Page header title ("Prices") |
+| `--type-metric` | 18 / 24 / 600 | Figures in the metric strip |
+| `--type-title` | 15 / 22 / 600 | Dialog and panel titles |
+| `--type-wordmark` | 13 / 16 / 700 | "Patel Kirana" in the logo |
+| `--type-heading` | 13 / 20 / 600 | Card titles |
+| `--type-body` | 13 / 20 / 400 | Rows, inputs, buttons (default) |
+| `--type-label` | 12 / 16 / 400 | Labels, metadata, badges, table column headers (at 500) |
+
+- Minimum size 12 px. No uppercase labels. Weights: 400, 500 (product names, nav items, buttons, column headers) and 600 (titles, figures, selected nav item).
 - All prices and amounts use `font-variant-numeric: tabular-nums` and right alignment in lists.
 - Money format: `₹1,240` with Indian grouping (`en-IN`: `₹1,24,000`). Show paise only if non-zero (`₹12.50`).
 - Dates: "Today 10:42", "Yesterday", "8 Dec", "8 Dec 2025" (year only when not the current year).
@@ -86,13 +91,13 @@ No web fonts: they cost load time. Use the Windows system fonts, which also cove
 
 ## 5. Layout and spacing
 
-- Spacing scale (px): 4, 8, 12, 16, 20, 24, 32, 40. Tokens `--space-1` … `--space-8`.
-- Radius: `--radius-sm` 6 px (chips, pills, nav items), `--radius` 8 px (inputs, buttons, cards, the metric strip), `--radius-lg` 12 px (dialogs), `--radius-full` (avatar, status dot).
+- Spacing scale (px): 4, 8, 12, 16, 20, 20, 24, 32. Tokens `--space-1` … `--space-8`.
+- Radius: `--radius-sm` 6 px (chips, pills, nav items), `--radius` 8 px (inputs, buttons, cards, the metric strip), `--radius-lg` 10 px (dialogs), `--radius-full` (avatar, status dot).
 - Borders: 1 px. **Flat:** cards, the metric strip and buttons have borders and no shadow. Only floating layers cast one: the product panel `--shadow-panel`, dialogs `--shadow-dialog`.
-- Overlays: `--panel-width` 440 px (product panel, full height, right edge), `--dialog-width` 720 px (dialogs), `--backdrop` behind dialogs.
+- Overlays: `--panel-width` 400 px (product panel, full height, right edge), `--dialog-width` 640 px (dialogs), `--backdrop` behind dialogs.
 - Minimum window 1024×640; designed for 1366×768 (most common Indian laptop screen), scales to 1920×1080.
-- Content max width 1280 px, centred, padded 32 px top / 40 px sides.
-- Click targets ≥ 36 px tall (buttons/inputs 40 px, nav items 36 px, table rows 48 px).
+- Content max width 1280 px, centred, padded 24 px top / 32 px sides.
+- Click targets ≥ 30 px tall (buttons/inputs 32 px, nav items 32 px, table rows 40 px).
 
 ### App shell
 
@@ -111,10 +116,10 @@ No web fonts: they cost load time. Use the Windows system fonts, which also cove
 │ ──────────── │  └───────────────────────────────────────────────────┘  │
 │ (O) Owner    │                                                         │
 └──────────────┴─────────────────────────────────────────────────────────┘
-  232 px, grey                         white
+  208 px, grey                         white
 ```
 
-- **Sidebar** (`--sidebar-width` 232 px, `--surface-sunken`, 1 px right border, full height, sticky): logo + wordmark at the top; navigation (icon 20 px + label, 36 px items; hover `--surface-hover`; selected = solid `--primary` with white text at weight 600; the `Alt+N` shortcut appears on hover); at the bottom the sync status line and, above a divider, the signed-in person (grey initial avatar, name, role).
+- **Sidebar** (`--sidebar-width` 208 px, `--surface-sunken`, 1 px right border, full height, sticky): logo + wordmark at the top; navigation (icon 18 px + label, 32 px items; hover `--surface-hover`; selected = solid `--primary` with white text at weight 600; the `Alt+N` shortcut appears on hover); at the bottom the sync status line and, above a divider, the signed-in person (grey initial avatar, name, role).
 - **Sync status line:** an 8 px dot and two lines of text, no coloured box: `--success` dot "All changes saved · On this laptop"; `--info` dot "N changes to upload · Cloud sync is not set up yet" while anything waits. From M3 it becomes the `SyncBadge` (§7) with its four states.
 - Navigation: Prices, Khata, then Invoices and Reports from P1; **Settings** (owner only) after them. The selected item is a solid `--primary` pill with white text.
 - Under the navigation, a **Quick entry** button (bolt icon, `F2` shown) opens the quick khata entry from any screen.
@@ -131,20 +136,20 @@ No web fonts: they cost load time. Use the Windows system fonts, which also cove
 ### 6.2 Prices (home)
 - **Page header:** "Prices", subtitle; owner actions "Import CSV" (secondary, file icon) and "Add product" (primary, plus icon). Helpers see no actions.
 - **Metric strip** (`MetricStrip`): one bordered box split into 4 cells by hairlines, each a label, a figure in `--type-metric` and a muted hint: Products (active count; "N inactive" or "All active") · Prices to check (stale count, "Older than N days"; the figure turns `--warning` when > 0; for the owner the cell is a button with a chevron that opens stale mode) · Price changes ("Last 7 days") · Waiting to upload (outbox count, "Saved on this laptop"). Figures come from Go (`Catalog.Summary`, `App.Info`).
-- **Products card** (flush): a 48 px search input (placeholder "Search: surf, namak, biscuit"), a one-line label ("All 40 products · most looked up first", "120 of 3,000 products · most looked up first · type to search", or "N products"), then the product table edge to edge.
-- **Product table:** a `--surface-sunken` header row in `--type-label` at weight 500, `--text-secondary` (Product · Size · Last checked · Price), then 48 px rows on `--table-columns`: name (weight 500) with brand under it in `--text-muted`; size; "Checked today" / "4d ago" in `--text-muted`, or a `--warning` tag "Check price · 41d ago" when stale; selling price right-aligned at weight 500 with the MRP struck through under it only if higher; an edit pencil for the owner on hover/highlight. Hover `--surface-hover`; keyboard highlight `--surface-selected` with a 2 px `--primary` inset marker. Inactive products (owner only) are dimmed with an "Inactive" tag.
+- **Products card** (flush): a 38 px search input (placeholder "Search: surf, namak, biscuit"), a one-line label ("All 40 products · most looked up first", "120 of 3,000 products · most looked up first · type to search", or "N products"), then the product table edge to edge.
+- **Product table:** a `--surface-sunken` header row in `--type-label` at weight 500, `--text-secondary` (Product · Size · Last checked · Price), then 40 px rows on `--table-columns`: name (weight 500) with brand under it in `--text-muted`; size; "Checked today" / "4d ago" in `--text-muted`, or a `--warning` tag "Check price · 41d ago" when stale; selling price right-aligned at weight 500 with the MRP struck through under it only if higher; an edit pencil for the owner on hover/highlight. Hover `--surface-hover`; keyboard highlight `--surface-selected` with a 2 px `--primary` inset marker. Inactive products (owner only) are dimmed with an "Inactive" tag.
 - Empty search lists the most looked-up products first, then the rest A–Z (50 rows). No results: "No match. Try a brand or local name." and, for the owner, an "Add product" button.
 - `↑ ↓` from the search box move the highlight; `Enter` picks (owner: opens the product panel).
 - **Stale mode** replaces the table with the products not checked in N days (N from a 7/14/30/60/90 select), most looked up first, each with a "Checked" button; "Back to search" or typing returns to search.
 - **Import CSV** opens a `Dialog`: choose file → summary ("12 new · 40 price updates · 3 unchanged · 2 with problems"), ignored columns, a table of rows (line, product, old → new price, status and problem) with problem rows on `--danger-bg` → "Import N products". Nothing is saved until that button.
 
 ### 6.3 Product panel (owner)
-Right-side panel (440 px, full window height, `--shadow-panel`) over the page, not a new page. Fields in this order: name, brand, size, selling price, MRP, purchase price, aliases (chips input), category, supplier, active. "Mark price checked" secondary button. Price history list at the bottom. Save: primary button; `Ctrl+S` saves; `Esc` closes (asks only if there are unsaved changes).
+Right-side panel (400 px, full window height, `--shadow-panel`) over the page, not a new page. Fields in this order: name, brand, size, selling price, MRP, purchase price, aliases (chips input), category, supplier, active. "Mark price checked" secondary button. Price history list at the bottom. Save: primary button; `Ctrl+S` saves; `Esc` closes (asks only if there are unsaved changes).
 
 ### 6.4 Khata
-Page header "Khata" with "Add customer" (primary). Then a `MetricRow`: **To collect** (total owed, "N customers owe", turns `--warning` when > 0; a button that opens Dues sorted by amount) · **Udhaar today** · **Received today** (each with the entry count; reversed entries don't count) · **Customers** ("N over their limit"). All figures come from Go. Below, two columns: customers (left, `--khata-list-width` 360 px) and the open customer (right).
+Page header "Khata" with "Add customer" (primary). Then a `MetricRow`: **To collect** (total owed, "N customers owe", turns `--warning` when > 0; a button that opens Dues sorted by amount) · **Udhaar today** · **Received today** (each with the entry count; reversed entries don't count) · **Customers** ("N over their limit"). All figures come from Go. Below, two columns: customers (left, `--khata-list-width` 340 px) and the open customer (right).
 - **Customer list** (card): `SearchBox` (name, phone digits or note; prefix matches first), segmented tabs **All · Dues · Removed** with counts, and a Sort select (Name · Amount due · Oldest due · Recent). Rows: initial avatar, name with note and phone under it, balance on the right (`--danger` owed, `--success` advance, muted "—" when settled) with "for N days" since the oldest unpaid udhaar and "Over limit" in `--warning`. `↑ ↓` from the search box move, `Enter` opens. No match → "Add “Gopal” as a customer" (also on `Enter`).
-- **Customer pane** (card): name (`--type-title`), phone, note, "Customer since"; the balance on the right at `--type-balance` (36 px) in the state colour, with "for N days" and the limit. Owner actions: Edit, Opening balance (once, until one exists), Remove customer / Bring back. A customer can't be removed while they owe or hold an advance.
+- **Customer pane** (card): name (`--type-title`), phone, note, "Customer since"; the balance on the right at `--type-balance` (24 px) in the state colour, with "for N days" and the limit. Owner actions: Edit, Opening balance (once, until one exists), Remove customer / Bring back. A customer can't be removed while they owe or hold an advance.
 - **Entry box** (sunken): `₹` amount at `--type-heading`, **Udhaar** (primary) and **Received** (secondary); chips ₹10 ₹20 ₹50 ₹100 *add* to the amount; "Add a note" link. Under it, a live preview from Go for both buttons ("Udhaar: After this: owes ₹160 · Goes over the ₹500 limit"; "Received: … · More than what is owed: the rest becomes an advance"). `Enter` saves Udhaar, `Shift+Enter` Received. Field errors replace the preview. A removed customer shows "Bring them back to add entries" instead.
 - **Ledger** ("Entries"): newest first, rows of time ("Today 10:42") · kind · note · by whom, signed amount (`+` red udhaar, `−` green payment), "Bal. ₹160" after it, and a sync icon (laptop = on this laptop, cloud tick = in the cloud). Reversed entries are struck through with a red "Reversed" tag; reversals read "Cancels an earlier entry". Actions in the row: **Undo** (the owner's own entry, for 2 minutes) or **Reverse** (owner). "Show older entries (100 of 340)" pages by 100.
 - **Saving** shows a toast "₹50 udhaar added for Ramesh Kumar · Now owes ₹160" with **Undo** for 8 s (owner); over the limit it is a warning toast. Nothing ever blocks udhaar.
@@ -166,12 +171,12 @@ Sidebar item, owner only (Go also refuses helpers). Page header, then cards:
 
 | Component | Notes |
 |---|---|
-| `Button` | Weight 500, no shadow. Variants: `primary` (`--primary` bg, white text, hover `--primary-hover`, pressed `--primary-active`), `secondary` (white bg, `--border-strong`, hover `--surface-hover`), `ghost` (no border), `danger`. Optional leading icon. One primary per area. 40 px tall. |
-| `Input` / `Select` | 40 px, white, 1 px `--border-strong`, 8 px radius; focus = `--primary` border with a soft 3 px brown halo (`--focus-ring-field`); other controls get the 2 px `--focus-ring`. Errors under the field in `--danger`, linked with `aria-describedby`. |
+| `Button` | Weight 500, no shadow. Variants: `primary` (`--primary` bg, white text, hover `--primary-hover`, pressed `--primary-active`), `secondary` (white bg, `--border-strong`, hover `--surface-hover`), `ghost` (no border), `danger`. Optional leading icon. One primary per area. 32 px tall. |
+| `Input` / `Select` | 32 px, white, 1 px `--border-strong`, 8 px radius; focus = `--primary` border with a soft 3 px brown halo (`--focus-ring-field`); other controls get the 2 px `--focus-ring`. Errors under the field in `--danger`, linked with `aria-describedby`. |
 | `AmountInput` | `₹` prefix, digits only, max ₹10,00,000 per entry; `Enter` submits. |
 | `QuickChips` | ₹10 ₹20 ₹50 ₹100; sets the amount, doesn't save. |
-| `SearchBox` | 48 px, search icon, clear button, `/` and `Ctrl+K` focus. Debounce 0 ms (local search is fast enough). |
-| `LedgerRow`, `CustomerRow` | 48 px min height, 1 px divider, hover `--surface-hover`, selected `--surface-selected`, keyboard focus ring. |
+| `SearchBox` | 38 px, search icon, clear button, `/` and `Ctrl+K` focus. Debounce 0 ms (local search is fast enough). |
+| `LedgerRow`, `CustomerRow` | 40 px min height, 1 px divider, hover `--surface-hover`, selected `--surface-selected`, keyboard focus ring. |
 | `SyncBadge` | 4 states (§3 colours): All saved (cloud-check icon) · Offline, N waiting (wifi-off) · Uploading N (refresh, rotating only while active) · Problem (alert; click opens details). |
 | `Toaster` / toasts | Bottom-right stack (max 3, oldest leaves first), `--toast-width` 380 px, dark `--toast-bg` surface with a coloured status icon, main line, optional muted detail, optional action (e.g. **Undo**) and ×. Success and info 4 s, warning 6 s, error 8 s (`role="alert"`; the rest `role="status"`). Every save, delete and failure confirms itself here (`feedback/toasts.svelte.ts`). |
 | `ConfirmDialog` | The one confirm/alert dialog, driven by a queue (`feedback/dialogs.svelte.ts`, `await dialogs.ask(...)`): title, body, optional facts box, optional required Reason and PIN fields, Cancel + confirm (`danger` tone for removals, discards and reversals). An async `check` runs while it stays open, so a wrong PIN is shown in place. Used for every delete, discard and irreversible action. |
@@ -184,7 +189,7 @@ Sidebar item, owner only (Go also refuses helpers). Page header, then cards:
 | `StaleView` | §6.2 stale mode. |
 | `EmptyState` | One line of text and at most one button. |
 | `Card` | White surface, 1 px `--border`, `--radius`, no shadow, 24 px padding, optional `--type-heading` title. `flush`: no side padding, for tables. |
-| `Logo` | Mark (36 px) + wordmark, §2. The mark's alt text is "Patel Kirana Stores". |
+| `Logo` | Mark (30 px) + wordmark, §2. The mark's alt text is "Patel Kirana Stores". |
 | `Sidebar` | §5 app shell. |
 | `PageHeader` | §5: title, subtitle, actions. |
 | `MetricRow` / `MetricStrip` / `Metric` | §6.2: one bordered strip of figures (`MetricRow` is the frame; `MetricStrip` is the Prices one). A `Metric` is label, value in `--type-metric` with tabular numbers (`--warning` when it needs attention), muted hint; given `onclick` it becomes a button with a chevron after the label. No icons. |
@@ -195,7 +200,7 @@ Sidebar item, owner only (Go also refuses helpers). Page header, then cards:
 | `CustomerDialog` / `OpeningDialog` / `QuickEntryDialog` | §6.4. Field errors from Go under each field; other failures as a toast. |
 | `PeopleCard` / `PersonDialog` / `PinDialog` / `SecurityCard` / `BackupsCard` / `AuditCard` | §6.6. |
 
-Icons: Tabler outline icons (MIT), inlined as SVG paths in `src/lib/icons.ts` (no icon font), 18 px in rows and buttons, 20 px in navigation, `currentColor`, in `--text-secondary` unless the control is selected.
+Icons: Tabler outline icons (MIT), inlined as SVG paths in `src/lib/icons.ts` (no icon font), 16 px in rows and buttons, 18 px in navigation, `currentColor`, in `--text-secondary` unless the control is selected.
 
 App icon (taskbar, window, installer): the logo mark (§2), drawn by `scripts/appicon.py`.
 

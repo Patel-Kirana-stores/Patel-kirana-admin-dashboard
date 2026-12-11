@@ -82,7 +82,7 @@
 
   li {
     display: grid;
-    grid-template-columns: 96px minmax(0, 1fr) 110px 110px 28px 96px;
+    grid-template-columns: 84px minmax(0, 1fr) 96px 96px 24px 84px;
     align-items: center;
     gap: var(--space-3);
     min-height: var(--row-min-height);

@@ -197,7 +197,7 @@
   .preview {
     display: grid;
     gap: 2px;
-    min-height: 36px;
+    min-height: 32px;
     font: var(--type-label);
     color: var(--text-secondary);
   }

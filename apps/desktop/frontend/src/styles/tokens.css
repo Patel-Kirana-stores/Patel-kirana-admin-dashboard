@@ -3,13 +3,13 @@
  * Components use these variables only: no hard-coded colours or sizes.
  */
 :root {
-  /* §3 Brand brown: 700 is the brand colour, a very dark coffee (white on it ≈ 14:1).
+  /* §3 Brand brown: 700 is the brand colour, an espresso brown close to black (white on it ≈ 17:1).
      Used for primary buttons, the selected nav item, the logo, figures that matter. */
-  --brand-900: #160c06;
-  --brand-800: #24150c;
-  --brand-700: #3d2416;
-  --brand-600: #563421;
-  --brand-500: #7a5640;
+  --brand-900: #0d0703;
+  --brand-800: #170c06;
+  --brand-700: #26140a;
+  --brand-600: #3d2416;
+  --brand-500: #6b4a36;
   --brand-300: #c4ad9d;
   --brand-200: #e0d2c7;
   --brand-100: #efe7e0;
@@ -49,19 +49,20 @@
   --toast-warning: #fcd34d;
   --toast-info: #a5c8fd;
 
-  /* §4 Typography: system fonts only; Nirmala UI covers Indian scripts */
-  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
-  --font-num: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --type-amount: 600 28px/34px var(--font-display);
-  --type-balance: 700 36px/44px var(--font-display);
-  --type-page-title: 600 26px/32px var(--font-display);
-  --type-title: 600 20px/28px var(--font-display);
-  --type-metric: 600 26px/32px var(--font-display);
-  --type-wordmark: 700 16px/20px var(--font-ui);
-  --type-heading: 600 16px/24px var(--font-ui);
-  --type-body: 400 15px/22px var(--font-ui);
-  --type-label: 400 13px/18px var(--font-ui);
+  /* §4 Typography: Plus Jakarta Sans, bundled (fonts.css); Nirmala UI covers Indian scripts.
+     A compact admin scale: 13 px body, one step up per level, nothing heavier than 600. */
+  --font-ui: "Plus Jakarta Sans Variable", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+  --font-display: var(--font-ui);
+  --font-num: var(--font-ui);
+  --type-amount: 600 20px/26px var(--font-display);
+  --type-balance: 600 24px/30px var(--font-display);
+  --type-page-title: 600 18px/24px var(--font-display);
+  --type-title: 600 15px/22px var(--font-display);
+  --type-metric: 600 18px/24px var(--font-display);
+  --type-wordmark: 700 13px/16px var(--font-ui);
+  --type-heading: 600 13px/20px var(--font-ui);
+  --type-body: 400 13px/20px var(--font-ui);
+  --type-label: 400 12px/16px var(--font-ui);
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-strong: 600;
@@ -72,12 +73,12 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 20px;
-  --space-6: 24px;
-  --space-7: 32px;
-  --space-8: 40px;
+  --space-6: 20px;
+  --space-7: 24px;
+  --space-8: 32px;
   --radius-sm: 6px;
   --radius: 8px;
-  --radius-lg: 12px;
+  --radius-lg: 10px;
   --radius-full: 999px;
   --border-width: 1px;
   /* Flat by default: cards and buttons have borders, not shadows. Only floating layers cast one. */
@@ -86,36 +87,36 @@
   --backdrop: rgb(28 25 23 / 0.32); /* behind dialogs */
 
   /* §5 Sizes */
-  --sidebar-width: 232px;
-  --logo-size: 36px;
-  --avatar-size: 28px;
-  --nav-item-height: 36px;
-  --control-height: 40px;
-  --search-height: 48px;
-  --row-min-height: 48px;
-  --target-min: 36px;
+  --sidebar-width: 208px;
+  --logo-size: 30px;
+  --avatar-size: 24px;
+  --nav-item-height: 32px;
+  --control-height: 32px;
+  --search-height: 38px;
+  --row-min-height: 40px;
+  --target-min: 30px;
   --content-max: 1280px;
-  --khata-list-width: 360px;
-  --unlock-width: 420px;
-  --pin-key: 56px;
-  --pin-dot: 12px;
-  --chip-height: 32px;
-  --amount-width: 220px;
-  --panel-width: 440px;
-  --dialog-width: 720px;
-  --dialog-width-small: 460px;
-  --toast-width: 380px;
-  --icon-row: 18px;
-  --icon-nav: 20px;
+  --khata-list-width: 340px;
+  --unlock-width: 360px;
+  --pin-key: 48px;
+  --pin-dot: 10px;
+  --chip-height: 26px;
+  --amount-width: 180px;
+  --panel-width: 400px;
+  --dialog-width: 640px;
+  --dialog-width-small: 420px;
+  --toast-width: 340px;
+  --icon-row: 16px;
+  --icon-nav: 18px;
   --nav-marker: 2px; /* highlighted table row */
   --status-dot: 8px;
   /* product table: product · size · last checked · price · action */
-  --table-columns: minmax(0, 2.2fr) minmax(88px, 0.7fr) minmax(150px, 1fr) minmax(104px, 0.7fr) 96px;
+  --table-columns: minmax(0, 2.2fr) minmax(80px, 0.7fr) minmax(136px, 1fr) minmax(96px, 0.7fr) 88px;
 
   /* §10 Focus ring: 2 px brand with a 2 px white offset */
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
   /* text fields: the border turns brand and a soft halo replaces the offset ring */
-  --focus-ring-field: 0 0 0 3px rgb(61 36 22 / 0.16);
+  --focus-ring-field: 0 0 0 3px rgb(38 20 10 / 0.16);
 
   /* §8 Motion */
   --motion-fast: 120ms;

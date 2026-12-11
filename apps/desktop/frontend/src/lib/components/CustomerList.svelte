@@ -133,6 +133,8 @@
 
   .tools {
     display: grid;
+    /* minmax(0, …) lets the tabs-and-sort row shrink instead of pushing past the card */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
     padding: var(--space-4);
     border-bottom: var(--border-width) solid var(--border);
@@ -158,7 +160,7 @@
     align-items: center;
     gap: var(--space-1);
     height: var(--chip-height);
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-2);
     border: 0;
     border-radius: var(--radius-sm);
     background: none;
@@ -180,6 +182,7 @@
   }
 
   select {
+    min-width: 0;
     height: var(--chip-height);
     padding: 0 var(--space-2);
     border: var(--border-width) solid var(--border-strong);
@@ -197,7 +200,7 @@
   }
 
   ul {
-    max-height: calc(100vh - 340px);
+    max-height: calc(100vh - 300px);
     margin: 0;
     padding: 0;
     overflow-y: auto;

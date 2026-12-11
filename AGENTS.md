@@ -28,7 +28,7 @@ If a rule here conflicts with a request, say so instead of silently breaking it.
 | IDs | UUIDv7 (`github.com/google/uuid`) | Unique offline, time-ordered for good index locality |
 | Phone (M6) | Flutter + SQLite, same sync API | See PRD F10 |
 
-**Adding a dependency** requires a short justification in the PR: what it does, why the standard library isn't enough, its maintenance status, and its licence (MIT/BSD/Apache only). Run `govulncheck` after adding it. Prefer the standard library.
+**Adding a dependency** requires a short justification in the PR: what it does, why the standard library isn't enough, its maintenance status, and its licence (MIT/BSD/Apache only; fonts may be SIL OFL 1.1, which allows bundling in an app). Run `govulncheck` after adding it. Prefer the standard library.
 
 ## 2. Repository layout
 
@@ -208,7 +208,7 @@ Keep `README.md` and this section in sync with the real commands.
 - Profile before optimising (`pprof`); put the numbers in the PR.
 
 ### 6.3 Frontend speed and loading
-- No UI library, no CSS framework, no web fonts, no icon font (inline SVG imports only).
+- No UI library, no CSS framework, no icon font (inline SVG imports only). No fonts from the network: the one typeface (Plus Jakarta Sans, DESIGN.md §4) is bundled as two woff2 subsets, ≈ 49 KB, so it loads from the app itself in a few milliseconds.
 - Code-split screens that aren't on the first view (Khata, Settings, Setup, quick entry; later Reports and Invoices). The 60 KB start budget counts the entry chunk and its static imports (from Vite's manifest); the Svelte and Wails runtimes alone take about 27 KB of it, so a budget on all JS together would punish splitting.
 - The shell (sidebar, page header, card frames) renders immediately; data from Go fills it within 100 ms.
 - **Loading rules** (see DESIGN.md §8): local operations never show a spinner; network operations show inline progress only after 300 ms; no full-screen loaders except the first-run download; no skeletons for local data.

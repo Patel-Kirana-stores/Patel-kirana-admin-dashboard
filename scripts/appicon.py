@@ -16,7 +16,7 @@ import sys
 from PIL import Image, ImageDraw
 
 GRID = 64  # design grid: 64 x 64 units
-TILE = "#3D2416"  # brand-700
+TILE = "#26140A"  # brand-700
 INK = "#FFFFFF"
 TILE_RADIUS = 14
 DX = -1.25  # centres the pair of letters on the tile
