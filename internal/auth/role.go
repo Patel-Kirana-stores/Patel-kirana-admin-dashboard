@@ -1,0 +1,30 @@
+// Package auth holds people's roles and the permission checks the engine
+// enforces (never only the UI).
+package auth
+
+import "errors"
+
+// Role is what a person may do in the shop.
+type Role string
+
+// Roles from PRD §3.
+const (
+	RoleOwner  Role = "owner"
+	RoleHelper Role = "helper"
+)
+
+// ErrForbidden is returned when a person's role doesn't allow an action.
+var ErrForbidden = errors.New("auth: not allowed for this role")
+
+// Valid reports whether r is a known role.
+func (r Role) Valid() bool {
+	return r == RoleOwner || r == RoleHelper
+}
+
+// RequireOwner returns ErrForbidden unless r is the owner role.
+func RequireOwner(r Role) error {
+	if r != RoleOwner {
+		return ErrForbidden
+	}
+	return nil
+}
