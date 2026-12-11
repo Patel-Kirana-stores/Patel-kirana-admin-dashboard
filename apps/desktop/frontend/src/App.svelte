@@ -7,6 +7,7 @@
   import { isTextField, shortcutFor, type Tab } from './lib/keyboard';
   import Khata from './lib/screens/Khata.svelte';
   import Prices from './lib/screens/Prices.svelte';
+  import { me } from './lib/stores/me.svelte';
   import { nav } from './lib/stores/nav.svelte';
 
   let failure = $state<ErrorCode | null>(null);
@@ -15,6 +16,7 @@
     void appInfo().then((r) => {
       failure = r.ok ? null : r.code;
     });
+    void me.load();
   });
 
   function select(tab: Tab): void {

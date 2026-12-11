@@ -3,7 +3,10 @@ import { tick } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const appInfo = vi.fn();
-vi.mock('./lib/api/app', () => ({ appInfo }));
+const me = vi.fn();
+vi.mock('./lib/api/app', () => ({ appInfo, me }));
+const search = vi.fn();
+vi.mock('./lib/api/catalog', () => ({ search, lookup: vi.fn(), stale: vi.fn() }));
 
 const { default: App } = await import('./App.svelte');
 const { nav } = await import('./lib/stores/nav.svelte');
@@ -11,6 +14,8 @@ const { nav } = await import('./lib/stores/nav.svelte');
 beforeEach(() => {
   appInfo.mockReset();
   appInfo.mockResolvedValue({ ok: true, value: { version: '0.1.0', pendingUploads: 0 } });
+  me.mockResolvedValue({ ok: true, value: { name: 'Helper', role: 'helper' } });
+  search.mockResolvedValue({ ok: true, value: { mode: 'popular', rows: [], total: 0 } });
   nav.show('prices');
 });
 

@@ -15,6 +15,9 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/designnectar03-cmyk/patel-kirana-stores/apps/desktop/services"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/catalog"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/logfile"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/sqlite"
 )
@@ -66,14 +69,16 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 		defer cancel()
 		err = errors.Join(err, db.Close(closeCtx))
 	}()
-	log.Info("started", "version", version, "db_open_ms", time.Since(start).Milliseconds())
+	svcs, products, err := newServices(ctx, db, log)
+	if err != nil {
+		return err
+	}
+	log.Info("started", "version", version, "products", products, "startup_ms", time.Since(start).Milliseconds())
 
 	app := application.New(application.Options{
-		Name:        brand,
-		Description: "Prices and khata for the counter",
-		Services: []application.Service{
-			application.NewService(services.NewApp(db, version, log)),
-		},
+		Name:         brand,
+		Description:  "Prices and khata for the counter",
+		Services:     svcs,
 		Assets:       application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 		MarshalError: services.MarshalError,
 		Logger:       wailsLog,
@@ -95,4 +100,25 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 	}
 	log.Info("stopped")
 	return nil
+}
+
+// newServices loads this laptop's identity and the catalogue and returns
+// the Wails services, plus the product count for the startup log.
+func newServices(ctx context.Context, db *sqlite.DB, log *slog.Logger) ([]application.Service, int, error) {
+	id, err := db.Bootstrap(ctx, time.Now())
+	if err != nil {
+		return nil, 0, fmt.Errorf("load identity: %w", err)
+	}
+	// Until PIN unlock (M2) the app runs as the store's first owner.
+	session := services.NewSession(auth.Actor{Person: id.Owner, Role: auth.RoleOwner}, id.OwnerName)
+	cat, err := catalog.Open(ctx, db, catalog.Config{
+		Store: id.Store, Device: id.Device, Now: time.Now, NewID: ids.New[[16]byte],
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("load catalogue: %w", err)
+	}
+	return []application.Service{
+		application.NewService(services.NewApp(db, session, version, log)),
+		application.NewService(services.NewCatalog(cat, db, id.Store, session, time.Now, log)),
+	}, cat.Count(), nil
 }

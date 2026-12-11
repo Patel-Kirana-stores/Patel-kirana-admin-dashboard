@@ -21,3 +21,10 @@ import * as $models from "./models.js";
 export function Info(): $CancellablePromise<$models.AppInfo> {
     return $Call.ByID(3791837280);
 }
+
+/**
+ * Me returns the signed-in person.
+ */
+export function Me(): $CancellablePromise<$models.Me> {
+    return $Call.ByID(3553315154);
+}

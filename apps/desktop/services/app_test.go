@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/sqlite"
 )
 
@@ -25,13 +26,16 @@ func TestApp_InfoFromRealDatabase(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	app := NewApp(db, "0.1.0", slog.New(slog.DiscardHandler))
+	app := NewApp(db, ownerSession(), "0.1.0", slog.New(slog.DiscardHandler))
 	got, err := app.Info(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != (AppInfo{Version: "0.1.0", PendingUploads: 0}) {
 		t.Fatalf("Info() = %+v", got)
+	}
+	if me := app.Me(); me != (Me{Name: "Owner", Role: auth.RoleOwner}) {
+		t.Fatalf("Me() = %+v", me)
 	}
 }
 
@@ -44,7 +48,7 @@ func (brokenStore) PendingOps(context.Context) (int64, error) {
 func TestApp_InfoHidesStorageErrorsBehindACode(t *testing.T) {
 	t.Parallel()
 	var logs bytes.Buffer
-	app := NewApp(brokenStore{}, "0.1.0", slog.New(slog.NewJSONHandler(&logs, nil)))
+	app := NewApp(brokenStore{}, ownerSession(), "0.1.0", slog.New(slog.NewJSONHandler(&logs, nil)))
 	_, err := app.Info(context.Background())
 	var e *Error
 	if !errors.As(err, &e) || e.Code != CodeStorageUnavailable {
@@ -70,6 +74,10 @@ func TestMarshalError(t *testing.T) {
 		{"wrapped service error", fmt.Errorf("ctx: %w", fail(CodeInternal, nil)), `{"code":"internal"}`},
 		{"raw error never leaks", errors.New("SELECT * FROM secrets"), `{"code":"internal"}`},
 		{"odd code is still valid JSON", &Error{Code: "quote\"code"}, `{"code":"quote\"code"}`},
+		{"field details", &Error{Code: CodeValidation, Fields: []FieldIssue{{Field: "selling", Code: "required"}}},
+			`{"code":"validation","fields":[{"field":"selling","code":"required"}]}`},
+		{"import details", &Error{Code: CodeImport, Import: "missing_column", Line: 1, Column: "name"},
+			`{"code":"import","import":"missing_column","line":1,"column":"name"}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

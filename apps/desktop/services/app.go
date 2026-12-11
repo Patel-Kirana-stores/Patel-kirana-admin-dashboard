@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"log/slog"
+
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
 )
 
 // AppStore is what the App service needs from local storage.
@@ -13,13 +15,26 @@ type AppStore interface {
 // App answers questions about the app itself: version and local health.
 type App struct {
 	store   AppStore
+	session *Session
 	version string
 	log     *slog.Logger
 }
 
 // NewApp returns the App service.
-func NewApp(store AppStore, version string, log *slog.Logger) *App {
-	return &App{store: store, version: version, log: log}
+func NewApp(store AppStore, session *Session, version string, log *slog.Logger) *App {
+	return &App{store: store, session: session, version: version, log: log}
+}
+
+// Me is the signed-in person as the UI needs them: the UI shows owner-only
+// controls by role, but Go enforces the role on every call.
+type Me struct {
+	Name string    `json:"name"`
+	Role auth.Role `json:"role"`
+}
+
+// Me returns the signed-in person.
+func (a *App) Me() Me {
+	return Me{Name: a.session.Name(), Role: a.session.Actor().Role}
 }
 
 // AppInfo is what the shell shows about the app.

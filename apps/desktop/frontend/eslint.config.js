@@ -38,4 +38,11 @@ export default ts.config(
       '@typescript-eslint/no-explicit-any': 'error',
     },
   },
+  {
+    files: ['src/**/*.ts', 'src/**/*.svelte'],
+    rules: {
+      // Counts in UI strings ("12 products") are numbers by design.
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+    },
+  },
 );

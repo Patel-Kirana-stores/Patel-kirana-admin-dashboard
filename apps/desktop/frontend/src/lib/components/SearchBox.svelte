@@ -10,6 +10,12 @@
     /** bump this number to move focus into the box */
     focusRequest?: number;
     autofocus?: boolean;
+    /** gets ↑, ↓ and Enter, to move through a results list */
+    onnavigate?: (key: 'ArrowUp' | 'ArrowDown' | 'Enter') => void;
+    /** id of the results list this box drives */
+    controls?: string;
+    /** id of the highlighted result */
+    activeDescendant?: string;
   }
 
   let {
@@ -19,6 +25,9 @@
     size = 'normal',
     focusRequest = 0,
     autofocus = false,
+    onnavigate,
+    controls,
+    activeDescendant,
   }: Props = $props();
 
   let input: HTMLInputElement | undefined = $state();
@@ -34,6 +43,9 @@
     if (e.key === 'Escape' && value !== '') {
       e.stopPropagation();
       value = '';
+    } else if (onnavigate && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter')) {
+      e.preventDefault();
+      onnavigate(e.key);
     }
   }
 
@@ -57,6 +69,8 @@
     {placeholder}
     autocomplete="off"
     spellcheck="false"
+    aria-controls={controls}
+    aria-activedescendant={activeDescendant}
     {onkeydown}
   />
   {#if value !== ''}
