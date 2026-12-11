@@ -50,6 +50,7 @@ patel-kirana-stores/
 │     └─ cmd/server/main.go
 ├─ internal/                   # All business logic; nothing here imports apps/
 │  ├─ ids/                     # Typed UUIDv7 IDs (StoreID, CustomerID, EntryID…) shared by every layer
+│  ├─ field/                   # Field-level validation errors and text clean-up shared by the domain packages
 │  ├─ money/                   # Paise type, parsing, formatting
 │  ├─ ledger/                  # Khata rules: entries, reversals, balances
 │  ├─ catalog/                 # Products, prices, price history, search index
@@ -189,7 +190,7 @@ Keep `README.md` and this section in sync with the real commands.
 | Open customer with 1,000 entries | ≤ 50 ms |
 | Desktop RAM (incl. WebView2) | ≤ 200 MB |
 | `StoreManager.exe` size | ≤ 25 MB |
-| Frontend JS, gzip | ≤ 60 KB |
+| Frontend JS loaded at start, gzip | ≤ 60 KB (all chunks together ≤ 120 KB) |
 | Frontend CSS, gzip | ≤ 12 KB |
 | Server p95 latency `/v1/sync/push` (100 ops) | ≤ 150 ms (excluding network) |
 | Server memory at idle | ≤ 60 MB |
@@ -208,7 +209,7 @@ Keep `README.md` and this section in sync with the real commands.
 
 ### 6.3 Frontend speed and loading
 - No UI library, no CSS framework, no web fonts, no icon font (inline SVG imports only).
-- Code-split screens that aren't on the first view (Reports, Invoices, Settings).
+- Code-split screens that aren't on the first view (Khata, Settings, Setup, quick entry; later Reports and Invoices). The 60 KB start budget counts the entry chunk and its static imports (from Vite's manifest); the Svelte and Wails runtimes alone take about 27 KB of it, so a budget on all JS together would punish splitting.
 - The shell (sidebar, page header, card frames) renders immediately; data from Go fills it within 100 ms.
 - **Loading rules** (see DESIGN.md §8): local operations never show a spinner; network operations show inline progress only after 300 ms; no full-screen loaders except the first-run download; no skeletons for local data.
 - Never block input. Long work (CSV import, invoice upload) runs in a Go goroutine and reports progress through Wails events.

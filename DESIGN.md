@@ -21,19 +21,20 @@ Source of truth for tokens: `apps/desktop/frontend/src/styles/tokens.css` mirror
 
 - **Name:** Patel Kirana Stores, always in full ("PKS" is never shown to users).
 - **Logo mark:** a white "PK" monogram on a flat, rounded `--brand-700` tile. The letters are drawn from plain shapes (no font), so the mark is ours and reads at 16 px. One geometry in `scripts/appicon.py` produces both `apps/desktop/frontend/src/assets/logo-mark.svg` (the app) and `apps/desktop/build/appicon.png` (taskbar, window, installer; the `.ico` is generated from it). Never redraw, recolour, stretch or add effects to it.
-- **Wordmark:** "Patel Kirana" in `--type-wordmark` (`--text-primary`), with "Stores" under it in `--type-label`, `--text-muted`. Sits right of the mark with 12 px between. In the app it heads the sidebar at a 32 px mark; on documents and statements the mark is at least 24 px.
-- **Colours:** deep coffee brown (`--brand-700`, `#55331F`) is the only brand colour, used sparingly: primary buttons, the selected nav item's text, the logo, focus. Everything else is white and neutral greys; status colours (warning, success, info, danger) appear only where they carry meaning.
+- **Wordmark:** "Patel Kirana" in `--type-wordmark` (`--text-primary`), with "Stores" under it in `--type-label`, `--text-muted`. Sits right of the mark with 12 px between. In the app it heads the sidebar at a 36 px mark; on documents and statements the mark is at least 24 px.
+- **Colours:** a very dark coffee brown (`--brand-700`, `#3D2416`) is the only brand colour, used sparingly: primary buttons, the selected nav item, the logo, focus, toasts. Everything reads as near-black brown, never tan. Everything else is white and neutral greys; status colours (warning, success, info, danger) appear only where they carry meaning.
 - **Voice:** plain, warm, exact (§11).
 
 ## 3. Colour tokens
 
 | Token | Hex | Use |
 |---|---|---|
-| `--brand-900` | `#2A180E` | Primary button pressed |
-| `--brand-800` | `#3F2617` | Primary button hover |
-| **`--brand-700`** | **`#55331F`** | **The brand colour** (`--primary`): primary buttons, selected nav text, focus ring, logo tile, keyboard-highlight marker. White on it ≈ 11:1 |
-| `--brand-600` / `--brand-500` | `#6B4631` / `#8A6650` | Reserved for charts and illustrations |
-| `--brand-300` … `--brand-50` | `#CDB9AA` … `#F9F6F3` | Reserved for charts; not used for UI surfaces |
+| `--brand-900` | `#160C06` | Reserved (deepest shade) |
+| `--brand-800` | `#24150C` | Primary button pressed (`--primary-active`); toast surface (`--toast-bg`) |
+| **`--brand-700`** | **`#3D2416`** | **The brand colour** (`--primary`): primary buttons, the selected nav item (solid, white text), focus ring, logo tile, keyboard-highlight marker. White on it ≈ 14:1 |
+| `--brand-600` / `--brand-500` | `#563421` / `#7A5640` | `--primary-hover` (a dark brand lightens on hover) / charts |
+| `--brand-300` … `--brand-50` | `#C4AD9D` … `#F8F4F0` | Charts; `--brand-50` tints the selected customer row and the "You" tag |
+| `--toast-*` | see tokens.css | Light status colours on the dark toast surface (success `#6EE7A0`, error `#FCA5A5`, warning `#FCD34D`, info `#A5C8FD`) |
 | `--surface` / `--page` | `#FFFFFF` | Page, cards, inputs, dialogs |
 | `--surface-sunken` | `#F7F6F4` | Sidebar, table header row |
 | `--surface-hover` | `#F3F2F0` | Row, nav and button hover |
@@ -52,7 +53,7 @@ Source of truth for tokens: `apps/desktop/frontend/src/styles/tokens.css` mirror
 Rules:
 - Text colour on a tinted background is that status's strong colour (`--warning` on `--warning-bg`), never black.
 - **Udhaar amounts** are `--text-primary` with a `+`; **Received** amounts are `--success` with a `−`. Never rely on colour alone: the sign and the word are always shown.
-- Brown backgrounds only ever carry white text (≈ 11:1 on `--brand-700`). Brown is never a large background: no brown sidebar, header bar or tiles.
+- Brown backgrounds only ever carry white text (≈ 14:1 on `--brand-700`). Brown is never a large background: no brown sidebar, header bar or tiles.
 
 ## 4. Typography
 
@@ -113,15 +114,19 @@ No web fonts: they cost load time. Use the Windows system fonts, which also cove
   232 px, grey                         white
 ```
 
-- **Sidebar** (`--sidebar-width` 232 px, `--surface-sunken`, 1 px right border, full height, sticky): logo + wordmark at the top; navigation (icon 20 px + label, 36 px items; hover `--surface-hover`; selected `--surface-selected` with `--primary` text at weight 600, no marker; the `Alt+N` shortcut appears on hover); at the bottom the sync status line and, above a divider, the signed-in person (grey initial avatar, name, role).
+- **Sidebar** (`--sidebar-width` 232 px, `--surface-sunken`, 1 px right border, full height, sticky): logo + wordmark at the top; navigation (icon 20 px + label, 36 px items; hover `--surface-hover`; selected = solid `--primary` with white text at weight 600; the `Alt+N` shortcut appears on hover); at the bottom the sync status line and, above a divider, the signed-in person (grey initial avatar, name, role).
 - **Sync status line:** an 8 px dot and two lines of text, no coloured box: `--success` dot "All changes saved · On this laptop"; `--info` dot "N changes to upload · Cloud sync is not set up yet" while anything waits. From M3 it becomes the `SyncBadge` (§7) with its four states.
-- Navigation: Prices, Khata, then Invoices and Reports from P1. Settings sits in the person menu (M2).
+- Navigation: Prices, Khata, then Invoices and Reports from P1; **Settings** (owner only) after them. The selected item is a solid `--primary` pill with white text.
+- Under the navigation, a **Quick entry** button (bolt icon, `F2` shown) opens the quick khata entry from any screen.
+- Next to the signed-in person, a **Lock** icon button (`Ctrl+L`) locks the app at once.
 - **Page header:** title (`--type-page-title`), one-line subtitle in `--text-secondary`, actions right-aligned (one primary).
 
 ## 6. Screens
 
-### 6.1 Unlock
-White page, centred card: wordmark "Patel Kirana Stores" at `--type-title`, person picker (owner and helpers), 4–6 digit PIN pad (keyboard digits work), "Unlock" primary button. Wrong PIN: shake-free inline error "Wrong PIN. Try again." After 5 wrong tries, 30 s wait shown as a countdown.
+### 6.1 Unlock and first run
+- **First run** (no owner PIN yet): centred card (`--unlock-width`), logo, "Set up the shop", owner name, PIN and PIN again (`TextField`s), "Start using the app". Go rejects weak PINs (1234, 1111, runs) with a field error.
+- **Unlock:** centred card: logo, "Who is at the counter?", a person picker (radio cards with initial, name, role; only people who have a PIN; hidden when only one), the `PinPad` (keyboard digits and `Enter` work), "Unlock" primary button (enabled from 4 digits). Wrong PIN: inline "Wrong PIN. Try again.", the PIN clears. After 5 wrong tries the pad is disabled with a live countdown ("Try again in 30 s"), doubling on each further miss up to 1 hour; the lockout is stored in SQLite so restarting the app doesn't reset it.
+- On unlock: a "Welcome, Ramesh" toast. Auto-lock after the idle minutes from Settings, or `Ctrl+L` / the Lock button: back to this screen with an info toast "Locked. Your work is saved.". Go refuses every call once locked; the UI follows.
 
 ### 6.2 Prices (home)
 - **Page header:** "Prices", subtitle; owner actions "Import CSV" (secondary, file icon) and "Add product" (primary, plus icon). Helpers see no actions.
@@ -137,16 +142,25 @@ White page, centred card: wordmark "Patel Kirana Stores" at `--type-title`, pers
 Right-side panel (440 px, full window height, `--shadow-panel`) over the page, not a new page. Fields in this order: name, brand, size, selling price, MRP, purchase price, aliases (chips input), category, supplier, active. "Mark price checked" secondary button. Price history list at the bottom. Save: primary button; `Ctrl+S` saves; `Esc` closes (asks only if there are unsaved changes).
 
 ### 6.4 Khata
-Page header "Khata", then two columns: customers (left, 360 px) and customer detail (right).
-- **Customer list:** search box, then rows with name, note and balance (right). Toggle "Dues only". Sort: name · amount · oldest due.
-- **Customer detail:** name and phone at top; quick entry row: `₹ [amount]` input, **Udhaar** (primary, brown), **Received** (secondary); chips ₹10 ₹20 ₹50 ₹100 below; optional note link. Balance due at `--type-amount`. Ledger list below: time · type · note, amount with sign, sync icon (laptop = waiting, cloud tick = saved to cloud). Owner sees "Reverse" in the row's menu.
-- **Quick entry from anywhere:** `F2` opens a small dialog: customer type-ahead → amount → `U`/`R` keys or buttons.
+Page header "Khata" with "Add customer" (primary). Then a `MetricRow`: **To collect** (total owed, "N customers owe", turns `--warning` when > 0; a button that opens Dues sorted by amount) · **Udhaar today** · **Received today** (each with the entry count; reversed entries don't count) · **Customers** ("N over their limit"). All figures come from Go. Below, two columns: customers (left, `--khata-list-width` 360 px) and the open customer (right).
+- **Customer list** (card): `SearchBox` (name, phone digits or note; prefix matches first), segmented tabs **All · Dues · Removed** with counts, and a Sort select (Name · Amount due · Oldest due · Recent). Rows: initial avatar, name with note and phone under it, balance on the right (`--danger` owed, `--success` advance, muted "—" when settled) with "for N days" since the oldest unpaid udhaar and "Over limit" in `--warning`. `↑ ↓` from the search box move, `Enter` opens. No match → "Add “Gopal” as a customer" (also on `Enter`).
+- **Customer pane** (card): name (`--type-title`), phone, note, "Customer since"; the balance on the right at `--type-balance` (36 px) in the state colour, with "for N days" and the limit. Owner actions: Edit, Opening balance (once, until one exists), Remove customer / Bring back. A customer can't be removed while they owe or hold an advance.
+- **Entry box** (sunken): `₹` amount at `--type-heading`, **Udhaar** (primary) and **Received** (secondary); chips ₹10 ₹20 ₹50 ₹100 *add* to the amount; "Add a note" link. Under it, a live preview from Go for both buttons ("Udhaar: After this: owes ₹160 · Goes over the ₹500 limit"; "Received: … · More than what is owed: the rest becomes an advance"). `Enter` saves Udhaar, `Shift+Enter` Received. Field errors replace the preview. A removed customer shows "Bring them back to add entries" instead.
+- **Ledger** ("Entries"): newest first, rows of time ("Today 10:42") · kind · note · by whom, signed amount (`+` red udhaar, `−` green payment), "Bal. ₹160" after it, and a sync icon (laptop = on this laptop, cloud tick = in the cloud). Reversed entries are struck through with a red "Reversed" tag; reversals read "Cancels an earlier entry". Actions in the row: **Undo** (the owner's own entry, for 2 minutes) or **Reverse** (owner). "Show older entries (100 of 340)" pages by 100.
+- **Saving** shows a toast "₹50 udhaar added for Ramesh Kumar · Now owes ₹160" with **Undo** for 8 s (owner); over the limit it is a warning toast. Nothing ever blocks udhaar.
+- **Quick entry from anywhere:** `F2` (or the sidebar button) opens a small dialog: customer type-ahead with balances → `Enter` → amount → `U`/`Enter` Udhaar, `R`/`Shift+Enter` Received; `Backspace` on an empty amount goes back to the customer. Saving closes it and shows the same toast.
+- **Customer dialog** (add/edit): name, mobile (10 digits, `+91`/0 accepted, unique), note, credit limit (owner only). **Opening balance dialog** (owner): owes / paid in advance, amount, note; once per customer.
 
-### 6.5 Reverse entry dialog (owner)
-Shows the original entry, a required reason field, and the resulting balance. Danger-styled confirm button "Reverse ₹110". Requires owner PIN if a helper is signed in.
+### 6.5 Reverse entry dialog
+A danger `ConfirmDialog` "Reverse entry": the entry (kind, amount, note), its date and the balance now; a required **Reason** and the **Owner PIN** (always, even when the owner is signed in, so a reversal is a deliberate act). A wrong PIN shows in the dialog and keeps the reason; 5 wrong PINs lock PIN entry as on the unlock screen. Confirm button "Reverse ₹110". Reversals are written to the security log.
 
-### 6.6 Settings (person menu)
-Store details, people and PINs, devices (revoke), backups (last local backup, last cloud sync, "Back up now", "Open backup folder"), stale-price days, auto-lock minutes, WhatsApp (P1).
+### 6.6 Settings (owner)
+Sidebar item, owner only (Go also refuses helpers). Page header, then cards:
+- **People:** everyone who can unlock: initial, name, "You", role, "No PIN" / "Removed". Edit (name, role), Change PIN (your own needs the current PIN; the owner can reset a helper's), Remove (confirm dialog; never yourself or the last owner), Bring back. "Add person" dialog: name, role (with what an owner can do), PIN twice.
+- **Security:** "Lock after" select (1–120 minutes) with Save; the price-staleness days (changed on Prices).
+- **Backups:** where they are, the newest five (name, time, size), "Back up now" (toast with the file name) and "Open folder". A copy is made every day and the newest 30 are kept.
+- **Security log:** unlocks, wrong PINs, lockouts, people changes, reversals and undos, newest first; wrong PINs in `--danger`.
+- Devices (M3) and WhatsApp (P1) join this page later.
 
 ## 7. Components
 
@@ -159,23 +173,27 @@ Store details, people and PINs, devices (revoke), backups (last local backup, la
 | `SearchBox` | 48 px, search icon, clear button, `/` and `Ctrl+K` focus. Debounce 0 ms (local search is fast enough). |
 | `LedgerRow`, `CustomerRow` | 48 px min height, 1 px divider, hover `--surface-hover`, selected `--surface-selected`, keyboard focus ring. |
 | `SyncBadge` | 4 states (§3 colours): All saved (cloud-check icon) · Offline, N waiting (wifi-off) · Uploading N (refresh, rotating only while active) · Problem (alert; click opens details). |
-| `Toast` | Bottom-right, 4 s, one at a time; for confirmations like "₹110 udhaar added for Ramesh P." with an Undo for 5 s (owner) that creates a reversal. |
+| `Toaster` / toasts | Bottom-right stack (max 3, oldest leaves first), `--toast-width` 380 px, dark `--toast-bg` surface with a coloured status icon, main line, optional muted detail, optional action (e.g. **Undo**) and ×. Success and info 4 s, warning 6 s, error 8 s (`role="alert"`; the rest `role="status"`). Every save, delete and failure confirms itself here (`feedback/toasts.svelte.ts`). |
+| `ConfirmDialog` | The one confirm/alert dialog, driven by a queue (`feedback/dialogs.svelte.ts`, `await dialogs.ask(...)`): title, body, optional facts box, optional required Reason and PIN fields, Cancel + confirm (`danger` tone for removals, discards and reversals). An async `check` runs while it stays open, so a wrong PIN is shown in place. Used for every delete, discard and irreversible action. |
 | `Dialog` | Native `<dialog>` opened with `showModal()` (focus trap and `Esc` for free), centred, `--dialog-width` max, 12 px radius, `--shadow-dialog`, `--backdrop` behind it. |
 | `TextField` | `Input` with label, optional "(optional)" tag, `₹` prefix for prices, hint or error underneath. |
 | `ChipsInput` | Aliases: `Enter` or `,` adds a chip, `Backspace` on empty input removes the last, × removes one; duplicates ignored. |
 | `ResultList` / `ProductHeader` / `ProductLine` | The product table (§6.2): `role="listbox"` driven from the search box with `aria-activedescendant`; column header row; one product's cells. Shared with the stale list. |
-| `ProductPanel` | §6.3. Status line ("Saved.", "Price marked as checked.") under the buttons, `aria-live="polite"`. Unsaved changes + `Esc`/× → inline "Discard unsaved changes?" with Discard (danger) / Keep editing. |
+| `ProductPanel` | §6.3. Saves and "Price marked as checked" confirm with a toast. Unsaved changes + `Esc`/× → `ConfirmDialog` "Discard unsaved changes?" with Discard (danger) / Keep editing. |
 | `PriceHistory` | Newest first: "₹28 → ₹30 · MRP ₹30 → ₹32", then "8 Dec · CSV import by Owner". |
 | `StaleView` | §6.2 stale mode. |
 | `EmptyState` | One line of text and at most one button. |
 | `Card` | White surface, 1 px `--border`, `--radius`, no shadow, 24 px padding, optional `--type-heading` title. `flush`: no side padding, for tables. |
-| `Logo` | Mark (32 px) + wordmark, §2. The mark's alt text is "Patel Kirana Stores". |
+| `Logo` | Mark (36 px) + wordmark, §2. The mark's alt text is "Patel Kirana Stores". |
 | `Sidebar` | §5 app shell. |
 | `PageHeader` | §5: title, subtitle, actions. |
-| `MetricStrip` / `Metric` | §6.2: one bordered strip of figures. A `Metric` is label, value in `--type-metric` with tabular numbers (`--warning` when it needs attention), muted hint; given `onclick` it becomes a button with a chevron after the label. No icons. |
+| `MetricRow` / `MetricStrip` / `Metric` | §6.2: one bordered strip of figures (`MetricRow` is the frame; `MetricStrip` is the Prices one). A `Metric` is label, value in `--type-metric` with tabular numbers (`--warning` when it needs attention), muted hint; given `onclick` it becomes a button with a chevron after the label. No icons. |
 | `Icon` | One Tabler outline icon by name (`src/lib/icons.ts`), 18 px (`row`) or 20 px (`nav`), stroke 1.75, `currentColor`. |
 | `ErrorBanner` | Full-width strip at the top of the page area, `--danger` on `--danger-bg`, `role="alert"`. Only for "the app can't work" errors (local data unreadable); everything else is inline. |
-| `PinPad` | 3×4 grid of 56 px keys, digits shown as dots. |
+| `PinPad` | 3×4 grid of `--pin-key` 56 px keys (Clear, 0, ⌫ on the last row), digits as `--pin-dot` dots; a hidden password input keeps keyboard entry and screen readers working. |
+| `CustomerList` / `CustomerRowView` / `CustomerPane` / `EntryBox` / `LedgerList` | §6.4. |
+| `CustomerDialog` / `OpeningDialog` / `QuickEntryDialog` | §6.4. Field errors from Go under each field; other failures as a toast. |
+| `PeopleCard` / `PersonDialog` / `PinDialog` / `SecurityCard` / `BackupsCard` / `AuditCard` | §6.6. |
 
 Icons: Tabler outline icons (MIT), inlined as SVG paths in `src/lib/icons.ts` (no icon font), 18 px in rows and buttons, 20 px in navigation, `currentColor`, in `--text-secondary` unless the control is selected.
 
@@ -201,6 +219,7 @@ The app is local-first, so most things never load. These rules keep it feeling i
 | `↑ ↓` / `Enter` | Move through results / open |
 | `Esc` | Clear search, close panel or dialog |
 | `F2` | Quick khata entry from anywhere |
+| `Enter` / `Shift+Enter` (in an amount) | Save as Udhaar / Received |
 | `U` / `R` (in quick entry) | Udhaar / Received |
 | `Ctrl+S` | Save in product panel |
 | `Ctrl+L` | Lock now |

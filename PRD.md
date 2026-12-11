@@ -76,7 +76,8 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 - **Customer:** name, phone (optional), note (nickname, locality), WhatsApp opt-in with date (P1), optional credit limit (warning only, never blocks).
 - **Quick entry:** type-ahead customer picker, amount, **Udhaar** (credit given) or **Received** (payment), optional note. Quick amount chips ₹10 / ₹20 / ₹50 / ₹100. `Enter` saves.
 - **Balance** is always the sum of entries, shown large. The ledger lists entries newest first, each with its sync state (on laptop / in cloud).
-- **Corrections:** owner-only **Reverse** adds an opposite entry linked to the original, with a required reason. Entries are **never edited or deleted**.
+- **Corrections:** owner-only **Reverse** adds an opposite entry linked to the original, with a required reason and the owner PIN. For a slip just made, the owner can **Undo** their own entry within 2 minutes (a reversal with the reason "Undone right after entry", no PIN). Entries are **never edited or deleted**. Every reversal and undo goes to the security log.
+- **Removing a customer** hides them from lists (owner, after a confirm) and is allowed only when the balance is zero; their entries stay. The owner can bring them back.
 - **Opening balances:** on launch day, each customer's balance from the paper book is entered once as an *opening balance* entry, and the paper book is closed.
 - **Dues list:** all customers with a balance above zero, sortable by amount and by age of the oldest unpaid credit.
 - **Statement** (P1): date range, opening balance, entries, closing balance; print or PDF.
@@ -95,7 +96,8 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 
 ### F5 Access control (P0)
 - **First run:** the owner creates the store's cloud account and registers this laptop.
-- **Local unlock** with a PIN. Each PIN belongs to a person with a role (owner or helper). Auto-lock after 10 idle minutes (configurable).
+- **Local unlock** with a 4–6 digit PIN (weak PINs such as 1234 or 1111 refused), hashed with argon2id. Each PIN belongs to a person with a role (owner or helper). 5 wrong PINs → 30 s wait, doubling up to 1 hour, kept across restarts. Auto-lock after 10 idle minutes (configurable 1–120), `Ctrl+L` locks at once. The owner manages people and PINs in Settings; the shop always keeps at least one owner.
+- **Security log** of unlocks, wrong PINs, lockouts, people changes, reversals and undos, visible to the owner.
 - **Devices** in Settings. The owner can see and revoke any device.
 
 ### F6 Reports (P1)
