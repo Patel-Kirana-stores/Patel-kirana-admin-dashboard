@@ -33,4 +33,12 @@ wails3 build    # → apps/desktop/bin/StoreManager.exe
 
 The app keeps its database and logs in `%LOCALAPPDATA%\PatelKiranaStores`. Set `PKS_DATA_DIR` to an absolute path to use another folder while developing.
 
+To try it with sample products (40 groceries, two deliberately broken rows):
+
+```bash
+go run ./scripts/seed -data C:/scratch/pks scripts/seed/products-sample.csv
+```
+
+then start the app with `PKS_DATA_DIR=C:/scratch/pks`.
+
 Every other command (tests, lint, code generation, benchmarks) is in [AGENTS.md §3](AGENTS.md#3-commands).

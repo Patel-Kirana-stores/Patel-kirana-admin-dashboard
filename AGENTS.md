@@ -106,7 +106,8 @@ PKS_CRASH_ROUNDS=200 go test -run TestCrash -count=1 ./internal/store/sqlite/
 # Code generation
 sqlc generate                                   # after editing internal/store/*/queries or migrations
 cd apps/desktop && wails3 generate bindings -ts -i   # also runs inside wails3 build/dev
-python scripts/appicon.py apps/desktop/build/appicon.png   # then: cd apps/desktop && wails3 task common:generate:icons
+python scripts/appicon.py apps/desktop/build/appicon.png apps/desktop/frontend/src/assets/logo-mark.svg   # then: cd apps/desktop && wails3 task common:generate:icons
+go run ./scripts/seed -data <absolute folder> scripts/seed/products-sample.csv   # sample products for dev/demos; run the app with PKS_DATA_DIR=<same folder>
 ```
 
 Keep `README.md` and this section in sync with the real commands.
@@ -208,7 +209,7 @@ Keep `README.md` and this section in sync with the real commands.
 ### 6.3 Frontend speed and loading
 - No UI library, no CSS framework, no web fonts, no icon font (inline SVG imports only).
 - Code-split screens that aren't on the first view (Reports, Invoices, Settings).
-- The shell (top bar + card frames) renders immediately; data from Go fills it within 100 ms.
+- The shell (sidebar, page header, card frames) renders immediately; data from Go fills it within 100 ms.
 - **Loading rules** (see DESIGN.md §8): local operations never show a spinner; network operations show inline progress only after 300 ms; no full-screen loaders except the first-run download; no skeletons for local data.
 - Never block input. Long work (CSV import, invoice upload) runs in a Go goroutine and reports progress through Wails events.
 
@@ -370,7 +371,7 @@ A change is done when:
 - [ ] `gofmt`, `go vet`, `golangci-lint`, `govulncheck`, frontend checks: all clean.
 - [ ] Performance budgets hold (benchmarks for hot paths).
 - [ ] Works offline; sync behaviour verified for anything that writes data.
-- [ ] UI matches DESIGN.md, is keyboard accessible, shows "Patel Kirana Stores" in the top bar, and follows the loading rules.
+- [ ] UI matches DESIGN.md, is keyboard accessible, shows the Patel Kirana Stores logo and name in the sidebar, and follows the loading rules.
 - [ ] No secrets or customer data in code, logs or fixtures.
 - [ ] Docs updated: PRD (scope), DESIGN (new tokens/components), AGENTS (new rules), an ADR in `docs/decisions/` for any significant choice.
 
