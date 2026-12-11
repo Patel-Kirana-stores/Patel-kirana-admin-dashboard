@@ -1,0 +1,75 @@
+/*
+ * Design tokens. Mirrors DESIGN.md §3–5; if they differ, DESIGN.md wins.
+ * Components use these variables only: no hard-coded colours or sizes.
+ */
+:root {
+  /* §3 Colour */
+  --brand-900: #24150d;
+  --brand-800: #3a2418;
+  --brand-700: #5a3a28;
+  --brand-100: #efe7e1;
+  --brand-50: #f7f3ef;
+  --surface: #ffffff;
+  --page: #faf8f6;
+  --text-primary: #1e140e;
+  --text-secondary: #6b5e55;
+  --text-muted: #7a6e66;
+  --text-on-brand: #ffffff;
+  --text-on-brand-inactive: #d9ccc2; /* §5 inactive top-bar tabs: a solid colour, never opacity */
+  --border: #e7e0da;
+  --border-strong: #d6ccc4;
+  --success: #146c3a;
+  --success-bg: #e3f4ea;
+  --warning: #93370d;
+  --warning-bg: #fef0c7;
+  --danger: #b42318;
+  --danger-bg: #fdecea;
+  --info: #1d4f91;
+  --info-bg: #e8f0fb;
+
+  /* §4 Typography: system fonts only; Nirmala UI covers Indian scripts */
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+  --font-num: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --type-amount: 600 28px/34px var(--font-num);
+  --type-title: 600 20px/28px var(--font-ui);
+  --type-heading: 600 16px/24px var(--font-ui);
+  --type-body: 400 15px/22px var(--font-ui);
+  --type-label: 400 13px/18px var(--font-ui);
+  --weight-regular: 400;
+  --weight-strong: 600;
+
+  /* §5 Spacing, radius, borders, elevation */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --border-width: 1px;
+  --shadow-dialog: 0 8px 24px rgb(36 21 13 / 0.12);
+
+  /* §5 Sizes */
+  --topbar-height: 56px;
+  --control-height: 40px;
+  --search-height: 48px;
+  --row-min-height: 44px;
+  --target-min: 36px;
+  --content-max: 1200px;
+  --khata-list-width: 360px;
+  --panel-width: 440px;
+  --icon-row: 18px;
+  --icon-topbar: 20px;
+  --tab-underline: 2px;
+
+  /* §10 Focus ring: 2 px brand with a 2 px white offset */
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand-900);
+
+  /* §8 Motion */
+  --motion-fast: 120ms;
+  --motion: 150ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
