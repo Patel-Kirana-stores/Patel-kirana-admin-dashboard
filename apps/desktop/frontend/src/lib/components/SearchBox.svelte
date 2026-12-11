@@ -107,10 +107,6 @@
     color: var(--text-muted);
   }
 
-  input:focus-visible {
-    border-color: var(--primary);
-  }
-
   input::-webkit-search-cancel-button {
     appearance: none;
   }
@@ -147,6 +143,6 @@
   }
 
   .clear:hover {
-    background: var(--brand-50);
+    background: var(--surface-hover);
   }
 </style>

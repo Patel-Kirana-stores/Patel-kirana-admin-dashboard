@@ -64,11 +64,11 @@
   }
 
   li:hover {
-    background: var(--brand-50);
+    background: var(--surface-hover);
   }
 
   li.highlight {
-    background: var(--brand-100);
+    background: var(--surface-selected);
     box-shadow: inset var(--nav-marker) 0 0 var(--primary);
   }
 

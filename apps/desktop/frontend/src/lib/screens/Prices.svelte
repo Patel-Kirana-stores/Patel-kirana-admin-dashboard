@@ -11,7 +11,7 @@
   import ResultList from '../components/ResultList.svelte';
   import SearchBox from '../components/SearchBox.svelte';
   import StaleView from '../components/StaleView.svelte';
-  import StatTiles from '../components/StatTiles.svelte';
+  import MetricStrip from '../components/MetricStrip.svelte';
   import { en } from '../i18n/en';
   import { me } from '../stores/me.svelte';
   import { nav } from '../stores/nav.svelte';
@@ -79,7 +79,7 @@
   {#if s.failure}<ErrorBanner message={en.errors[s.failure]} />{/if}
 
   {#if s.summary}
-    <StatTiles summary={s.summary} pendingUploads={shop.pendingUploads} onstale={me.isOwner ? () => s.openStale() : undefined} />
+    <MetricStrip summary={s.summary} pendingUploads={shop.pendingUploads} onstale={me.isOwner ? () => s.openStale() : undefined} />
   {/if}
 
   <Card flush>

@@ -13,7 +13,6 @@
 
 <div class="line" class:inactive={!row.active}>
   <div class="product">
-    <span class="badge" aria-hidden="true">{row.name.slice(0, 1).toUpperCase()}</span>
     <span class="what">
       <span class="name">{row.name}</span>
       <span class="meta">
@@ -46,18 +45,6 @@
     align-items: center;
     gap: var(--space-3);
     min-width: 0;
-  }
-
-  .badge {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: var(--badge-size);
-    height: var(--badge-size);
-    border-radius: var(--radius);
-    background: var(--brand-100);
-    color: var(--brand-650);
-    font-weight: var(--weight-strong);
   }
 
   .what {
@@ -93,7 +80,7 @@
     display: inline-flex;
     align-items: center;
     padding: 0 var(--space-2);
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-sm);
     font: var(--type-label);
     font-weight: var(--weight-medium);
     white-space: nowrap;
@@ -109,8 +96,7 @@
     color: var(--text-secondary);
   }
 
-  .inactive .name,
-  .inactive .badge {
+  .inactive .name {
     opacity: 0.6;
   }
 
@@ -122,7 +108,7 @@
   }
 
   .selling {
-    font-weight: var(--weight-strong);
+    font-weight: var(--weight-medium);
   }
 
   .mrp {

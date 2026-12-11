@@ -40,7 +40,7 @@
 
   <div class="foot">
     <div class="sync" class:waiting={pendingUploads > 0} role="status">
-      <Icon name={pendingUploads > 0 ? 'upload' : 'check'} />
+      <span class="dot" aria-hidden="true"></span>
       <div>
         <p class="strong">{pendingUploads > 0 ? en.shell.waiting(pendingUploads) : en.shell.saved}</p>
         <p class="hint">{pendingUploads > 0 ? en.shell.waitingHint : en.shell.savedHint}</p>
@@ -64,12 +64,12 @@
     top: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-7);
+    gap: var(--space-6);
     width: var(--sidebar-width);
     height: 100vh;
-    padding: var(--space-6) var(--space-4);
+    padding: var(--space-5) var(--space-3);
     border-right: var(--border-width) solid var(--border);
-    background: var(--surface);
+    background: var(--surface-sunken);
   }
 
   .sidebar > :global(.logo) {
@@ -78,18 +78,17 @@
 
   nav {
     display: grid;
-    gap: var(--space-1);
+    gap: 2px;
   }
 
   .item {
-    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-3);
     height: var(--nav-item-height);
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-2);
     border: 0;
-    border-radius: var(--radius);
+    border-radius: var(--radius-sm);
     background: none;
     color: var(--text-secondary);
     font-weight: var(--weight-medium);
@@ -101,25 +100,14 @@
   }
 
   .item:hover {
-    background: var(--brand-50);
+    background: var(--surface-hover);
     color: var(--text-primary);
   }
 
   .item.active {
-    background: var(--brand-100);
-    color: var(--brand-700);
+    background: var(--surface-selected);
+    color: var(--primary);
     font-weight: var(--weight-strong);
-  }
-
-  .item.active::before {
-    content: '';
-    position: absolute;
-    top: var(--space-2);
-    bottom: var(--space-2);
-    left: 0;
-    width: var(--nav-marker);
-    border-radius: var(--radius-full);
-    background: var(--accent);
   }
 
   .label {
@@ -139,23 +127,27 @@
 
   .foot {
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-4);
     margin-top: auto;
+    padding: 0 var(--space-2);
   }
 
   .sync {
     display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    border-radius: var(--radius);
-    background: var(--success-bg);
-    color: var(--success);
+    align-items: baseline;
+    gap: var(--space-2);
   }
 
-  .sync.waiting {
-    background: var(--info-bg);
-    color: var(--info);
+  .dot {
+    flex: none;
+    width: var(--status-dot);
+    height: var(--status-dot);
+    border-radius: var(--radius-full);
+    background: var(--success);
+  }
+
+  .waiting .dot {
+    background: var(--info);
   }
 
   p {
@@ -164,7 +156,8 @@
 
   .strong {
     font: var(--type-label);
-    font-weight: var(--weight-strong);
+    font-weight: var(--weight-medium);
+    color: var(--text-primary);
   }
 
   .hint {
@@ -172,15 +165,11 @@
     color: var(--text-muted);
   }
 
-  .sync .hint {
-    color: inherit;
-  }
-
   .person {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-2) 0;
+    padding-top: var(--space-4);
     border-top: var(--border-width) solid var(--border);
   }
 
@@ -190,8 +179,9 @@
     width: var(--avatar-size);
     height: var(--avatar-size);
     border-radius: var(--radius-full);
-    background: var(--accent-bg);
-    color: var(--accent-text);
+    background: var(--surface-selected);
+    color: var(--text-secondary);
+    font: var(--type-label);
     font-weight: var(--weight-strong);
   }
 </style>

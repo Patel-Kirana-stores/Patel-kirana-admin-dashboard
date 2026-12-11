@@ -19,7 +19,7 @@ export const en = {
   prices: {
     title: 'Prices',
     subtitle: 'Find any product’s price in a keystroke, and keep prices fresh.',
-    tiles: {
+    metrics: {
       label: 'Catalogue summary',
       products: 'Products',
       productsHint: (inactive: number) => (inactive === 0 ? 'All active' : `${inactive} inactive`),

@@ -20,10 +20,9 @@
     border-top: var(--border-width) solid var(--border);
     border-bottom: var(--border-width) solid var(--border);
     background: var(--surface-sunken);
-    font: var(--type-caps);
-    letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
-    color: var(--text-muted);
+    font: var(--type-label);
+    font-weight: var(--weight-medium);
+    color: var(--text-secondary);
   }
 
   .num {

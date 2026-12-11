@@ -4,7 +4,7 @@
 </script>
 
 <div class="logo">
-  <img src={mark} alt={en.brand} width="36" height="36" />
+  <img src={mark} alt={en.brand} width="32" height="32" />
   <p class="wordmark" aria-hidden="true"><span class="name">{en.brandName}</span> <span class="tag">{en.brandTag}</span></p>
 </div>
 
@@ -28,14 +28,11 @@
 
   .name {
     font: var(--type-wordmark);
-    letter-spacing: -0.01em;
-    color: var(--brand-900);
+    color: var(--text-primary);
   }
 
   .tag {
-    font: var(--type-caps);
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: var(--accent-text);
+    font: var(--type-label);
+    color: var(--text-muted);
   }
 </style>

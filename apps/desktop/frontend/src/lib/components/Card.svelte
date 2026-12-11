@@ -24,9 +24,8 @@
     min-width: 0;
     padding: var(--space-6);
     border: var(--border-width) solid var(--border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius);
     background: var(--surface);
-    box-shadow: var(--shadow-card);
   }
 
   .flush {

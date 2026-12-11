@@ -81,6 +81,11 @@
     background: var(--surface);
   }
 
+  .box:focus-within {
+    border-color: var(--primary);
+    box-shadow: var(--focus-ring-field);
+  }
+
   .box.invalid {
     border-color: var(--danger);
   }
@@ -91,7 +96,7 @@
     gap: var(--space-1);
     padding: 0 var(--space-1) 0 var(--space-2);
     border-radius: var(--radius-sm);
-    background: var(--brand-100);
+    background: var(--surface-selected);
   }
 
   .chip button {
@@ -108,6 +113,10 @@
     min-width: 8ch;
     border: 0;
     background: none;
+  }
+
+  input:focus-visible {
+    box-shadow: none;
   }
 
   .hint {

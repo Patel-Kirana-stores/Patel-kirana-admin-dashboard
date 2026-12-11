@@ -30,6 +30,12 @@ textarea {
   box-shadow: var(--focus-ring);
 }
 
+input:focus-visible,
+textarea:focus-visible {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring-field);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

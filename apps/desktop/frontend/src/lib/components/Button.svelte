@@ -29,7 +29,7 @@
     padding: 0 var(--space-4);
     border: var(--border-width) solid transparent;
     border-radius: var(--radius);
-    font-weight: var(--weight-strong);
+    font-weight: var(--weight-medium);
     white-space: nowrap;
     cursor: pointer;
   }
@@ -48,7 +48,6 @@
   .primary {
     background: var(--primary);
     color: var(--text-on-brand);
-    box-shadow: var(--shadow-card);
   }
 
   .primary:hover {
@@ -62,12 +61,11 @@
   .secondary {
     border-color: var(--border-strong);
     background: var(--surface);
-    box-shadow: var(--shadow-card);
   }
 
   .secondary:hover,
   .ghost:hover {
-    background: var(--brand-50);
+    background: var(--surface-hover);
   }
 
   .ghost {

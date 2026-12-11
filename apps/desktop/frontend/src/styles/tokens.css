@@ -3,40 +3,37 @@
  * Components use these variables only: no hard-coded colours or sizes.
  */
 :root {
-  /* §3 Brand brown: 650 is the brand colour (white on it ≈ 7.3:1) */
-  --brand-900: #2e1b11;
-  --brand-800: #4f2f1f;
-  --brand-700: #6c4029;
-  --brand-650: #7b4a2e;
-  --brand-600: #875536;
-  --brand-500: #a06a44;
-  --brand-300: #d9b99c;
-  --brand-200: #ead7c5;
-  --brand-100: #f5ebe1;
-  --brand-50: #fbf6f1;
-
-  /* §3 Saffron accent: decoration only (logo, tile icons, active marker), never text on white */
-  --accent: #e89a2c;
-  --accent-text: #9a5b0a; /* saffron when it must be text (≥ 5:1 on white) */
-  --accent-bg: #fdf1df;
+  /* §3 Brand brown: 700 is the brand colour (white on it ≈ 11:1). Used sparingly:
+     primary buttons, the selected nav item, the logo. Everything else is neutral. */
+  --brand-900: #2a180e;
+  --brand-800: #3f2617;
+  --brand-700: #55331f;
+  --brand-600: #6b4631;
+  --brand-500: #8a6650;
+  --brand-300: #cdb9aa;
+  --brand-200: #e4d8ce;
+  --brand-100: #f2ece7;
+  --brand-50: #f9f6f3;
 
   /* §3 Roles */
-  --primary: var(--brand-650);
-  --primary-hover: var(--brand-700);
-  --primary-active: var(--brand-800);
+  --primary: var(--brand-700);
+  --primary-hover: var(--brand-800);
+  --primary-active: var(--brand-900);
   --surface: #ffffff;
-  --surface-sunken: #f8f4f0; /* table headers, sidebar */
-  --page: #f6f2ee;
-  --text-primary: #1f1611;
-  --text-secondary: #5e5047;
-  --text-muted: #786a60;
+  --surface-sunken: #f7f6f4; /* sidebar, table header */
+  --surface-hover: #f3f2f0; /* row and nav hover */
+  --surface-selected: #ebe8e4; /* selected nav item, highlighted row */
+  --page: #ffffff;
+  --text-primary: #1c1917;
+  --text-secondary: #57534e;
+  --text-muted: #78716c;
   --text-on-brand: #ffffff;
-  --border: #ebe3dc;
-  --border-strong: #d8ccc2;
-  --success: #146c3a;
-  --success-bg: #e3f4ea;
-  --warning: #93370d;
-  --warning-bg: #fef0c7;
+  --border: #e7e4e0;
+  --border-strong: #d6d1cc;
+  --success: #15803d;
+  --success-bg: #e8f5ec;
+  --warning: #92400e;
+  --warning-bg: #fdf3e1;
   --danger: #b42318;
   --danger-bg: #fdecea;
   --info: #1d4f91;
@@ -47,14 +44,13 @@
   --font-display: "Segoe UI Variable Display", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
   --font-num: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --type-amount: 600 28px/34px var(--font-display);
-  --type-page-title: 600 24px/32px var(--font-display);
+  --type-page-title: 600 22px/28px var(--font-display);
   --type-title: 600 20px/28px var(--font-display);
-  --type-wordmark: 600 17px/22px var(--font-display);
+  --type-metric: 600 22px/28px var(--font-display);
+  --type-wordmark: 600 15px/20px var(--font-ui);
   --type-heading: 600 16px/24px var(--font-ui);
   --type-body: 400 15px/22px var(--font-ui);
   --type-label: 400 13px/18px var(--font-ui);
-  --type-caps: 600 12px/16px var(--font-ui); /* table headers, section labels: uppercase, tracked */
-  --tracking-caps: 0.06em;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-strong: 600;
@@ -73,19 +69,19 @@
   --radius-lg: 12px;
   --radius-full: 999px;
   --border-width: 1px;
-  --shadow-card: 0 1px 2px rgb(46 27 17 / 0.05), 0 1px 3px rgb(46 27 17 / 0.04);
-  --shadow-panel: -12px 0 32px rgb(46 27 17 / 0.1);
-  --shadow-dialog: 0 16px 40px rgb(46 27 17 / 0.16);
-  --backdrop: rgb(46 27 17 / 0.28); /* behind dialogs */
+  /* Flat by default: cards and buttons have borders, not shadows. Only floating layers cast one. */
+  --shadow-panel: -8px 0 24px rgb(28 25 23 / 0.08);
+  --shadow-dialog: 0 12px 32px rgb(28 25 23 / 0.14);
+  --backdrop: rgb(28 25 23 / 0.32); /* behind dialogs */
 
   /* §5 Sizes */
-  --sidebar-width: 248px;
-  --logo-size: 36px;
-  --avatar-size: 32px;
-  --nav-item-height: 40px;
+  --sidebar-width: 232px;
+  --logo-size: 32px;
+  --avatar-size: 28px;
+  --nav-item-height: 36px;
   --control-height: 40px;
   --search-height: 48px;
-  --row-min-height: 52px;
+  --row-min-height: 48px;
   --target-min: 36px;
   --content-max: 1280px;
   --khata-list-width: 360px;
@@ -93,14 +89,15 @@
   --dialog-width: 720px;
   --icon-row: 18px;
   --icon-nav: 20px;
-  --tile-icon: 36px;
-  --nav-marker: 3px;
-  --badge-size: 32px; /* product initial in table rows */
+  --nav-marker: 2px; /* highlighted table row */
+  --status-dot: 8px;
   /* product table: product · size · last checked · price · action */
   --table-columns: minmax(0, 2.2fr) minmax(88px, 0.7fr) minmax(150px, 1fr) minmax(104px, 0.7fr) 96px;
 
   /* §10 Focus ring: 2 px brand with a 2 px white offset */
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+  /* text fields: the border turns brand and a soft halo replaces the offset ring */
+  --focus-ring-field: 0 0 0 3px rgb(85 51 31 / 0.16);
 
   /* §8 Motion */
   --motion-fast: 120ms;
