@@ -30,3 +30,15 @@ func TestRole(t *testing.T) {
 		})
 	}
 }
+
+func TestActor_RequireOwner(t *testing.T) {
+	t.Parallel()
+	if err := (Actor{Role: RoleOwner}).RequireOwner(); err != nil {
+		t.Fatalf("owner refused: %v", err)
+	}
+	for _, r := range []Role{RoleHelper, "", "admin"} {
+		if err := (Actor{Role: r}).RequireOwner(); !errors.Is(err, ErrForbidden) {
+			t.Errorf("Actor{%q}.RequireOwner() = %v, want ErrForbidden", r, err)
+		}
+	}
+}

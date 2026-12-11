@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/pressly/goose/v3"
 	_ "modernc.org/sqlite" // registers the pure-Go "sqlite" driver
@@ -44,6 +45,9 @@ type DB struct {
 	write *sql.DB // exactly one connection: writes are serialised
 	read  *sql.DB // query_only connections
 	path  string
+
+	closeOnce sync.Once
+	closeErr  error
 }
 
 // Open opens (creating if needed) the database at path, applies the pragmas,
@@ -113,13 +117,17 @@ func migrate(ctx context.Context, db *sql.DB) error {
 }
 
 // Close checkpoints the WAL into the main file and closes every connection,
-// so the next start opens a clean file (AGENTS.md §5.4).
+// so the next start opens a clean file (AGENTS.md §5.4). Calling it again
+// returns the first call's result.
 func (db *DB) Close(ctx context.Context) error {
-	_, cpErr := db.write.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)")
-	if cpErr != nil {
-		cpErr = fmt.Errorf("checkpoint: %w", cpErr)
-	}
-	return errors.Join(cpErr, db.read.Close(), db.write.Close())
+	db.closeOnce.Do(func() {
+		_, cpErr := db.write.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)")
+		if cpErr != nil {
+			cpErr = fmt.Errorf("checkpoint: %w", cpErr)
+		}
+		db.closeErr = errors.Join(cpErr, db.read.Close(), db.write.Close())
+	})
+	return db.closeErr
 }
 
 // IntegrityCheck runs PRAGMA integrity_check and returns an error unless

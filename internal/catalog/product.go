@@ -1,0 +1,294 @@
+// Package catalog holds the shop's products, their prices and price
+// history, and the in-memory search index (PRD F1, F2).
+package catalog
+
+import (
+	"errors"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/money"
+)
+
+// Field length limits, in characters (runes).
+const (
+	MaxNameRunes     = 80
+	MaxBrandRunes    = 40
+	MaxSizeRunes     = 20
+	MaxCategoryRunes = 40
+	MaxSupplierRunes = 60
+	MaxAliasRunes    = 40
+	MaxAliases       = 20
+)
+
+// Validation errors. Each is reported against a field in a FieldErrors.
+var (
+	ErrRequired        = errors.New("catalog: required")
+	ErrTooLong         = errors.New("catalog: too long")
+	ErrTextInvalid     = errors.New("catalog: contains control characters")
+	ErrTooManyAliases  = errors.New("catalog: too many aliases")
+	ErrMRPBelowSelling = errors.New("catalog: selling price is above MRP")
+	ErrDuplicate       = errors.New("catalog: a product with this name, brand and size already exists")
+	ErrNotFound        = errors.New("catalog: product not found")
+	ErrSourceInvalid   = errors.New("catalog: unknown price source")
+)
+
+// Source says where a price change came from.
+type Source string
+
+// Price change sources (AGENTS.md §7.2).
+const (
+	SourceManual  Source = "manual"
+	SourceImport  Source = "import"
+	SourceInvoice Source = "invoice"
+)
+
+// Valid reports whether s is a known source.
+func (s Source) Valid() bool {
+	return s == SourceManual || s == SourceImport || s == SourceInvoice
+}
+
+// Product is one item on the shelf. MRP and Purchase are zero when unknown;
+// a real price is never zero.
+type Product struct {
+	ID             ids.ProductID
+	StoreID        ids.StoreID
+	Name           string
+	Brand          string
+	Size           string // free text: "1 kg", "500 ml", "pack of 6"
+	Category       string
+	Supplier       string
+	Aliases        []string // local-language names and misspellings, any script
+	Selling        money.Paise
+	MRP            money.Paise
+	Purchase       money.Paise
+	Active         bool
+	PriceCheckedAt time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	UpdatedBy      ids.PersonID
+}
+
+// PriceChange is one row of a product's price history. It is never edited
+// or deleted. Old prices are zero for a newly added product.
+type PriceChange struct {
+	ID         ids.PriceChangeID
+	StoreID    ids.StoreID
+	ProductID  ids.ProductID
+	OldSelling money.Paise
+	NewSelling money.Paise
+	OldMRP     money.Paise
+	NewMRP     money.Paise
+	Source     Source
+	ChangedBy  ids.PersonID
+	ChangedAt  time.Time
+}
+
+// Key is what makes two products the same item: the words of the name,
+// brand and size after normalising, so "Parle-G, 100g" and "parle g,
+// 100 g" are the same. The catalogue keeps keys unique and CSV import
+// matches on them.
+func (p *Product) Key() string {
+	return keyPart(p.Name) + "\x00" + keyPart(p.Brand) + "\x00" + keyPart(p.Size)
+}
+
+func keyPart(s string) string { return strings.Join(tokens(normalize(s), nil), " ") }
+
+// Stale reports whether the price was last checked more than days ago.
+func (p *Product) Stale(now time.Time, days int) bool {
+	return now.Sub(p.PriceCheckedAt) > time.Duration(days)*24*time.Hour
+}
+
+// Field names used in FieldErrors; they match the JSON field names the UI
+// sends, so it can show each error under its input.
+const (
+	FieldName     = "name"
+	FieldBrand    = "brand"
+	FieldSize     = "size"
+	FieldCategory = "category"
+	FieldSupplier = "supplier"
+	FieldAliases  = "aliases"
+	FieldSelling  = "selling"
+	FieldMRP      = "mrp"
+	FieldPurchase = "purchase"
+)
+
+// FieldError is a problem with one input field.
+type FieldError struct {
+	Field string
+	Err   error
+}
+
+// FieldErrors lists every problem found in an input, so the owner can fix
+// them all at once.
+type FieldErrors []FieldError
+
+func (fe FieldErrors) Error() string {
+	parts := make([]string, len(fe))
+	for i, e := range fe {
+		parts[i] = e.Field + ": " + e.Err.Error()
+	}
+	return "invalid product: " + strings.Join(parts, "; ")
+}
+
+// Is lets errors.Is find any of the field errors.
+func (fe FieldErrors) Is(target error) bool {
+	for _, e := range fe {
+		if errors.Is(e.Err, target) {
+			return true
+		}
+	}
+	return false
+}
+
+func (fe *FieldErrors) add(field string, err error) {
+	if err != nil {
+		*fe = append(*fe, FieldError{Field: field, Err: err})
+	}
+}
+
+// Input is a product as typed by the owner (or read from a CSV row).
+// Prices are text so parsing and its errors stay in Go.
+type Input struct {
+	Name     string
+	Brand    string
+	Size     string
+	Category string
+	Supplier string
+	Aliases  []string
+	Selling  string
+	MRP      string // empty = not known
+	Purchase string // empty = not known
+	Active   bool
+}
+
+// fields is the validated, parsed form of an Input.
+type fields struct {
+	name, brand, size, category, supplier string
+	aliases                               []string
+	selling, mrp, purchase                money.Paise
+	active                                bool
+}
+
+// parse validates every field of in and returns all problems together.
+func (in *Input) parse() (fields, error) {
+	var (
+		f    fields
+		errs FieldErrors
+		err  error
+	)
+	f.name, err = cleanText(in.Name, MaxNameRunes, true)
+	errs.add(FieldName, err)
+	f.brand, err = cleanText(in.Brand, MaxBrandRunes, false)
+	errs.add(FieldBrand, err)
+	f.size, err = cleanText(in.Size, MaxSizeRunes, false)
+	errs.add(FieldSize, err)
+	f.category, err = cleanText(in.Category, MaxCategoryRunes, false)
+	errs.add(FieldCategory, err)
+	f.supplier, err = cleanText(in.Supplier, MaxSupplierRunes, false)
+	errs.add(FieldSupplier, err)
+	f.aliases, err = cleanAliases(in.Aliases)
+	errs.add(FieldAliases, err)
+	f.selling, err = parsePrice(in.Selling, true)
+	errs.add(FieldSelling, err)
+	f.mrp, err = parsePrice(in.MRP, false)
+	errs.add(FieldMRP, err)
+	f.purchase, err = parsePrice(in.Purchase, false)
+	errs.add(FieldPurchase, err)
+	// Selling above MRP is illegal in India; only check once both parsed.
+	if f.selling > 0 && f.mrp > 0 && f.selling > f.mrp {
+		errs.add(FieldSelling, ErrMRPBelowSelling)
+	}
+	f.active = in.Active
+	if len(errs) > 0 {
+		return fields{}, errs
+	}
+	return f, nil
+}
+
+func cleanText(s string, maxRunes int, required bool) (string, error) {
+	s = strings.Join(strings.Fields(s), " ")
+	if s == "" {
+		if required {
+			return "", ErrRequired
+		}
+		return "", nil
+	}
+	if !utf8.ValidString(s) || strings.ContainsFunc(s, isControl) {
+		return "", ErrTextInvalid
+	}
+	if utf8.RuneCountInString(s) > maxRunes {
+		return "", ErrTooLong
+	}
+	return s, nil
+}
+
+func isControl(r rune) bool { return r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) }
+
+// cleanAliases trims each alias, drops empty ones and duplicates (after
+// normalising), and checks the limits.
+func cleanAliases(in []string) ([]string, error) {
+	out := make([]string, 0, len(in))
+	seen := make(map[string]bool, len(in))
+	for _, a := range in {
+		a, err := cleanText(a, MaxAliasRunes, false)
+		if err != nil {
+			return nil, err
+		}
+		k := normalize(a)
+		if k == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, a)
+	}
+	if len(out) > MaxAliases {
+		return nil, ErrTooManyAliases
+	}
+	return out, nil
+}
+
+// parsePrice parses a price with money.Parse. A price is never zero.
+func parsePrice(s string, required bool) (money.Paise, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		if required {
+			return 0, ErrRequired
+		}
+		return 0, nil
+	}
+	p, err := money.Parse(s)
+	if err != nil {
+		return 0, err
+	}
+	if p == 0 {
+		return 0, money.ErrInvalid
+	}
+	return p, nil
+}
+
+func (f *fields) apply(p *Product) {
+	p.Name, p.Brand, p.Size = f.name, f.brand, f.size
+	p.Category, p.Supplier = f.category, f.supplier
+	p.Aliases = f.aliases
+	p.Selling, p.MRP, p.Purchase = f.selling, f.mrp, f.purchase
+	p.Active = f.active
+}
+
+// sameContent reports whether a and b differ in nothing the owner edits.
+func sameContent(a, b *Product) bool {
+	if a.Name != b.Name || a.Brand != b.Brand || a.Size != b.Size ||
+		a.Category != b.Category || a.Supplier != b.Supplier ||
+		a.Selling != b.Selling || a.MRP != b.MRP || a.Purchase != b.Purchase ||
+		a.Active != b.Active || len(a.Aliases) != len(b.Aliases) {
+		return false
+	}
+	for i := range a.Aliases {
+		if a.Aliases[i] != b.Aliases[i] {
+			return false
+		}
+	}
+	return true
+}

@@ -3,6 +3,7 @@
 package sync
 
 import (
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/catalog"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ledger"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/money"
@@ -80,4 +81,76 @@ func PayloadFromEntry(e ledger.Entry) LedgerEntryPayload {
 		p.ReversesEntryID = &r
 	}
 	return p
+}
+
+// ProductPayload is a product as it travels to the server, upserted with
+// last-write-wins. A save that changed a price carries that price change,
+// which the server keeps even when the product write loses (AGENTS.md §8.3).
+type ProductPayload struct {
+	ID             ids.ProductID       `json:"id"`
+	StoreID        ids.StoreID         `json:"store_id"`
+	Name           string              `json:"name"`
+	Brand          string              `json:"brand"`
+	Size           string              `json:"size"`
+	Category       string              `json:"category"`
+	Supplier       string              `json:"supplier"`
+	Aliases        []string            `json:"aliases"`
+	SellingPaise   money.Paise         `json:"selling_paise"`
+	MRPPaise       *money.Paise        `json:"mrp_paise"`
+	PurchasePaise  *money.Paise        `json:"purchase_paise"`
+	Active         bool                `json:"active"`
+	PriceCheckedAt string              `json:"price_checked_at"`
+	CreatedAt      string              `json:"created_at"`
+	UpdatedAt      string              `json:"updated_at"`
+	UpdatedBy      ids.PersonID        `json:"updated_by"`
+	DeviceID       ids.DeviceID        `json:"device_id"`
+	PriceChange    *PriceChangePayload `json:"price_change,omitempty"`
+}
+
+// PriceChangePayload is one price history row. Old prices are null for a
+// new product, and MRPs are null when not known.
+type PriceChangePayload struct {
+	ID              ids.PriceChangeID `json:"id"`
+	OldSellingPaise *money.Paise      `json:"old_selling_paise"`
+	NewSellingPaise money.Paise       `json:"new_selling_paise"`
+	OldMRPPaise     *money.Paise      `json:"old_mrp_paise"`
+	NewMRPPaise     *money.Paise      `json:"new_mrp_paise"`
+	Source          catalog.Source    `json:"source"`
+	ChangedBy       ids.PersonID      `json:"changed_by"`
+	ChangedAt       string            `json:"changed_at"`
+}
+
+// PayloadFromChange converts a catalogue change into its wire form.
+func PayloadFromChange(c *catalog.Change) ProductPayload {
+	p := &c.Product
+	out := ProductPayload{
+		ID: p.ID, StoreID: p.StoreID,
+		Name: p.Name, Brand: p.Brand, Size: p.Size, Category: p.Category, Supplier: p.Supplier,
+		Aliases:      append([]string{}, p.Aliases...),
+		SellingPaise: p.Selling, MRPPaise: optPaise(p.MRP), PurchasePaise: optPaise(p.Purchase),
+		Active:         p.Active,
+		PriceCheckedAt: p.PriceCheckedAt.UTC().Format(TimeLayout),
+		CreatedAt:      p.CreatedAt.UTC().Format(TimeLayout),
+		UpdatedAt:      p.UpdatedAt.UTC().Format(TimeLayout),
+		UpdatedBy:      p.UpdatedBy,
+		DeviceID:       c.Device,
+	}
+	if pc := c.Price; pc != nil {
+		out.PriceChange = &PriceChangePayload{
+			ID:              pc.ID,
+			OldSellingPaise: optPaise(pc.OldSelling), NewSellingPaise: pc.NewSelling,
+			OldMRPPaise: optPaise(pc.OldMRP), NewMRPPaise: optPaise(pc.NewMRP),
+			Source: pc.Source, ChangedBy: pc.ChangedBy,
+			ChangedAt: pc.ChangedAt.UTC().Format(TimeLayout),
+		}
+	}
+	return out
+}
+
+// optPaise turns the catalogue's "zero means unknown" into JSON null.
+func optPaise(p money.Paise) *money.Paise {
+	if p == 0 {
+		return nil
+	}
+	return &p
 }

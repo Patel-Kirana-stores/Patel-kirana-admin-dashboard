@@ -121,6 +121,20 @@ func (p Paise) String() string {
 	return b.String()
 }
 
+// Plain formats a non-negative amount as a form field holds it: rupees
+// without a symbol or grouping, and paise only when non-zero ("1240",
+// "110.50"). Parse reads it back to the same value.
+func (p Paise) Plain() string {
+	s := p.String()
+	s = strings.TrimPrefix(s, "−")
+	s = strings.TrimPrefix(s, "₹")
+	s = strings.ReplaceAll(s, ",", "")
+	if p < 0 {
+		return "-" + s
+	}
+	return s
+}
+
 // groupIndian inserts commas the Indian way: the last three digits form a
 // group and every two digits before that form one ("12,34,567").
 func groupIndian(digits string) string {

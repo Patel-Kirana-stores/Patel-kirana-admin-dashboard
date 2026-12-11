@@ -20,6 +20,7 @@ type (
 	customer struct{}
 	entry    struct{}
 	product  struct{}
+	price    struct{}
 	op       struct{}
 )
 
@@ -37,6 +38,8 @@ type (
 	EntryID = ID[entry]
 	// ProductID identifies a catalogue product.
 	ProductID = ID[product]
+	// PriceChangeID identifies one row of a product's price history.
+	PriceChangeID = ID[price]
 	// OpID identifies one outbox operation.
 	OpID = ID[op]
 )

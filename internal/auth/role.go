@@ -2,7 +2,11 @@
 // enforces (never only the UI).
 package auth
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
+)
 
 // Role is what a person may do in the shop.
 type Role string
@@ -28,3 +32,12 @@ func RequireOwner(r Role) error {
 	}
 	return nil
 }
+
+// Actor is the signed-in person doing something, as the engine sees them.
+type Actor struct {
+	Person ids.PersonID
+	Role   Role
+}
+
+// RequireOwner returns ErrForbidden unless the actor is the owner.
+func (a Actor) RequireOwner() error { return RequireOwner(a.Role) }

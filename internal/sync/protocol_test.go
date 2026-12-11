@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/catalog"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ledger"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/testutil"
@@ -68,5 +69,43 @@ func TestPayloadFromEntry(t *testing.T) {
 	p := PayloadFromEntry(rev)
 	if p.ReversesEntryID == nil || *p.ReversesEntryID != base.ID || p.Direction != -1 {
 		t.Fatalf("reversal payload = %+v", p)
+	}
+}
+
+func TestPayloadFromChange(t *testing.T) {
+	t.Parallel()
+	ist := time.FixedZone("IST", 5*3600+1800)
+	p := catalog.Product{
+		ID: testutil.ID[ids.ProductID](1), StoreID: testutil.ID[ids.StoreID](1),
+		Name: "Tata Salt", Brand: "Tata", Size: "1 kg", Aliases: []string{"नमक"},
+		Selling: 2800, MRP: 3000, Active: true,
+		PriceCheckedAt: testutil.T0.In(ist), CreatedAt: testutil.T0, UpdatedAt: testutil.T0,
+		UpdatedBy: testutil.ID[ids.PersonID](1),
+	}
+	ch := catalog.Change{Product: p, Device: testutil.ID[ids.DeviceID](1), Price: &catalog.PriceChange{
+		ID: testutil.ID[ids.PriceChangeID](1), NewSelling: 2800, NewMRP: 3000,
+		Source: catalog.SourceManual, ChangedBy: p.UpdatedBy, ChangedAt: testutil.T0,
+	}}
+	b, err := json.Marshal(PayloadFromChange(&ch))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		`"selling_paise":2800`, `"mrp_paise":3000`, `"purchase_paise":null`, `"aliases":["नमक"]`,
+		`"price_checked_at":"2026-12-11T05:12:00.000000000Z"`,
+		`"price_change":{`, `"old_selling_paise":null`, `"new_selling_paise":2800`, `"source":"manual"`,
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("payload lacks %s:\n%s", want, s)
+		}
+	}
+	ch.Price, ch.Product.Aliases = nil, nil
+	b, err = json.Marshal(PayloadFromChange(&ch))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "price_change") || !strings.Contains(string(b), `"aliases":[]`) {
+		t.Errorf("payload without price change = %s", b)
 	}
 }

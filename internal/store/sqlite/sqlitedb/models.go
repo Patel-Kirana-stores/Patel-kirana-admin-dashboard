@@ -41,6 +41,18 @@ type LedgerEntrySync struct {
 	ReceivedAt string
 }
 
+type LocalIdentity struct {
+	ID        int64
+	StoreID   string
+	DeviceID  string
+	CreatedAt string
+}
+
+type LocalSetting struct {
+	ID        int64
+	StaleDays int64
+}
+
 type Outbox struct {
 	ID        string
 	Entity    string
@@ -62,6 +74,44 @@ type Person struct {
 	Active    int64
 	CreatedAt string
 	UpdatedAt string
+}
+
+type PriceChange struct {
+	ID              string
+	StoreID         string
+	ProductID       string
+	OldSellingPaise sql.NullInt64
+	NewSellingPaise int64
+	OldMrpPaise     sql.NullInt64
+	NewMrpPaise     sql.NullInt64
+	Source          string
+	ChangedBy       string
+	ChangedAt       string
+}
+
+type Product struct {
+	ID             string
+	StoreID        string
+	Name           string
+	Brand          string
+	Size           string
+	Category       string
+	Supplier       string
+	Aliases        string
+	SellingPaise   int64
+	MrpPaise       sql.NullInt64
+	PurchasePaise  sql.NullInt64
+	Active         int64
+	PriceCheckedAt string
+	CreatedAt      string
+	UpdatedAt      string
+	UpdatedBy      string
+}
+
+type ProductLookup struct {
+	ProductID    string
+	Lookups      int64
+	LastLookupAt string
 }
 
 type Store struct {

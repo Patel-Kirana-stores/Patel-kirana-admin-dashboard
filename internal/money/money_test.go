@@ -216,3 +216,18 @@ func BenchmarkString(b *testing.B) {
 		_ = p.String()
 	}
 }
+
+func TestPlain(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[Paise]string{0: "0", 5: "0.05", 11050: "110.50", 124000: "1240", 12345678: "123456.78", -150: "-1.50"} {
+		if got := p.Plain(); got != want {
+			t.Errorf("Paise(%d).Plain() = %q, want %q", p, got, want)
+		}
+	}
+	for _, p := range []Paise{1, 99, 100, 11050, MaxEntry} {
+		back, err := Parse(p.Plain())
+		if err != nil || back != p {
+			t.Errorf("Parse(%q) = %d, %v; want %d", p.Plain(), back, err, p)
+		}
+	}
+}
