@@ -393,3 +393,34 @@ func TestPeopleNames(t *testing.T) {
 		t.Fatalf("PeopleNames() = %v, %v", got, err)
 	}
 }
+
+func TestPriceChangesSince(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, _ := openTemp(t)
+	seed(t, db)
+	p := newProduct(1, "Tata Salt", 2800)
+	changes := []catalog.Change{change(p, 1, priceChange(1, p, 0, testutil.T0))}
+	for i := uint64(2); i <= 4; i++ {
+		p.Selling += 100
+		changes = append(changes, change(p, i, priceChange(i, p, p.Selling-100, testutil.T0.Add(time.Duration(i)*24*time.Hour))))
+	}
+	if err := db.SaveProducts(ctx, changes); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		since time.Time
+		want  int
+	}{
+		{testutil.T0, 4},
+		{testutil.T0.Add(3 * 24 * time.Hour), 2}, // at the boundary counts
+		{testutil.T0.Add(5 * 24 * time.Hour), 0},
+	} {
+		if n, err := db.PriceChangesSince(ctx, storeA, tc.since); err != nil || n != tc.want {
+			t.Errorf("PriceChangesSince(%v) = %d, %v; want %d", tc.since, n, err, tc.want)
+		}
+	}
+	if n, err := db.PriceChangesSince(ctx, testutil.ID[ids.StoreID](2), testutil.T0); err != nil || n != 0 {
+		t.Errorf("other store sees %d changes, %v", n, err)
+	}
+}

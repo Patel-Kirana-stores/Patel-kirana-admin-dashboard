@@ -1,7 +1,7 @@
 // UI state of the Prices screen: the query, what the list shows, which row
 // is highlighted, and which panel or dialog is open. Results come from Go.
 import * as api from '../api/catalog';
-import type { ProductRow, SearchResult, StaleList } from '../api/catalog';
+import type { ProductRow, SearchResult, StaleList, Summary } from '../api/catalog';
 import type { ErrorCode } from '../i18n/en';
 import { LookupTracker } from '../lookups';
 
@@ -17,6 +17,7 @@ export class PricesState {
   highlight = $state(-1);
   mode = $state<'search' | 'stale'>('search');
   stale = $state<StaleList | null>(null);
+  summary = $state<Summary | null>(null);
   panel = $state<PanelTarget | null>(null);
   importing = $state(false);
   failure = $state<ErrorCode | null>(null);
@@ -68,9 +69,20 @@ export class PricesState {
     this.panel = { id: '', name: this.query.trim() };
   }
 
-  /** refresh reloads the list and the stale count after a change. */
+  /** refresh reloads the list, the figures and, in stale mode, the stale list after a change. */
   async refresh(): Promise<void> {
-    await Promise.all([this.search(this.query), this.owner() ? this.loadStale() : Promise.resolve()]);
+    await Promise.all([this.search(this.query), this.loadSummary(), this.mode === 'stale' ? this.loadStale() : Promise.resolve()]);
+  }
+
+  async loadSummary(): Promise<void> {
+    const r = await api.summary();
+    if (r.ok) this.summary = r.value;
+  }
+
+  /** openStale shows the stale list (owner). */
+  async openStale(): Promise<void> {
+    await this.loadStale();
+    this.mode = 'stale';
   }
 
   async loadStale(): Promise<void> {
@@ -80,7 +92,10 @@ export class PricesState {
 
   async setStaleDays(days: number): Promise<void> {
     const r = await api.setStaleDays(days);
-    if (r.ok) this.stale = r.value;
+    if (r.ok) {
+      this.stale = r.value;
+      await this.loadSummary();
+    }
   }
 
   async markChecked(id: string): Promise<void> {

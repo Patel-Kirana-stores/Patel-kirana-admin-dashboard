@@ -72,7 +72,7 @@
 <style>
   .panel {
     position: fixed;
-    top: var(--topbar-height);
+    top: 0;
     right: 0;
     bottom: 0;
     z-index: 1;
@@ -81,6 +81,7 @@
     width: var(--panel-width);
     border-left: var(--border-width) solid var(--border);
     background: var(--surface);
+    box-shadow: var(--shadow-panel);
     animation: slide-in var(--motion) var(--ease-out);
   }
 

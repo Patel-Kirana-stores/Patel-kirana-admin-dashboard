@@ -41,6 +41,9 @@ WHERE store_id = ? AND product_id = ?
 ORDER BY changed_at DESC, rowid DESC
 LIMIT ?;
 
+-- name: CountPriceChangesSince :one
+SELECT COUNT(*) FROM price_changes WHERE store_id = ? AND changed_at >= ?;
+
 -- name: RecordLookup :exec
 INSERT INTO product_lookups (product_id, lookups, last_lookup_at) VALUES (?, 1, ?)
 ON CONFLICT (product_id) DO UPDATE SET

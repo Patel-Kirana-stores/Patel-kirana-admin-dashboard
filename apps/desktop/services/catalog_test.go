@@ -126,16 +126,19 @@ func TestCatalog_PopularAndLookups(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, auth.RoleHelper)
 	salt := mustSaveAsOwner(t, f, saltForm())
+	sugar := saltForm()
+	sugar.Name, sugar.Brand = "Sugar", ""
+	mustSaveAsOwner(t, f, sugar)
 	res, err := f.svc.Search(ctx, "  ")
-	if err != nil || res.Mode != "popular" || len(res.Rows) != 0 || res.Total != 1 {
-		t.Fatalf("empty search before lookups = %+v, %v", res, err)
+	if err != nil || res.Mode != "popular" || len(res.Rows) != 2 || res.Rows[0].Name != "Sugar" || res.Total != 2 {
+		t.Fatalf("empty search before lookups = %+v, %v; want everything A–Z", res, err)
 	}
 	if err := f.svc.Lookup(ctx, salt); err != nil {
 		t.Fatal(err)
 	}
 	res, err = f.svc.Search(ctx, "")
-	if err != nil || len(res.Rows) != 1 || res.Rows[0].ID != salt {
-		t.Fatalf("empty search after lookup = %+v, %v", res, err)
+	if err != nil || len(res.Rows) != 2 || res.Rows[0].ID != salt {
+		t.Fatalf("empty search after lookup = %+v, %v; want the looked-up product first", res, err)
 	}
 }
 
@@ -260,6 +263,40 @@ func TestCatalog_StaleList(t *testing.T) {
 	}
 }
 
+func TestCatalog_Summary(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, auth.RoleHelper)
+	if s, err := f.svc.Summary(ctx); err != nil || s != (Summary{StaleDays: 30}) {
+		t.Fatalf("empty Summary = %+v, %v", s, err)
+	}
+	f.svc.session = NewSession(f.owner, "Owner")
+	d := mustSaveAsOwner(t, f, saltForm())
+	form := saltForm()
+	form.Name, form.Active = "Old Soap", false
+	mustSaveAsOwner(t, f, form)
+	*f.now = testutil.T0.Add(31 * 24 * time.Hour)
+	edit := saltForm()
+	edit.Selling = "30"
+	if _, err := f.svc.Save(ctx, d, edit); err != nil {
+		t.Fatal(err)
+	}
+	*f.now = testutil.T0.Add(40 * 24 * time.Hour)
+	// Two price changes 40 days ago fall outside the week; the edit, 9 days
+	// ago, too. The edit reset the salt's check, so nothing is stale yet.
+	s, err := f.svc.Summary(ctx)
+	if err != nil || s != (Summary{Products: 1, Inactive: 1, StaleDays: 30}) {
+		t.Fatalf("Summary = %+v, %v", s, err)
+	}
+	*f.now = testutil.T0.Add(33 * 24 * time.Hour)
+	if s, _ = f.svc.Summary(ctx); s.ChangesWeek != 1 {
+		t.Fatalf("ChangesWeek = %d, want 1", s.ChangesWeek)
+	}
+	*f.now = testutil.T0.Add(70 * 24 * time.Hour)
+	if s, _ = f.svc.Summary(ctx); s.Stale != 1 {
+		t.Fatalf("Stale = %d, want 1", s.Stale)
+	}
+}
+
 func TestCatalog_ImportPreviewAndSave(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, auth.RoleOwner)
@@ -314,6 +351,21 @@ func TestCatalog_PreviewCapsRows(t *testing.T) {
 
 type brokenSettings struct{ CatalogStore }
 
+type brokenHistory struct{ CatalogStore }
+
+func (brokenHistory) PriceChangesSince(context.Context, ids.StoreID, time.Time) (int, error) {
+	return 0, errors.New("disk I/O error")
+}
+
+func TestCatalog_SummaryCountFailureIsHidden(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, auth.RoleOwner)
+	f.svc.store = brokenHistory{f.svc.store}
+	if got := uiError(t, func() error { _, err := f.svc.Summary(ctx); return err }()); got != `{"code":"storage_unavailable"}` {
+		t.Fatalf("Summary = %s", got)
+	}
+}
+
 func (brokenSettings) StaleDays(context.Context) (int, error) {
 	return 0, errors.New("disk I/O error at C:\\Users\\someone\\store.db")
 }
@@ -326,6 +378,7 @@ func TestCatalog_StorageErrorsAreLoggedNotShown(t *testing.T) {
 	calls := map[string]func() error{
 		"Search":  func() error { _, err := f.svc.Search(ctx, "salt"); return err },
 		"Stale":   func() error { _, err := f.svc.Stale(ctx); return err },
+		"Summary": func() error { _, err := f.svc.Summary(ctx); return err },
 		"Product": func() error { _, err := f.svc.Product(ctx, id); return err },
 	}
 	for name, call := range calls {

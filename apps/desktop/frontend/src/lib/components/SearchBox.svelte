@@ -108,7 +108,7 @@
   }
 
   input:focus-visible {
-    border-color: var(--brand-900);
+    border-color: var(--primary);
   }
 
   input::-webkit-search-cancel-button {

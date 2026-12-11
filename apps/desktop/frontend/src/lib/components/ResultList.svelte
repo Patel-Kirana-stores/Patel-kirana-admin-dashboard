@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { ProductRow } from '../api/catalog';
   import { en } from '../i18n/en';
+  import Icon from './Icon.svelte';
+  import ProductHeader from './ProductHeader.svelte';
   import ProductLine from './ProductLine.svelte';
 
   interface Props {
@@ -16,6 +18,7 @@
   let { id, rows, highlight, owner, onpick }: Props = $props();
 </script>
 
+<ProductHeader />
 <ul {id} role="listbox" aria-label={en.prices.resultsLabel}>
   {#each rows as row, i (row.id)}
     <li
@@ -32,13 +35,7 @@
       }}
     >
       <ProductLine {row} />
-      {#if owner}
-        <!-- Tabler "pencil" outline icon (MIT) -->
-        <svg class="edit" viewBox="0 0 24 24" role="img" aria-label={en.prices.edit(row.name)}>
-          <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
-          <path d="M13.5 6.5l4 4" />
-        </svg>
-      {/if}
+      <span class="edit">{#if owner}<Icon name="pencil" label={en.prices.edit(row.name)} />{/if}</span>
     </li>
   {/each}
 </ul>
@@ -51,13 +48,19 @@
   }
 
   li {
-    display: flex;
+    display: grid;
+    grid-template-columns: var(--table-columns);
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-4);
     min-height: var(--row-min-height);
-    padding: var(--space-2) var(--space-3);
-    border-top: var(--border-width) solid var(--border);
+    padding: var(--space-2) var(--space-6);
+    border-bottom: var(--border-width) solid var(--border);
     cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease-out);
+  }
+
+  li:last-child {
+    border-bottom: 0;
   }
 
   li:hover {
@@ -66,16 +69,13 @@
 
   li.highlight {
     background: var(--brand-100);
+    box-shadow: inset var(--nav-marker) 0 0 var(--primary);
   }
 
   .edit {
-    width: var(--icon-row);
-    height: var(--icon-row);
-    fill: none;
-    stroke: var(--text-secondary);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    display: flex;
+    justify-content: flex-end;
+    color: var(--text-secondary);
     visibility: hidden;
   }
 

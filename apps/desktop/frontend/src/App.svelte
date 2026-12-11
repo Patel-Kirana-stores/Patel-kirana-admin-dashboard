@@ -1,21 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { appInfo } from './lib/api/app';
   import ErrorBanner from './lib/components/ErrorBanner.svelte';
-  import TopBar from './lib/components/TopBar.svelte';
-  import { en, type ErrorCode } from './lib/i18n/en';
+  import Sidebar from './lib/components/Sidebar.svelte';
+  import { en } from './lib/i18n/en';
   import { isTextField, shortcutFor, type Tab } from './lib/keyboard';
   import Khata from './lib/screens/Khata.svelte';
   import Prices from './lib/screens/Prices.svelte';
   import { me } from './lib/stores/me.svelte';
   import { nav } from './lib/stores/nav.svelte';
-
-  let failure = $state<ErrorCode | null>(null);
+  import { shop } from './lib/stores/shop.svelte';
 
   onMount(() => {
-    void appInfo().then((r) => {
-      failure = r.ok ? null : r.code;
-    });
+    void shop.load();
     void me.load();
   });
 
@@ -45,28 +41,34 @@
 <svelte:window {onkeydown} />
 
 <div class="app">
-  <TopBar active={nav.tab} onselect={select} />
-  {#if failure}<ErrorBanner message={en.errors[failure]} />{/if}
-  <main>
-    {#if nav.tab === 'prices'}
-      <Prices />
-    {:else}
-      <Khata />
-    {/if}
-  </main>
+  <Sidebar active={nav.tab} onselect={select} pendingUploads={shop.pendingUploads} person={me.name} role={me.role} />
+  <div class="main">
+    {#if shop.failure}<ErrorBanner message={en.errors[shop.failure]} />{/if}
+    <main>
+      {#if nav.tab === 'prices'}
+        <Prices />
+      {:else}
+        <Khata />
+      {/if}
+    </main>
+  </div>
 </div>
 
 <style>
   .app {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     min-height: 100vh;
+  }
+
+  .main {
+    min-width: 0;
   }
 
   main {
     width: 100%;
     max-width: var(--content-max);
     margin: 0 auto;
-    padding: var(--space-6);
+    padding: var(--space-7) var(--space-8);
   }
 </style>

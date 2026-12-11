@@ -247,6 +247,9 @@ func TestStale_OrderAndInactive(t *testing.T) {
 	s.lookups[ps[5].ID] = 9 // most looked-up
 	c := openCatalog(t, s, &clock{now: testutil.T0.Add(31 * 24 * time.Hour)})
 	n, list := c.Stale(30, 3)
+	if active, inactive := c.Counts(); active != 7 || inactive != 1 {
+		t.Fatalf("Counts = %d active, %d inactive; want 7, 1", active, inactive)
+	}
 	if n != 7 || len(list) != 3 {
 		t.Fatalf("Stale = %d, %d items; want 7 total (one inactive), 3 listed", n, len(list))
 	}
@@ -283,6 +286,21 @@ func TestLookupsAndPopular(t *testing.T) {
 	}
 	if err := c.RecordLookup(ctx, testutil.ID[ids.ProductID](999)); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown product: %v", err)
+	}
+	got = got[:0]
+	for _, p := range c.Browse(5, false) {
+		got = append(got, p.Name)
+	}
+	want := []string{"Surf Excel Easy Wash", "Parle-G Biscuit", "Tata Salt", "Aashirvaad Atta", "Café Coffee Powder"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("Browse(5) = %q, want looked-up first, then A–Z", got)
+	}
+	all := c.Browse(50, true)
+	if len(all) != 8 || all[7].ID != ps[3].ID {
+		t.Fatalf("owner Browse: %d products, last %q; want 8 with inactive Toor Dal last", len(all), all[len(all)-1].Name)
+	}
+	if n := len(c.Browse(50, false)); n != 7 {
+		t.Fatalf("helper Browse lists %d products, want the 7 active", n)
 	}
 	// Popularity breaks search ties.
 	hits := c.Search("1 kg", false)

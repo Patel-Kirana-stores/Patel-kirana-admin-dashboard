@@ -8,6 +8,7 @@ export type ProductRow = M.ProductRow;
 export type HistoryRow = M.HistoryRow;
 export type ImportSummary = M.ImportSummary;
 export type FieldIssue = M.FieldIssue;
+export type Summary = M.Summary;
 
 export interface ProductForm extends Omit<M.ProductForm, 'aliases'> {
   aliases: string[];
@@ -66,6 +67,10 @@ export function save(id: string, form: ProductForm): Promise<Result<ProductDetai
 
 export function markChecked(id: string): Promise<Result<ProductDetail>> {
   return call(async () => detail(await Catalog.MarkChecked(id)));
+}
+
+export function summary(): Promise<Result<Summary>> {
+  return call(() => Catalog.Summary());
 }
 
 function staleList(s: M.StaleList): StaleList {

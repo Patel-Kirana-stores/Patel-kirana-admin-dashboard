@@ -1,19 +1,23 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
+  import type { IconName } from '../icons';
+  import Icon from './Icon.svelte';
 
   interface Props extends HTMLButtonAttributes {
     /** DESIGN.md §7: one primary per area */
     variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
     /** 36 px instead of 40 px, for buttons inside list rows */
     small?: boolean;
+    /** a decorative icon before the label */
+    icon?: IconName;
     children: Snippet;
   }
 
-  let { variant = 'secondary', small = false, type = 'button', children, ...rest }: Props = $props();
+  let { variant = 'secondary', small = false, icon, type = 'button', children, ...rest }: Props = $props();
 </script>
 
-<button {type} class="btn {variant}" class:small {...rest}>{@render children()}</button>
+<button {type} class="btn {variant}" class:small {...rest}>{#if icon}<Icon name={icon} />{/if}{@render children()}</button>
 
 <style>
   .btn {
@@ -35,18 +39,30 @@
     padding: 0 var(--space-3);
   }
 
+  .btn {
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      border-color var(--motion-fast) var(--ease-out);
+  }
+
   .primary {
-    background: var(--brand-900);
+    background: var(--primary);
     color: var(--text-on-brand);
+    box-shadow: var(--shadow-card);
   }
 
   .primary:hover {
-    background: var(--brand-800);
+    background: var(--primary-hover);
+  }
+
+  .primary:active {
+    background: var(--primary-active);
   }
 
   .secondary {
     border-color: var(--border-strong);
     background: var(--surface);
+    box-shadow: var(--shadow-card);
   }
 
   .secondary:hover,

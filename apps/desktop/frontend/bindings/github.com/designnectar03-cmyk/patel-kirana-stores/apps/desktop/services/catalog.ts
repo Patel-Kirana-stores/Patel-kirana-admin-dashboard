@@ -79,3 +79,10 @@ export function SetStaleDays(days: number): $CancellablePromise<$models.StaleLis
 export function Stale(): $CancellablePromise<$models.StaleList> {
     return $Call.ByID(2078239233);
 }
+
+/**
+ * Summary returns the figures shown above the Prices list.
+ */
+export function Summary(): $CancellablePromise<$models.Summary> {
+    return $Call.ByID(259164572);
+}

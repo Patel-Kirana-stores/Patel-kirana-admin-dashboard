@@ -6,6 +6,7 @@ const api = {
   search: vi.fn(),
   lookup: vi.fn(),
   stale: vi.fn(),
+  summary: vi.fn(),
   setStaleDays: vi.fn(),
   markChecked: vi.fn(),
   product: vi.fn(),
@@ -30,6 +31,7 @@ beforeEach(() => {
     }),
   );
   api.stale.mockResolvedValue({ ok: true, value: { days: 30, total: 12, rows: [row('a', 'Tata Salt', { stale: true, checkedDays: 41 })] } });
+  api.summary.mockResolvedValue({ ok: true, value: { products: 2990, inactive: 10, stale: 12, staleDays: 30, changesWeek: 41 } });
   api.lookup.mockResolvedValue({ ok: true, value: undefined });
   api.product.mockResolvedValue({ ok: true, value: detail('b', { name: 'Tata Tea' }) });
 });
@@ -40,7 +42,7 @@ describe('Prices', () => {
   it('shows the most looked-up products, then results as you type', async () => {
     render(Prices);
     await waitFor(() => {
-      expect(screen.getByText('Most looked up')).toBeInTheDocument();
+      expect(screen.getByText('1 of 3,000 products · most looked up first · type to search')).toBeInTheDocument();
     });
     expect(box()).toHaveFocus();
     await fireEvent.input(box(), { target: { value: 'tata' } });
@@ -82,9 +84,17 @@ describe('Prices', () => {
     });
   });
 
-  it('opens the stale list and the import dialog from the toolbar', async () => {
+  it('shows the catalogue figures', async () => {
     render(Prices);
-    const staleButton = await screen.findByRole('button', { name: 'Stale prices · 12' });
+    const tiles = await screen.findByRole('region', { name: 'Catalogue summary' });
+    expect(tiles).toHaveTextContent('Products 2,990 10 inactive');
+    expect(tiles).toHaveTextContent('Price changes 41 Last 7 days');
+    expect(tiles).toHaveTextContent('Waiting to upload 0 Saved on this laptop');
+  });
+
+  it('opens the stale list from its tile and the import dialog from the header', async () => {
+    render(Prices);
+    const staleButton = await screen.findByRole('button', { name: /^Prices to check 12/ });
     await fireEvent.click(staleButton);
     expect(screen.getByText('Check price · 41d ago')).toBeInTheDocument();
     api.markChecked.mockResolvedValue({ ok: true, value: detail('a') });
@@ -107,6 +117,8 @@ describe('Prices', () => {
     });
     expect(screen.queryByRole('button', { name: 'Add product' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Import CSV' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Prices to check/ })).toBeNull();
+    expect(screen.getByText('Prices to check')).toBeInTheDocument();
     await fireEvent.click(screen.getByText('Tata Tea'));
     expect(api.lookup).toHaveBeenCalledWith('b');
     expect(screen.queryByLabelText('Name')).toBeNull();

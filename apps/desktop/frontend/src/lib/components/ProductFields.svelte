@@ -72,6 +72,6 @@
   .check input {
     width: var(--icon-row);
     height: var(--icon-row);
-    accent-color: var(--brand-900);
+    accent-color: var(--primary);
   }
 </style>

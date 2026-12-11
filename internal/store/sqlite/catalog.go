@@ -208,6 +208,18 @@ func (db *DB) SetStaleDays(ctx context.Context, days int) error {
 	})
 }
 
+// PriceChangesSince counts the store's price changes at or after since
+// (the dashboard's "price changes, last 7 days").
+func (db *DB) PriceChangesSince(ctx context.Context, store ids.StoreID, since time.Time) (int, error) {
+	n, err := db.reader().CountPriceChangesSince(ctx, sqlitedb.CountPriceChangesSinceParams{
+		StoreID: store.String(), ChangedAt: since.UTC().Format(timeLayout),
+	})
+	if err != nil {
+		return 0, fmt.Errorf("count price changes: %w", err)
+	}
+	return int(n), nil
+}
+
 func nullPaise(p money.Paise) sql.NullInt64 {
 	return sql.NullInt64{Int64: int64(p), Valid: p != 0}
 }

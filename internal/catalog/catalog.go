@@ -81,6 +81,19 @@ func Open(ctx context.Context, store Store, cfg Config) (*Catalog, error) {
 // Count is the number of products, active or not.
 func (c *Catalog) Count() int { return c.index.Load().Len() }
 
+// Counts returns how many products are active and how many are not.
+func (c *Catalog) Counts() (active, inactive int) {
+	products := c.index.Load().products
+	for i := range products {
+		if products[i].Active {
+			active++
+		} else {
+			inactive++
+		}
+	}
+	return active, inactive
+}
+
 // Search finds products for a query (PRD F1).
 func (c *Catalog) Search(q string, includeInactive bool) []Hit {
 	c.popMu.RLock()
@@ -89,6 +102,34 @@ func (c *Catalog) Search(q string, includeInactive bool) []Hit {
 }
 
 func (c *Catalog) lookupsLocked(id ids.ProductID) int64 { return c.pop[id] }
+
+// Browse is the empty search's list (DESIGN.md §6.2): the most looked-up
+// products, then the rest by name, up to n. The owner also sees inactive
+// products, after the active ones.
+func (c *Catalog) Browse(n int, includeInactive bool) []Product {
+	out := c.Popular(n)
+	seen := make(map[ids.ProductID]bool, len(out))
+	for i := range out {
+		seen[out[i].ID] = true
+	}
+	ix := c.index.Load()
+	for pass := 0; pass < 2 && len(out) < n; pass++ {
+		wantActive := pass == 0
+		if !wantActive && !includeInactive {
+			break
+		}
+		for _, i := range ix.byName {
+			p := &ix.products[i]
+			if len(out) == n {
+				break
+			}
+			if p.Active == wantActive && !seen[p.ID] {
+				out = append(out, *p)
+			}
+		}
+	}
+	return out
+}
 
 // Popular returns up to n active products that have been looked up, most
 // looked-up first (the empty-search list, DESIGN.md §6.2).

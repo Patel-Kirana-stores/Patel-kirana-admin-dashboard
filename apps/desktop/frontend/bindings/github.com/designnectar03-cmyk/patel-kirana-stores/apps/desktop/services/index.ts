@@ -20,5 +20,6 @@ export type {
     ProductForm,
     ProductRow,
     SearchResult,
-    StaleList
+    StaleList,
+    Summary
 } from "./models.js";

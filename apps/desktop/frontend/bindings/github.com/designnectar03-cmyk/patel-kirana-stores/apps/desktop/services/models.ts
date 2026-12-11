@@ -130,7 +130,8 @@ export interface ProductRow {
 
 /**
  * SearchResult is what the Prices list shows. Mode is "results" for a
- * query, or "popular" for the empty search's most looked-up products.
+ * query, or "popular" for the empty search's list: most looked-up first,
+ * then the rest by name.
  */
 export interface SearchResult {
     "mode": string;
@@ -149,4 +150,22 @@ export interface StaleList {
     "days": number;
     "total": number;
     "rows": ProductRow[] | null;
+}
+
+/**
+ * Summary is the Prices dashboard's figures.
+ */
+export interface Summary {
+    /**
+     * active
+     */
+    "products": number;
+    "inactive": number;
+    "stale": number;
+    "staleDays": number;
+
+    /**
+     * price changes in the last 7 days
+     */
+    "changesWeek": number;
 }

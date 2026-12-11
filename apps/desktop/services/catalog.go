@@ -11,8 +11,8 @@ import (
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/money"
 )
 
-// popularCount is how many products the empty search shows (DESIGN.md §6.2).
-const popularCount = 8
+// browseCount is how many products the empty search lists (DESIGN.md §6.2).
+const browseCount = catalog.SearchLimit
 
 // staleListLimit caps the stale list; the total is still reported.
 const staleListLimit = 200
@@ -31,6 +31,7 @@ type CatalogStore interface {
 	StaleDays(ctx context.Context) (int, error)
 	SetStaleDays(ctx context.Context, days int) error
 	PeopleNames(ctx context.Context, store ids.StoreID) (map[ids.PersonID]string, error)
+	PriceChangesSince(ctx context.Context, store ids.StoreID, since time.Time) (int, error)
 }
 
 // Catalog is the Prices screen's service: search, product editing, price
@@ -50,7 +51,8 @@ func NewCatalog(cat *catalog.Catalog, store CatalogStore, storeID ids.StoreID, s
 }
 
 // SearchResult is what the Prices list shows. Mode is "results" for a
-// query, or "popular" for the empty search's most looked-up products.
+// query, or "popular" for the empty search's list: most looked-up first,
+// then the rest by name.
 type SearchResult struct {
 	Mode  string       `json:"mode"`
 	Rows  []ProductRow `json:"rows"`
@@ -66,14 +68,14 @@ func (c *Catalog) Search(ctx context.Context, query string) (SearchResult, error
 	}
 	now := c.now()
 	res := SearchResult{Mode: "results", Total: c.cat.Count(), Rows: []ProductRow{}}
+	owner := c.session.Actor().RequireOwner() == nil
 	if isBlank(query) {
 		res.Mode = "popular"
-		for _, p := range c.cat.Popular(popularCount) {
+		for _, p := range c.cat.Browse(browseCount, owner) {
 			res.Rows = append(res.Rows, rowOf(&p, now, staleDays))
 		}
 		return res, nil
 	}
-	owner := c.session.Actor().RequireOwner() == nil
 	for _, h := range c.cat.Search(query, owner) {
 		res.Rows = append(res.Rows, rowOf(&h.Product, now, staleDays))
 	}
@@ -151,6 +153,33 @@ func (c *Catalog) Stale(ctx context.Context) (StaleList, error) {
 		out.Rows = append(out.Rows, rowOf(&list[i], now, days))
 	}
 	return out, nil
+}
+
+// Summary is the Prices dashboard's figures.
+type Summary struct {
+	Products    int `json:"products"` // active
+	Inactive    int `json:"inactive"`
+	Stale       int `json:"stale"`
+	StaleDays   int `json:"staleDays"`
+	ChangesWeek int `json:"changesWeek"` // price changes in the last 7 days
+}
+
+// summaryWindow is how far back "price changes this week" looks.
+const summaryWindow = 7 * 24 * time.Hour
+
+// Summary returns the figures shown above the Prices list.
+func (c *Catalog) Summary(ctx context.Context) (Summary, error) {
+	days, err := c.store.StaleDays(ctx)
+	if err != nil {
+		return Summary{}, c.internal(ctx, "read stale days", err)
+	}
+	changes, err := c.store.PriceChangesSince(ctx, c.storeID, c.now().Add(-summaryWindow))
+	if err != nil {
+		return Summary{}, c.internal(ctx, "count price changes", err)
+	}
+	active, inactive := c.cat.Counts()
+	stale, _ := c.cat.Stale(days, 0)
+	return Summary{Products: active, Inactive: inactive, Stale: stale, StaleDays: days, ChangesWeek: changes}, nil
 }
 
 // SetStaleDays changes how many days make a price stale. Owner only.

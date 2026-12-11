@@ -5,6 +5,7 @@ const api = {
   search: vi.fn(),
   lookup: vi.fn(),
   stale: vi.fn(),
+  summary: vi.fn(),
   setStaleDays: vi.fn(),
   markChecked: vi.fn(),
 };
@@ -19,6 +20,7 @@ beforeEach(() => {
   api.search.mockResolvedValue({ ok: true, value: { mode: 'results', rows, total: 2 } });
   api.stale.mockResolvedValue({ ok: true, value: { days: 30, total: 1, rows: [rows[0]] } });
   api.lookup.mockResolvedValue({ ok: true, value: undefined });
+  api.summary.mockResolvedValue({ ok: true, value: { products: 2, inactive: 0, stale: 1, staleDays: 30, changesWeek: 3 } });
 });
 
 describe('PricesState', () => {
@@ -69,17 +71,26 @@ describe('PricesState', () => {
     expect(s.panel).toEqual({ id: '', name: 'namak' });
   });
 
-  it('refreshes the list and, for the owner, the stale count', async () => {
+  it('refreshes the list and figures, and the stale list only while it is open', async () => {
     const s = new PricesState(() => true);
     await s.refresh();
     expect(api.search).toHaveBeenCalled();
+    expect(s.summary?.changesWeek).toBe(3);
+    expect(api.stale).not.toHaveBeenCalled();
+    await s.openStale();
+    expect(s.mode).toBe('stale');
     expect(s.stale?.total).toBe(1);
     api.setStaleDays.mockResolvedValue({ ok: true, value: { days: 7, total: 2, rows } });
     await s.setStaleDays(7);
     expect(s.stale?.days).toBe(7);
+    expect(api.summary).toHaveBeenCalledTimes(2);
     api.markChecked.mockResolvedValue({ ok: true, value: {} });
     await s.markChecked('a');
     expect(api.stale).toHaveBeenCalledTimes(2);
+    const before = s.stale;
+    api.setStaleDays.mockResolvedValue({ ok: false, code: 'forbidden', fields: {}, importError: null });
+    await s.setStaleDays(9);
+    expect(s.stale).toBe(before);
   });
 
   it('shows failures', async () => {

@@ -1,24 +1,51 @@
 // Every string the UI shows lives here (AGENTS.md §11). Hindi follows in P1.
 export const en = {
   brand: 'Patel Kirana Stores',
+  brandName: 'Patel Kirana',
+  brandTag: 'Stores',
   nav: {
     label: 'Main',
     prices: 'Prices',
     khata: 'Khata',
+    shortcut: (n: number) => `Alt+${n}`,
+  },
+  shell: {
+    saved: 'All changes saved',
+    savedHint: 'On this laptop',
+    waiting: (n: number) => (n === 1 ? '1 change to upload' : `${n} changes to upload`),
+    waitingHint: 'Cloud sync is not set up yet',
+    roles: { owner: 'Owner', helper: 'Helper' } as Record<string, string>,
   },
   prices: {
+    title: 'Prices',
+    subtitle: 'Find any product’s price in a keystroke, and keep prices fresh.',
+    tiles: {
+      label: 'Catalogue summary',
+      products: 'Products',
+      productsHint: (inactive: number) => (inactive === 0 ? 'All active' : `${inactive} inactive`),
+      stale: 'Prices to check',
+      staleHint: (days: number) => `Older than ${days} days`,
+      changes: 'Price changes',
+      changesHint: 'Last 7 days',
+      uploads: 'Waiting to upload',
+      uploadsHint: 'Saved on this laptop',
+    },
+    listTitle: 'All products',
+    columns: { product: 'Product', size: 'Size', checked: 'Last checked', price: 'Price' },
     searchLabel: 'Search products',
     searchPlaceholder: 'Search: surf, namak, biscuit',
     clearSearch: 'Clear search',
     resultsLabel: 'Products',
     empty: 'No products yet.',
     typeToSearch: (n: number) => `Type to search ${n.toLocaleString('en-IN')} products.`,
-    popular: 'Most looked up',
+    browse: (shown: number, total: number) =>
+      shown >= total
+        ? `All ${total.toLocaleString('en-IN')} products · most looked up first`
+        : `${shown} of ${total.toLocaleString('en-IN')} products · most looked up first · type to search`,
     results: (n: number) => (n === 1 ? '1 product' : `${n} products`),
     noMatch: 'No match. Try a brand or local name.',
     addProduct: 'Add product',
     importCsv: 'Import CSV',
-    staleButton: (n: number) => `Stale prices · ${n}`,
     edit: (name: string) => `Edit ${name}`,
     inactive: 'Inactive',
     checkedToday: 'Checked today',
@@ -118,6 +145,8 @@ export const en = {
     invalid: 'Check this value.',
   } as Record<string, string>,
   khata: {
+    title: 'Khata',
+    subtitle: 'Udhaar and payments for every customer. Arrives in the next update.',
     customersHeading: 'Customers',
     searchLabel: 'Search customers',
     searchPlaceholder: 'Search customers',

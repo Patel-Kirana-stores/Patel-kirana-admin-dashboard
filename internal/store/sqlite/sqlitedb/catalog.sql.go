@@ -10,6 +10,22 @@ import (
 	"database/sql"
 )
 
+const countPriceChangesSince = `-- name: CountPriceChangesSince :one
+SELECT COUNT(*) FROM price_changes WHERE store_id = ? AND changed_at >= ?
+`
+
+type CountPriceChangesSinceParams struct {
+	StoreID   string
+	ChangedAt string
+}
+
+func (q *Queries) CountPriceChangesSince(ctx context.Context, arg CountPriceChangesSinceParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countPriceChangesSince, arg.StoreID, arg.ChangedAt)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getStaleDays = `-- name: GetStaleDays :one
 SELECT stale_days FROM local_settings WHERE id = 1
 `

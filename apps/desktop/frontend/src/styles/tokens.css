@@ -3,21 +3,36 @@
  * Components use these variables only: no hard-coded colours or sizes.
  */
 :root {
-  /* §3 Colour */
-  --brand-900: #24150d;
-  --brand-800: #3a2418;
-  --brand-700: #5a3a28;
-  --brand-100: #efe7e1;
-  --brand-50: #f7f3ef;
+  /* §3 Brand brown: 650 is the brand colour (white on it ≈ 7.3:1) */
+  --brand-900: #2e1b11;
+  --brand-800: #4f2f1f;
+  --brand-700: #6c4029;
+  --brand-650: #7b4a2e;
+  --brand-600: #875536;
+  --brand-500: #a06a44;
+  --brand-300: #d9b99c;
+  --brand-200: #ead7c5;
+  --brand-100: #f5ebe1;
+  --brand-50: #fbf6f1;
+
+  /* §3 Saffron accent: decoration only (logo, tile icons, active marker), never text on white */
+  --accent: #e89a2c;
+  --accent-text: #9a5b0a; /* saffron when it must be text (≥ 5:1 on white) */
+  --accent-bg: #fdf1df;
+
+  /* §3 Roles */
+  --primary: var(--brand-650);
+  --primary-hover: var(--brand-700);
+  --primary-active: var(--brand-800);
   --surface: #ffffff;
-  --page: #faf8f6;
-  --text-primary: #1e140e;
-  --text-secondary: #6b5e55;
-  --text-muted: #7a6e66;
+  --surface-sunken: #f8f4f0; /* table headers, sidebar */
+  --page: #f6f2ee;
+  --text-primary: #1f1611;
+  --text-secondary: #5e5047;
+  --text-muted: #786a60;
   --text-on-brand: #ffffff;
-  --text-on-brand-inactive: #d9ccc2; /* §5 inactive top-bar tabs: a solid colour, never opacity */
-  --border: #e7e0da;
-  --border-strong: #d6ccc4;
+  --border: #ebe3dc;
+  --border-strong: #d8ccc2;
   --success: #146c3a;
   --success-bg: #e3f4ea;
   --warning: #93370d;
@@ -29,13 +44,19 @@
 
   /* §4 Typography: system fonts only; Nirmala UI covers Indian scripts */
   --font-ui: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
   --font-num: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --type-amount: 600 28px/34px var(--font-num);
-  --type-title: 600 20px/28px var(--font-ui);
+  --type-amount: 600 28px/34px var(--font-display);
+  --type-page-title: 600 24px/32px var(--font-display);
+  --type-title: 600 20px/28px var(--font-display);
+  --type-wordmark: 600 17px/22px var(--font-display);
   --type-heading: 600 16px/24px var(--font-ui);
   --type-body: 400 15px/22px var(--font-ui);
   --type-label: 400 13px/18px var(--font-ui);
+  --type-caps: 600 12px/16px var(--font-ui); /* table headers, section labels: uppercase, tracked */
+  --tracking-caps: 0.06em;
   --weight-regular: 400;
+  --weight-medium: 500;
   --weight-strong: 600;
 
   /* §5 Spacing, radius, borders, elevation */
@@ -46,29 +67,40 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-7: 32px;
+  --space-8: 40px;
   --radius-sm: 6px;
   --radius: 8px;
   --radius-lg: 12px;
+  --radius-full: 999px;
   --border-width: 1px;
-  --shadow-dialog: 0 8px 24px rgb(36 21 13 / 0.12);
-  --backdrop: rgb(36 21 13 / 0.2); /* behind dialogs */
+  --shadow-card: 0 1px 2px rgb(46 27 17 / 0.05), 0 1px 3px rgb(46 27 17 / 0.04);
+  --shadow-panel: -12px 0 32px rgb(46 27 17 / 0.1);
+  --shadow-dialog: 0 16px 40px rgb(46 27 17 / 0.16);
+  --backdrop: rgb(46 27 17 / 0.28); /* behind dialogs */
 
   /* §5 Sizes */
-  --topbar-height: 56px;
+  --sidebar-width: 248px;
+  --logo-size: 36px;
+  --avatar-size: 32px;
+  --nav-item-height: 40px;
   --control-height: 40px;
   --search-height: 48px;
-  --row-min-height: 44px;
+  --row-min-height: 52px;
   --target-min: 36px;
-  --content-max: 1200px;
+  --content-max: 1280px;
   --khata-list-width: 360px;
   --panel-width: 440px;
   --dialog-width: 720px;
   --icon-row: 18px;
-  --icon-topbar: 20px;
-  --tab-underline: 2px;
+  --icon-nav: 20px;
+  --tile-icon: 36px;
+  --nav-marker: 3px;
+  --badge-size: 32px; /* product initial in table rows */
+  /* product table: product · size · last checked · price · action */
+  --table-columns: minmax(0, 2.2fr) minmax(88px, 0.7fr) minmax(150px, 1fr) minmax(104px, 0.7fr) 96px;
 
   /* §10 Focus ring: 2 px brand with a 2 px white offset */
-  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand-900);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
 
   /* §8 Motion */
   --motion-fast: 120ms;

@@ -40,6 +40,7 @@ type Index struct {
 	byID      map[ids.ProductID]int32
 	byKey     map[string]int32 // Product.Key → position
 	nameFirst []string         // first word of each normalised name
+	byName    []int32          // positions in name order, for browsing
 	vocab     []string
 	runes     [][]rune  // vocab as runes, for the typo check
 	postings  [][]int32 // product positions per vocab word, ascending
@@ -65,12 +66,14 @@ func NewIndex(products []Product) *Index {
 		nameFirst: make([]string, n),
 	}
 	posts := make(map[string][]int32, n*4)
+	names := make([]string, n)
 	var words []string
 	for i := range ix.products {
 		p := &ix.products[i]
 		ix.byID[p.ID] = int32(i)     //nolint:gosec // a catalogue never nears 2^31 products
 		ix.byKey[p.Key()] = int32(i) //nolint:gosec // as above
 		name := normalize(p.Name)
+		names[i] = name
 		words = tokens(name, words[:0])
 		if len(words) > 0 {
 			ix.nameFirst[i] = words[0]
@@ -87,6 +90,11 @@ func NewIndex(products []Product) *Index {
 			}
 		}
 	}
+	ix.byName = make([]int32, n)
+	for i := range ix.byName {
+		ix.byName[i] = int32(i) //nolint:gosec // as above
+	}
+	slices.SortStableFunc(ix.byName, func(a, b int32) int { return strings.Compare(names[a], names[b]) })
 	ix.vocab = make([]string, 0, len(posts))
 	for w := range posts {
 		ix.vocab = append(ix.vocab, w)

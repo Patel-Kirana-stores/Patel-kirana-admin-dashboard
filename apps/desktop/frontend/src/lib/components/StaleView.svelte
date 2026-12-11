@@ -3,6 +3,7 @@
   import { en } from '../i18n/en';
   import Button from './Button.svelte';
   import EmptyState from './EmptyState.svelte';
+  import ProductHeader from './ProductHeader.svelte';
   import ProductLine from './ProductLine.svelte';
 
   interface Props {
@@ -38,6 +39,7 @@
 {#if list.rows.length === 0}
   <EmptyState text={en.stale.none} />
 {:else}
+  <ProductHeader />
   <ul>
     {#each list.rows as row (row.id)}
       <li>
@@ -60,6 +62,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+    padding: 0 var(--space-6) var(--space-4);
     color: var(--text-secondary);
   }
 
@@ -79,11 +82,16 @@
   }
 
   li {
-    display: flex;
+    display: grid;
+    grid-template-columns: var(--table-columns);
     align-items: center;
     gap: var(--space-4);
     min-height: var(--row-min-height);
-    padding: var(--space-2) var(--space-3);
-    border-top: var(--border-width) solid var(--border);
+    padding: var(--space-2) var(--space-6);
+    border-bottom: var(--border-width) solid var(--border);
+  }
+
+  li:last-child {
+    border-bottom: 0;
   }
 </style>
