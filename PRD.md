@@ -1,0 +1,158 @@
+# PRD: Patel Kirana Stores, Store Manager
+
+Version 1.0 · 2026-12-11 · Owner: Patel Kirana Stores
+
+- **What** we are building → this file
+- **How it looks** → [DESIGN.md](DESIGN.md)
+- **How we build it** → [AGENTS.md](AGENTS.md)
+
+---
+
+## 1. Summary
+
+A Windows desktop app for the counter laptop, with a phone app later, that answers the two questions asked all day at Patel Kirana Stores:
+
+1. **"What's the price now?"**
+2. **"How much does this customer owe?"**
+
+It answers them instantly, works with no internet or power, and never loses a khata (credit book) entry. It **replaces the paper khata book completely**, so everything is written in one place, never two.
+
+## 2. Context
+
+- Patel Kirana Stores is a **counter-service** kirana. Customers ask, and staff fetch from the shelves behind the counter. It is not a self-service mart: no barcode billing, no queues. Each interaction lasts seconds.
+- The shop is small and everyone knows where things are, so **item locations and shelf maps are out of scope**.
+- Regular customers sometimes take goods on credit (*udhaar*), e.g. a ₹110 purchase when they only have ₹100. Today this goes in a paper book.
+- **Internet and electricity are unreliable.** The app must keep working through both and catch up on its own.
+
+## 3. Users
+
+| User | Can do |
+|---|---|
+| **Owner** (Patel family) | Everything: prices, reversals, reports, settings, devices, backups |
+| **Helper** (family or staff at the counter) | Search prices, add khata entries, add customers. Cannot change prices, reverse entries or change settings. Reports visible only if the owner allows it. |
+| **Customer** (indirect) | Receives WhatsApp confirmations and statements (P1), only after opting in |
+
+## 4. Goals and success metrics
+
+| Goal | Metric |
+|---|---|
+| Price lookup faster than asking around | Keystroke to results ≤ 30 ms; typical lookup ≤ 3 s end to end |
+| Khata entry faster than writing in the book | Pick customer + amount + save ≤ 5 s |
+| Never lose an entry | 0 lost and 0 duplicated entries, proven by automated sync and crash tests and a monthly restore drill |
+| Works without internet or power | 100 % of P0 features work offline; sync catches up automatically |
+| Paper book retired | Paper khata closed on launch day and not used again within 30 days |
+| Prices stay current | < 5 % of active products have a price older than 30 days |
+
+## 5. Non-goals (v1)
+
+- Barcode scanning, POS billing, GST invoices
+- Shelf maps or item locations
+- Online ordering and delivery
+- Full accounting, payroll
+- A multi-store UI. The **data model is multi-store-ready** (`store_id` everywhere) so the product can later serve other stores.
+
+## 6. Features
+
+Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = later.
+
+### F1 Price lookup (P0)
+- The search box is focused on launch and whenever `/` or `Ctrl+K` is pressed.
+- Matches product name, brand, size and **aliases** (local-language names in any script, common misspellings, e.g. "namak" → Tata salt 1 kg). Case- and accent-insensitive, typo-tolerant (1 edit for words of 4+ characters).
+- Each result shows name, size, selling price, MRP (if different) and "price checked N days ago", with a warning when older than 30 days.
+- Voice search (P1): Windows speech recognition, English and Hindi, offline where the OS supports it.
+
+**Acceptance:** with 3,000 products, results update in ≤ 30 ms per keystroke on the reference laptop (§7). No network call is involved.
+
+### F2 Products and prices (P0, owner only)
+- Add or edit a product: name, brand, size/unit, aliases, selling price, MRP, purchase price (optional), category, supplier (optional), active flag.
+- **Mark price checked** without changing the price (resets the staleness clock).
+- **Price history** per product: who, when, old → new, source (manual, import, invoice). History is never overwritten.
+- **Stale prices** list: not checked in 30 days (configurable), most-searched first.
+- CSV import for the initial catalogue, with a preview and row-level errors before anything is saved.
+
+**Acceptance:** every price change writes a history row. Helpers cannot edit products, and this is enforced in the Go engine, not only hidden in the UI.
+
+### F3 Khata, the customer credit book (P0)
+- **Customer:** name, phone (optional), note (nickname, locality), WhatsApp opt-in with date (P1), optional credit limit (warning only, never blocks).
+- **Quick entry:** type-ahead customer picker, amount, **Udhaar** (credit given) or **Received** (payment), optional note. Quick amount chips ₹10 / ₹20 / ₹50 / ₹100. `Enter` saves.
+- **Balance** is always the sum of entries, shown large. The ledger lists entries newest first, each with its sync state (on laptop / in cloud).
+- **Corrections:** owner-only **Reverse** adds an opposite entry linked to the original, with a required reason. Entries are **never edited or deleted**.
+- **Opening balances:** on launch day, each customer's balance from the paper book is entered once as an *opening balance* entry, and the paper book is closed.
+- **Dues list:** all customers with a balance above zero, sortable by amount and by age of the oldest unpaid credit.
+- **Statement** (P1): date range, opening balance, entries, closing balance; print or PDF.
+
+**Acceptance:** an entry is saved locally in ≤ 20 ms and visible at once; it survives a forced kill and a power loss after it's shown as saved; a reversal needs the owner PIN and a reason.
+
+### F4 Offline-first sync and backups (P0)
+- All data lives locally in SQLite. Every change also goes to an **outbox**.
+- A background worker pushes the outbox when online and pulls changes from other devices. It retries with backoff and is idempotent by entry ID, so nothing is lost or saved twice.
+- **Sync badge** with four states: *All saved* · *Offline, N waiting* · *Uploading N* · *Problem* (click for details).
+- Warning when entries have waited longer than 6 hours (configurable).
+- **Backups:** a daily local backup file (keep 30); cloud database daily backups + point-in-time recovery; a nightly encrypted dump to a second provider.
+- **Restore:** on a new laptop, log in and the full data downloads.
+
+**Acceptance:** a randomised offline/online/kill test suite shows zero lost and zero duplicated records.
+
+### F5 Access control (P0)
+- **First run:** the owner creates the store's cloud account and registers this laptop.
+- **Local unlock** with a PIN. Each PIN belongs to a person with a role (owner or helper). Auto-lock after 10 idle minutes (configurable).
+- **Devices** in Settings. The owner can see and revoke any device.
+
+### F6 Reports (P1)
+- Total udhaar outstanding and monthly trend; top and oldest dues; entries per day; price changes this month; stale price count.
+
+### F7 Supplier invoice scan → price update (P1)
+- Upload a photo or PDF of a wholesaler's bill. The cloud server sends it to an AI vision model and gets back line items (name, quantity, rate).
+- The app matches lines to products. The owner reviews a diff (old → new price, suggested selling price from a margin rule) and approves the rows they want. **Nothing changes without approval.**
+- Invoice images are stored in cloud storage and linked to the price history rows they caused.
+
+### F8 WhatsApp notifications (P1)
+- Meta WhatsApp Business Cloud API, using the store's dedicated number (one that has never been registered on WhatsApp).
+- Utility templates: entry added, payment received, monthly statement, reminder (owner-triggered only, never automatic).
+- Sent **only** to customers with a recorded opt-in. All sends go through the cloud server, are queued and retried, and their status (sent, delivered, read, failed) is tracked via webhook.
+- Per-customer toggle and a global off switch. Every message carries the name **Patel Kirana Stores**.
+
+### F9 Stock and reorder (P2)
+- Mark an item "running low" from a search result; reorder list grouped by supplier.
+
+### F10 Phone app (P2)
+- Flutter Android app: price lookup, khata entry, invoice photo, dues. Same sync protocol and API.
+
+### F11 Printing (P2)
+- Price labels and customer statements.
+
+## 7. Platform and constraints
+
+- **Counter laptop:** Windows 10/11. Reference device for all budgets: Intel Core i3 (or equivalent), 8 GB RAM, SSD.
+- **Internet:** intermittent. **Power:** intermittent; the laptop battery covers short cuts; a small UPS for the router is recommended.
+- **Language:** English UI in v1, Hindi UI strings in P1; aliases in any script from day one.
+- **Money:** INR, stored as integer paise. **Time:** stored in UTC, shown in Asia/Kolkata.
+
+## 8. Milestones
+
+| # | Milestone | Scope |
+|---|---|---|
+| M0 | Foundations | Repo, CI, lint, Wails shell with the Patel Kirana Stores top bar, SQLite + migrations, `money` and `ledger` packages with full tests |
+| M1 | Prices | Catalogue, search index, product editing, price history, CSV import, stale list |
+| M2 | Khata | Customers, entries, reversals, dues list, PIN roles, auto-lock |
+| M3 | Cloud and sync | Go API server, PostgreSQL, owner login, device tokens, outbox push/pull, backups, restore on a new laptop |
+| M4 | Launch | Windows installer, signed auto-update, opening-balance entry flow, launch-day checklist, paper book closed |
+| M5 | Growth | Invoice scan, WhatsApp, reports, statements |
+| M6 | Reach | Phone app, stock and reorder, printing |
+
+## 9. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Laptop lost while offline with entries not uploaded | "Waiting too long" warning; router UPS; phone app as a second device later |
+| Staff drift back to paper | Speed targets, quick chips, keyboard-only flow, no loading screens |
+| AI misreads an invoice | Mandatory review screen; never auto-apply |
+| WhatsApp template rejected or costs rise | Messages are optional; the app works fully without them |
+| Cloud outage | Local-first: the shop is unaffected and sync resumes later |
+
+## 10. Open decisions
+
+- Cloud server host: Fly.io (Mumbai) or Google Cloud Run (asia-south1). Decide at M3.
+- Wails v2 or v3: use v3 only if it has a stable (non-alpha/beta) release at M0.
+- Second backup provider for the nightly dump.
+- Which local language follows Hindi for UI strings.

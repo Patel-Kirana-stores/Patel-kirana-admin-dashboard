@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local data
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+backups/
+logs/
+
+# Build output
+apps/desktop/build/bin/
+dist/
+coverage.out
+*.test
+*.prof
+
+# Frontend
+node_modules/
+apps/desktop/frontend/dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
