@@ -5,11 +5,32 @@ A fast, offline-first Windows app for the counter at Patel Kirana Stores: instan
 - [PRD.md](PRD.md): what we're building and why
 - [DESIGN.md](DESIGN.md): how it looks (darkest brown and white, light mode)
 - [AGENTS.md](AGENTS.md): engineering rules, testing and security
+- [docs/decisions/](docs/decisions/): architecture decision records
 
 ## Stack
 
-Go · Wails (desktop) · Svelte + TypeScript (UI) · SQLite (local) · PostgreSQL (cloud) · sqlc · goose
+Go · Wails v3 (desktop) · Svelte 5 + TypeScript (UI) · SQLite (local) · PostgreSQL (cloud) · sqlc · goose
 
-## Getting started
+## Getting started (Windows)
 
-Setup commands are added in milestone M0. See AGENTS.md §3 for the command list.
+Tools, all installable without admin rights through [scoop](https://scoop.sh):
+
+```powershell
+scoop install go golangci-lint sqlc mingw nodejs
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+go install golang.org/x/vuln/cmd/govulncheck@latest
+```
+
+Docker Desktop is needed from milestone M3 (Postgres integration tests).
+
+Build and run the desktop app:
+
+```powershell
+cd apps/desktop/frontend; npm ci; cd ..
+wails3 dev      # hot reload
+wails3 build    # → apps/desktop/bin/StoreManager.exe
+```
+
+The app keeps its database and logs in `%LOCALAPPDATA%\PatelKiranaStores`. Set `PKS_DATA_DIR` to an absolute path to use another folder while developing.
+
+Every other command (tests, lint, code generation, benchmarks) is in [AGENTS.md §3](AGENTS.md#3-commands).

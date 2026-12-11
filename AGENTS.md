@@ -49,6 +49,7 @@ patel-kirana-stores/
 │  └─ server/                  # Cloud API
 │     └─ cmd/server/main.go
 ├─ internal/                   # All business logic; nothing here imports apps/
+│  ├─ ids/                     # Typed UUIDv7 IDs (StoreID, CustomerID, EntryID…) shared by every layer
 │  ├─ money/                   # Paise type, parsing, formatting
 │  ├─ ledger/                  # Khata rules: entries, reversals, balances
 │  ├─ catalog/                 # Products, prices, price history, search index
@@ -59,11 +60,12 @@ patel-kirana-stores/
 │  ├─ store/
 │  │  ├─ sqlite/               # sqlc output + repo implementations + migrations/
 │  │  └─ postgres/             # sqlc output + repo implementations + migrations/
+│  ├─ logfile/                 # Rotating desktop log file (7 × 5 MB)
 │  ├─ backup/
 │  ├─ invoice/                 # P1: AI invoice reading (server side)
 │  ├─ whatsapp/                # P1: Meta Cloud API client (server side)
 │  └─ testutil/                # Fixtures, fake clock, Postgres test container helpers
-├─ scripts/                    # Dev tooling (seed data, chaos tests runner)
+├─ scripts/                    # Dev tooling: covercheck (coverage floors), benchgate (benchmark gate), appicon.py, seed data, chaos runner
 ├─ docs/decisions/             # Short ADRs: NNNN-title.md
 ├─ PRD.md · DESIGN.md · AGENTS.md · README.md
 └─ go.mod
@@ -88,16 +90,23 @@ cd apps/desktop && wails3 package       # Windows NSIS installer (M4; needs make
 # Server
 go run ./apps/server/cmd/server
 
-# Quality (run before every commit)
+# Quality (run before every commit). -race needs CGO_ENABLED=1 and gcc (scoop install mingw).
+# apps/desktop embeds frontend/dist, so build the frontend once before Go tests.
 gofmt -l . && go vet ./...
 golangci-lint run
-go test -race -shuffle=on ./...
-go test -tags=integration -race ./...   # needs Docker for the Postgres test container
+go test -race -shuffle=on -cover ./... | go run ./scripts/covercheck   # §12.1 floors
+go test -tags=integration -race ./...   # needs Docker for the Postgres test container (M3)
 govulncheck ./...
-cd apps/desktop/frontend && npm run check && npm run lint && npm run test
+cd apps/desktop/frontend && npm run check && npm run lint && npm run test && npm run build && npm run size
+
+# Benchmarks and long suites
+go test -run='^$' -bench=. -benchmem -count=6 ./internal/... > new.txt   # compare: go run ./scripts/benchgate old.txt new.txt
+PKS_CRASH_ROUNDS=200 go test -run TestCrash -count=1 ./internal/store/sqlite/
 
 # Code generation
-sqlc generate
+sqlc generate                                   # after editing internal/store/*/queries or migrations
+cd apps/desktop && wails3 generate bindings -ts -i   # also runs inside wails3 build/dev
+python scripts/appicon.py apps/desktop/build/appicon.png   # then: cd apps/desktop && wails3 task common:generate:icons
 ```
 
 Keep `README.md` and this section in sync with the real commands.
@@ -187,8 +196,8 @@ Keep `README.md` and this section in sync with the real commands.
 ### 6.2 How to stay fast
 - **Search** runs on an in-memory index in Go (normalised names + aliases, prefix map + trigram set for typos), built at startup and updated on every product change. No SQL `LIKE` per keystroke.
 - **SQLite**: one writer connection (serialised writes), a small read pool; pragmas at open:
-  `journal_mode=WAL`, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`, `temp_store=MEMORY`.
-  `synchronous=FULL` is deliberate: a confirmed khata entry must survive a power cut.
+  `journal_mode=WAL`, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`, `temp_store=MEMORY`, `recursive_triggers=ON`.
+  `synchronous=FULL` is deliberate: a confirmed khata entry must survive a power cut. `recursive_triggers=ON` makes `INSERT OR REPLACE` fire the append-only delete triggers, which it otherwise skips silently.
 - Every query used in a list has an index; check with `EXPLAIN QUERY PLAN` (SQLite) / `EXPLAIN ANALYZE` (Postgres) when adding it.
 - Avoid N+1: load lists with one query. Paginate anything that can grow without bound (ledger history, sync pull).
 - Preallocate slices when the size is known; avoid allocations in the search hot path (`go test -bench . -benchmem`).
@@ -207,6 +216,7 @@ Keep `README.md` and this section in sync with the real commands.
 
 ### 7.1 Khata ledger (the most important code in the repo)
 - `ledger_entries` is **append-only**. No UPDATE, no DELETE: enforced by database triggers in **both** SQLite and Postgres, and by having no update/delete query in sqlc at all.
+- On the desktop, the server-assigned `received_at` and `seq` live in a separate insert-only `ledger_entry_sync` table (a row there = "saved in the cloud"), so `ledger_entries` rows never change after insert.
 - Each entry: `id` (UUIDv7, created on the device), `store_id`, `customer_id`, `kind` (`udhaar` | `received` | `opening` | `reversal`), `direction` (+1 increases what the customer owes, −1 decreases it), `amount_paise BIGINT CHECK (amount_paise > 0)`, `reverses_entry_id` (required for `reversal`, unique so one entry can be reversed only once), `note`, `created_at` (device clock, UTC), `created_by` (person), `device_id`, `received_at` and `seq` (server-assigned).
 - **Balance = Σ direction × amount.** A cached balance may exist for speed, but tests must prove it always equals the sum, and it is recomputed on startup.
 - A reversal must reference an entry of the same customer and store, has the opposite direction and the same amount, and needs an owner and a reason.

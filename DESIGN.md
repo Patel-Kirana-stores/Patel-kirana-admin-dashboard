@@ -43,6 +43,7 @@ Source of truth for tokens: `apps/desktop/frontend/src/styles/tokens.css` mirror
 | `--warning` / `--warning-bg` | `#93370D` / `#FEF0C7` | Offline-waiting, stale price |
 | `--danger` / `--danger-bg` | `#B42318` / `#FDECEA` | Errors, sync problem, reversal |
 | `--info` / `--info-bg` | `#1D4F91` / `#E8F0FB` | Uploading |
+| `--text-on-brand-inactive` | `#D9CCC2` | Inactive top-bar tabs (§5) |
 
 Rules:
 - Text colour on a tinted background is that status's strong colour (`--warning` on `--warning-bg`), never black.
@@ -139,9 +140,13 @@ Store details, people and PINs, devices (revoke), backups (last local backup, la
 | `Toast` | Bottom-right, 4 s, one at a time; for confirmations like "₹110 udhaar added for Ramesh P." with an Undo for 5 s (owner) that creates a reversal. |
 | `Dialog` | Centred, 12 px radius, the only element with a shadow; focus trapped; `Esc` closes. |
 | `EmptyState` | One line of text and at most one button. |
+| `Card` | White surface, 1 px `--border`, `--radius-lg`, 24 px padding, optional `--type-heading` title. Holds each screen's content. |
+| `ErrorBanner` | Full-width strip under the top bar, `--danger` on `--danger-bg`, `role="alert"`. Only for "the app can't work" errors (local data unreadable); everything else is inline. |
 | `PinPad` | 3×4 grid of 56 px keys, digits shown as dots. |
 
 Icons: Tabler outline icons, imported individually as inline SVG (no icon font), 18 px in rows, 20 px in the top bar, `currentColor`.
+
+App icon (taskbar, window, installer): a white shopfront with an awning on a `--brand-900` rounded square, no letters. Drawn by `scripts/appicon.py`.
 
 ## 8. Loading and motion
 
