@@ -1,12 +1,12 @@
 // Builders for frontend tests.
-import type { ProductDetail, ProductForm, ProductRow } from '../api/catalog';
+import type { ListPage, ProductDetail, ProductForm, ProductRow } from '../api/catalog';
 import type { Failure } from '../api/result';
 import type { CustomerDetail, CustomerRow, EntryCheck, EntrySaved, EntryWarning, LedgerLine, Overview } from '../api/khata';
 import type { PersonRow } from '../api/people';
 import type { Role } from '../../../bindings/github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth';
 
 export function row(id: string, name: string, extra: Partial<ProductRow> = {}): ProductRow {
-  return { id, name, brand: '', size: '1 kg', price: '₹28', mrp: '', checkedDays: 3, stale: false, active: true, ...extra };
+  return { id, name, brand: '', size: '1 kg', price: '₹28', mrp: '', checkedDays: 3, stale: false, active: true, shelf: '', ...extra };
 }
 
 export function form(extra: Partial<ProductForm> = {}): ProductForm {
@@ -17,8 +17,15 @@ export function detail(id = 'p1', extra: Partial<ProductForm> = {}): ProductDeta
   return {
     row: row(id, extra.name ?? 'Tata Salt'),
     form: form(extra),
+    place: extra.category ? { key: extra.category, label: 'Staples › Sugar, salt and jaggery' } : { key: '', label: '' },
     history: [{ at: '2026-12-11T05:12:00.000000000Z', oldSelling: '', newSelling: '₹28', oldMrp: '', newMrp: '₹30', source: 'manual', by: 'Owner' }],
   };
+}
+
+/** page is one page of the Prices list. */
+export function page(rows: ProductRow[], extra: Partial<ListPage> = {}): ListPage {
+  const n = rows.length;
+  return { rows, page: 1, pages: 1, pageSize: 25, from: n ? 1 : 0, to: n, total: n, all: n, catalog: Math.max(n, 1), groups: [], subs: [], ...extra };
 }
 
 export function fail(code: Failure['code'], fields: Record<string, string> = {}): Failure {

@@ -327,6 +327,45 @@ export interface LedgerLine {
 }
 
 /**
+ * ListPage is one page of the Prices list. All counts the products found
+ * before the shelf filter (the "All" chip); Total counts them after it.
+ * Page is the page shown, clamped to 1..Pages.
+ */
+export interface ListPage {
+    "rows": ProductRow[] | null;
+    "page": number;
+    "pages": number;
+    "pageSize": number;
+
+    /**
+     * 1-based number of the first row shown; 0 when none
+     */
+    "from": number;
+    "to": number;
+    "total": number;
+    "all": number;
+
+    /**
+     * products in the catalogue, found or not
+     */
+    "catalog": number;
+    "groups": ShelfCount[] | null;
+    "subs": ShelfCount[] | null;
+}
+
+/**
+ * ListQuery is what the Prices list asks for: the search text, a shelf
+ * (group key, catalog.Unsorted, or "" for all), a subcategory key in it
+ * ("" for all) and a page number from 1.
+ */
+export interface ListQuery {
+    "text": string;
+    "group": string;
+    "sub": string;
+    "page": number;
+}
+
+/**
  * LockState is what the unlock screen needs: whether this is the first
  * run, who can unlock, and who is signed in (if anyone).
  */
@@ -418,17 +457,28 @@ export interface PersonRow {
 }
 
 /**
- * ProductDetail is what the product panel shows.
+ * Placement is where a product goes: the stored key ("staples/rice") and
+ * its label ("Staples › Rice and poha"); both empty when not sorted.
+ */
+export interface Placement {
+    "key": string;
+    "label": string;
+}
+
+/**
+ * ProductDetail is what the product page shows.
  */
 export interface ProductDetail {
     "row": ProductRow;
     "form": ProductForm;
+    "place": Placement;
     "history": HistoryRow[] | null;
 }
 
 /**
- * ProductForm is a product as the panel edits it. Prices are plain text
- * ("110.50"); Go parses and validates them.
+ * ProductForm is a product as the product page edits it. Prices are plain
+ * text ("110.50"); Go parses and validates them. Category is a shelf key
+ * ("staples/rice") or "" for not sorted.
  */
 export interface ProductForm {
     "name": string;
@@ -462,6 +512,11 @@ export interface ProductRow {
     "checkedDays": number;
     "stale": boolean;
     "active": boolean;
+
+    /**
+     * subcategory (or category) label; "" when not sorted
+     */
+    "shelf": string;
 }
 
 /**
@@ -472,21 +527,6 @@ export interface ReverseForm {
     "entryId": string;
     "reason": string;
     "pin": string;
-}
-
-/**
- * SearchResult is what the Prices list shows. Mode is "results" for a
- * query, or "popular" for the empty search's list: most looked-up first,
- * then the rest by name.
- */
-export interface SearchResult {
-    "mode": string;
-    "rows": ProductRow[] | null;
-
-    /**
-     * products in the catalogue
-     */
-    "total": number;
 }
 
 /**
@@ -506,6 +546,29 @@ export interface SetupForm {
     "name": string;
     "pin": string;
     "confirm": string;
+}
+
+/**
+ * Shelf is a category with its subcategories, for the category picker.
+ */
+export interface Shelf {
+    "key": string;
+    "label": string;
+
+    /**
+     * Count is unused (0) here
+     */
+    "subs": ShelfCount[] | null;
+}
+
+/**
+ * ShelfCount is one chip above the list: a shelf or subcategory and how
+ * many of the products found sit there.
+ */
+export interface ShelfCount {
+    "key": string;
+    "label": string;
+    "count": number;
 }
 
 /**

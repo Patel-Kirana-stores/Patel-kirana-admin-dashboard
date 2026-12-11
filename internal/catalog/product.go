@@ -143,10 +143,14 @@ type fields struct {
 	aliases                               []string
 	selling, mrp, purchase                money.Paise
 	active                                bool
+	categoryGiven                         bool // the row or form had a category, known or not
 }
 
 // parse validates every field of in and returns all problems together.
-func (in *Input) parse() (fields, error) {
+// The category becomes its key ("staples/rice"). strict (the owner's
+// form) refuses a category the shelves don't know; otherwise (a CSV row)
+// unknown or missing categories are suggested from the name.
+func (in *Input) parse(sh *Shelves, strict bool) (fields, error) {
 	var (
 		f    fields
 		errs FieldErrors
@@ -164,6 +168,7 @@ func (in *Input) parse() (fields, error) {
 	errs.Add(FieldSupplier, err)
 	f.aliases, err = cleanAliases(in.Aliases)
 	errs.Add(FieldAliases, err)
+	f.placeCategory(sh, strict, &errs)
 	f.selling, err = parsePrice(in.Selling, true)
 	errs.Add(FieldSelling, err)
 	f.mrp, err = parsePrice(in.MRP, false)
@@ -179,6 +184,27 @@ func (in *Input) parse() (fields, error) {
 		return fields{}, errs
 	}
 	return f, nil
+}
+
+func (f *fields) placeCategory(sh *Shelves, strict bool, errs *FieldErrors) {
+	f.categoryGiven = f.category != ""
+	pl, ok := sh.Find(f.category)
+	switch {
+	case ok:
+		f.category = pl.Key()
+	case strict:
+		errs.Add(FieldCategory, ErrCategoryUnknown)
+	default:
+		f.category = ""
+	}
+	if strict {
+		return
+	}
+	// A CSV row names a whole shelf ("Staples") or nothing it knows: the
+	// name says which part of the shelf, if it agrees with the row.
+	if s := sh.Suggest(f.name, f.brand, f.aliases); f.category == "" || (pl.Sub == "" && s.Group == pl.Group) {
+		f.category = s.Key()
+	}
 }
 
 func cleanText(s string, maxRunes int, required bool) (string, error) {

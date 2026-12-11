@@ -76,7 +76,6 @@ A compact admin scale: dense like the reference dashboards, nothing big or heavy
 | `--type-balance` | 24 / 30 / 600 | A customer's balance in the khata pane |
 | `--type-amount` | 20 / 26 / 600 | Amount inputs |
 | `--type-page-title` | 18 / 24 / 600 | Page header title ("Prices") |
-| `--type-metric` | 18 / 24 / 600 | Figures in the metric strip |
 | `--type-title` | 15 / 22 / 600 | Dialog and panel titles |
 | `--type-wordmark` | 13 / 16 / 700 | "Patel Kirana" in the logo |
 | `--type-heading` | 13 / 20 / 600 | Card titles |
@@ -93,8 +92,8 @@ A compact admin scale: dense like the reference dashboards, nothing big or heavy
 
 - Spacing scale (px): 4, 8, 12, 16, 20, 20, 24, 32. Tokens `--space-1` … `--space-8`.
 - Radius: `--radius-sm` 6 px (chips, pills, nav items), `--radius` 8 px (inputs, buttons, cards, the metric strip), `--radius-lg` 10 px (dialogs), `--radius-full` (avatar, status dot).
-- Borders: 1 px. **Flat:** cards, the metric strip and buttons have borders and no shadow. Only floating layers cast one: the product panel `--shadow-panel`, dialogs `--shadow-dialog`.
-- Overlays: `--panel-width` 400 px (product panel, full height, right edge), `--dialog-width` 640 px (dialogs), `--backdrop` behind dialogs.
+- Borders: 1 px. **Flat:** cards and buttons have borders and no shadow. Only floating layers cast one: the unlock and setup cards `--shadow-panel`, dialogs `--shadow-dialog`.
+- Overlays: `--dialog-width` 640 px (dialogs), `--backdrop` behind dialogs. Pages that edit one thing (the product page) are centred columns, not side panels.
 - Minimum window 1024×640; designed for 1366×768 (most common Indian laptop screen), scales to 1920×1080.
 - Content max width 1280 px, centred, padded 24 px top / 32 px sides.
 - Click targets ≥ 30 px tall (buttons/inputs 32 px, nav items 32 px, table rows 40 px).
@@ -133,18 +132,60 @@ A compact admin scale: dense like the reference dashboards, nothing big or heavy
 - **Unlock:** centred card: logo, "Who is at the counter?", a person picker (radio cards with initial, name, role; only people who have a PIN; hidden when only one), the `PinPad` (keyboard digits and `Enter` work), "Unlock" primary button (enabled from 4 digits). Wrong PIN: inline "Wrong PIN. Try again.", the PIN clears. After 5 wrong tries the pad is disabled with a live countdown ("Try again in 30 s"), doubling on each further miss up to 1 hour; the lockout is stored in SQLite so restarting the app doesn't reset it.
 - On unlock: a "Welcome, Ramesh" toast. Auto-lock after the idle minutes from Settings, or `Ctrl+L` / the Lock button: back to this screen with an info toast "Locked. Your work is saved.". Go refuses every call once locked; the UI follows.
 
-### 6.2 Prices (home)
-- **Page header:** "Prices", subtitle; owner actions "Import CSV" (secondary, file icon) and "Add product" (primary, plus icon). Helpers see no actions.
-- **Metric strip** (`MetricStrip`): one bordered box split into 4 cells by hairlines, each a label, a figure in `--type-metric` and a muted hint: Products (active count; "N inactive" or "All active") · Prices to check (stale count, "Older than N days"; the figure turns `--warning` when > 0; for the owner the cell is a button with a chevron that opens stale mode) · Price changes ("Last 7 days") · Waiting to upload (outbox count, "Saved on this laptop"). Figures come from Go (`Catalog.Summary`, `App.Info`).
-- **Products card** (flush): a 38 px search input (placeholder "Search: surf, namak, biscuit"), a one-line label ("All 40 products · most looked up first", "120 of 3,000 products · most looked up first · type to search", or "N products"), then the product table edge to edge.
-- **Product table:** a `--surface-sunken` header row in `--type-label` at weight 500, `--text-secondary` (Product · Size · Last checked · Price), then 40 px rows on `--table-columns`: name (weight 500) with brand under it in `--text-muted`; size; "Checked today" / "4d ago" in `--text-muted`, or a `--warning` tag "Check price · 41d ago" when stale; selling price right-aligned at weight 500 with the MRP struck through under it only if higher; an edit pencil for the owner on hover/highlight. Hover `--surface-hover`; keyboard highlight `--surface-selected` with a 2 px `--primary` inset marker. Inactive products (owner only) are dimmed with an "Inactive" tag.
-- Empty search lists the most looked-up products first, then the rest A–Z (50 rows). No results: "No match. Try a brand or local name." and, for the owner, an "Add product" button.
-- `↑ ↓` from the search box move the highlight; `Enter` picks (owner: opens the product panel).
-- **Stale mode** replaces the table with the products not checked in N days (N from a 7/14/30/60/90 select), most looked up first, each with a "Checked" button; "Back to search" or typing returns to search.
-- **Import CSV** opens a `Dialog`: choose file → summary ("12 new · 40 price updates · 3 unchanged · 2 with problems"), ignored columns, a table of rows (line, product, old → new price, status and problem) with problem rows on `--danger-bg` → "Import N products". Nothing is saved until that button.
+### 6.2 Products (home)
+Built like the product lists of big retail back offices (Shopify, Square, GoFrugal): **search, shelf chips and a paged table in one card**, so the owner can look up a price in a keystroke or walk the shop one shelf at a time. Filters come before pages: a shelf cuts 3,000 products to a few dozen, and 25 rows a page fit one screen.
 
-### 6.3 Product panel (owner)
-Right-side panel (400 px, full window height, `--shadow-panel`) over the page, not a new page. Fields in this order: name, brand, size, selling price, MRP, purchase price, aliases (chips input), category, supplier, active. "Mark price checked" secondary button. Price history list at the bottom. Save: primary button; `Ctrl+S` saves; `Esc` closes (asks only if there are unsaved changes).
+```
+Products                                          [Import CSV] [+ Add product]
+Look up any price, or browse the shop shelf by shelf.
+⚠ 12 prices not checked in 30 days                               Review them
+┌───────────────────────────────────────────────────────────────────────────┐
+│ 🔍 Search in Staples: name, brand or local name                           │
+│ (All 312) (Staples 64) (Packaged food 41) (Beverages 30) …  (Not sorted 3) │
+│ (All of Staples 64) (Atta and flour 8) (Rice and poha 12) (Dal and pulses 9)│
+├ Product ─────────────────────── Size ── Last checked ──────────── Price ──┤
+│ India Gate Basmati Rice          1 kg    Checked today              ₹135  │
+│ India Gate · Rice and poha                                          ₹150  │
+│ …                                                                         │
+├───────────────────────────────────────────────────────────────────────────┤
+│ 1–25 of 64                       PgUp / PgDn  [‹ Previous] Page 1 of 3 [Next]│
+└───────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Page header:** "Products", subtitle; owner actions "Import CSV" (secondary) and "Add product" (primary). Helpers see no actions. The sidebar item is "Products" too.
+- **Stale notice** (`StaleNotice`): one `--warning-bg` line, only when prices are stale: "12 prices not checked in 30 days" and, for the owner, "Review them", which opens stale mode. No grid of figures: the counts that matter are on the chips.
+- **Search** (38 px): "Search by name, brand or local name", or "Search in Staples › Rice and poha: …" while a shelf is chosen. Typing searches inside the chosen shelf and goes back to page 1.
+- **Shelf chips** (`ShelfChips`, 30 px pills): "All" and every shelf that holds something found, with its count (counts follow the search, so they say where the matches are); "Not sorted" last when any product has no shelf. Choosing a shelf adds a quieter second row with its parts ("All of Staples", "Rice and poha"…). The chosen chip is filled `--primary`; a chosen part is `--surface-selected` with a brand border. A chosen shelf stays visible even when the search finds nothing on it, so the filter can always be seen and undone.
+- **Product table:** a `--surface-sunken` header row (Product · Size · Last checked · Price), then 40 px rows on `--table-columns`: name (weight 500) with "Brand · Part of the shelf" under it in `--text-muted`; size; "Checked today" / "4d ago", or a `--warning` tag "Check price · 41d ago"; selling price right-aligned, MRP struck through under it only if higher; an edit pencil for the owner on hover/highlight. Hidden products (owner only) are dimmed with a "Hidden" tag, after the shown ones.
+- Without a search the list is A–Z, so a page always holds the same products. A search keeps best match first (more looked-up products win ties).
+- **Pager** (`Pager`): "1–25 of 64", then "PgUp / PgDn", "Previous", "Page 1 of 3", "Next"; buttons only when there is more than one page. `PageUp`/`PageDown` in the search box turn pages.
+- Empty states: no products yet ("No products yet. Add one, or import a CSV file."), an empty shelf, no match ("No match. Try a brand or local name.") with "Add product" prefilled from the search, and no match in a shelf that has matches elsewhere ("Nothing in Staples matches. Search all shelves instead?" with that button).
+- `↑ ↓` from the search box move the highlight; `Enter` picks (owner: opens the product page).
+- **Stale mode** replaces the table with the products not checked in N days (N from a 7/14/30/60/90 select), each with a "Checked" button; "Back to products" or typing returns.
+- **Import CSV** opens a `Dialog`: choose file → summary ("12 new · 40 price updates · 3 unchanged · 2 with problems"), ignored columns, a table of rows with problem rows on `--danger-bg` → "Import N products". Nothing is saved until that button. A row's category may be a shelf ("Staples > Rice and poha"), a shelf alone (the name picks the part) or anything else (the name picks the shelf); an empty cell keeps an existing product's shelf.
+
+### 6.3 Product page (owner)
+Adding or editing a product **replaces the list with one calm page** (`--product-page-width` 640 px, centred), not a side panel: there is room to read, and nothing else competes.
+
+```
+← Products
+Edit product   Price checked 3 days ago
+┌────────────────────────────────────────────────┐
+│ Product name  [India Gate Basmati Rice       ] │
+│ 🏷 Shelf  Staples › Rice and poha      Change  │
+│ Brand [India Gate ]        Size [1 kg       ]  │
+│ Selling price [₹ 135 ]     MRP  [₹ 150      ]  │
+│ › More details  Cost price, local names, supplier│
+└────────────────────────────────────────────────┘
+[Save product] [Cancel] [Mark price checked]   Ctrl+S saves · Esc goes back
+Price history (3)
+```
+
+- Fields in the order a shopkeeper thinks of a product: what it is (name), where it sits (**shelf**), what it is exactly (brand, size), what it costs (selling price, MRP "Printed on the pack"). Paired fields align at the top even when one has a hint.
+- **Shelf line** (`ShelfLine`): nobody has to know a category's name. While a new product's name is typed, Go suggests the shelf from the name, brand and local names ("Staples › Rice and poha · Suggested from the name"); "Change" opens the picker. Once the owner picks, suggestions stop. Adding from a chosen shelf starts there; suggestions then only refine it. A saved product without a shelf shows "Not sorted yet · Suggested: …" with "Use it" and "Choose shelf" (`--warning-bg`), and is never changed unasked.
+- **Shelf picker** (`CategoryPicker`, a `Dialog`): step 1 is a grid of eight tiles with icons (Staples, Packaged food, Beverages, Dairy bread and eggs, Personal care, Household, Baby care, Other); step 2, "Where in Staples?", lists its parts and "Just Staples", with "← All shelves" to go back. Focus starts on the current choice. "Leave it not sorted" clears it.
+- **More details** (a disclosure with a chevron, closed by default): cost price ("What you pay for it"), supplier, local names (chips), "Show this product at the counter" (with "Turn off for products you no longer sell."). It opens by itself when one of its fields has an error.
+- "Save product" (also `Ctrl+S`) saves, confirms with a toast and goes back to the list; on errors it stays with each message under its field. "Cancel", "← Products" and `Esc` go back, asking only if there are unsaved changes. "Mark price checked" for saved products. "Price history (N)" opens the history under the form.
 
 ### 6.4 Khata
 The khata is used at the counter by people who may have little schooling, so it asks **one thing at a time in one centred column** (`--counter-width` 560 px). No two columns, no list of every customer beside the work, and no grid of figures. Page header "Khata", subtitle "Type a name to add udhaar or a payment.", and "Add customer" (secondary, also `Ctrl+N`).
@@ -196,8 +237,9 @@ Sidebar item, owner only (Go also refuses helpers). Page header, then cards:
 | `Dialog` | Native `<dialog>` opened with `showModal()` (focus trap and `Esc` for free), centred, `--dialog-width` max, 12 px radius, `--shadow-dialog`, `--backdrop` behind it. Always a × close button ("Close (Esc)") top-right, because not everyone knows `Esc`. |
 | `TextField` | `Input` with label, optional "(optional)" tag, `₹` prefix for prices, hint or error underneath. |
 | `ChipsInput` | Aliases: `Enter` or `,` adds a chip, `Backspace` on empty input removes the last, × removes one; duplicates ignored. |
-| `ResultList` / `ProductHeader` / `ProductLine` | The product table (§6.2): `role="listbox"` driven from the search box with `aria-activedescendant`; column header row; one product's cells. Shared with the stale list. |
-| `ProductPanel` | §6.3. Saves and "Price marked as checked" confirm with a toast. Unsaved changes + `Esc`/× → `ConfirmDialog` "Discard unsaved changes?" with Discard (danger) / Keep editing. |
+| `ResultList` / `ProductHeader` / `ProductLine` | The product table (§6.2): `role="listbox"` driven from the search box with `aria-activedescendant`; column header row; one product's cells (brand · part of the shelf under the name). Shared with the stale list. |
+| `ShelfChips` / `Pager` / `StaleNotice` | §6.2: a row of toggle chips (`aria-pressed`) with counts, in a `group` with a label; the list footer (`nav`, live range text); the one-line stale warning. |
+| `ProductPage` / `ProductFields` / `ShelfLine` / `CategoryPicker` | §6.3. Saves and "Price marked as checked" confirm with a toast. Unsaved changes + `Esc`/Cancel/back → `ConfirmDialog` "Discard unsaved changes?" with Discard (danger) / Keep editing. |
 | `PriceHistory` | Newest first: "₹28 → ₹30 · MRP ₹30 → ₹32", then "8 Dec · CSV import by Owner". |
 | `StaleView` | §6.2 stale mode. |
 | `EmptyState` | One line of text and at most one button. |
@@ -205,7 +247,6 @@ Sidebar item, owner only (Go also refuses helpers). Page header, then cards:
 | `Logo` | Mark (30 px) + wordmark, §2. The mark's alt text is "Patel Kirana Stores". |
 | `Sidebar` | §5 app shell. |
 | `PageHeader` | §5: title, subtitle, actions. |
-| `MetricRow` / `MetricStrip` / `Metric` | §6.2: one bordered strip of figures (`MetricRow` is the frame; `MetricStrip` is the Prices one). A `Metric` is label, value in `--type-metric` with tabular numbers (`--warning` when it needs attention), muted hint; given `onclick` it becomes a button with a chevron after the label. No icons. |
 | `Icon` | One Tabler outline icon by name (`src/lib/icons.ts`), 18 px (`row`) or 20 px (`nav`), stroke 1.75, `currentColor`. |
 | `ErrorBanner` | Full-width strip at the top of the page area, `--danger` on `--danger-bg`, `role="alert"`. Only for "the app can't work" errors (local data unreadable); everything else is inline. |
 | `PinPad` | 3×4 grid of `--pin-key` 56 px keys (Clear, 0, ⌫ on the last row), digits as `--pin-dot` dots; a hidden password input keeps keyboard entry and screen readers working. |
@@ -246,7 +287,8 @@ The app is local-first, so most things never load. These rules keep it feeling i
 | `Esc` (in an amount) | Clear it; when empty, back to the name box |
 | `Ctrl+N` | Add customer |
 | `Ctrl+Z` (outside a text field) | Undo your last entry (2 minutes) |
-| `Ctrl+S` | Save in product panel |
+| `Ctrl+S` | Save on the product page |
+| `PgUp` / `PgDn` (Products search box) | Previous / next page |
 | `Ctrl+L` | Lock now |
 | `Alt+1…4` | Switch tabs |
 

@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from './lib/test/fixtures';
 
 const appInfo = vi.fn();
 vi.mock('./lib/api/app', () => ({ appInfo }));
-const search = vi.fn();
+const list = vi.fn();
 const summary = vi.fn();
-vi.mock('./lib/api/catalog', () => ({ search, summary, lookup: vi.fn(), stale: vi.fn() }));
+vi.mock('./lib/api/catalog', () => ({ list, summary, lookup: vi.fn(), stale: vi.fn(), UNSORTED: 'none' }));
 const people = { lockState: vi.fn(), lock: vi.fn(), unlock: vi.fn(), setup: vi.fn() };
 vi.mock('./lib/api/people', () => people);
 const khataApi = { overview: vi.fn(), customer: vi.fn(), pick: vi.fn() };
@@ -38,7 +39,7 @@ function signedIn(m: typeof helper | null, needsSetup = false): void {
 beforeEach(() => {
   vi.resetAllMocks();
   appInfo.mockResolvedValue({ ok: true, value: { version: '0.1.0', pendingUploads: 0 } });
-  search.mockResolvedValue({ ok: true, value: { mode: 'popular', rows: [], total: 0 } });
+  list.mockResolvedValue({ ok: true, value: page([], { catalog: 0 }) });
   summary.mockResolvedValue({ ok: true, value: { products: 0, inactive: 0, stale: 0, staleDays: 30, changesWeek: 0 } });
   khataApi.overview.mockResolvedValue({ ok: true, value: { metrics, rows: [], counts: { all: 0, dues: 0, removed: 0 } } });
   khataApi.pick.mockResolvedValue({ ok: true, value: [] });
@@ -48,14 +49,14 @@ beforeEach(() => {
 });
 
 describe('App', () => {
-  it('opens on Prices with the search box focused and the brand visible', async () => {
+  it('opens on Products with the search box focused and the brand visible', async () => {
     render(App);
-    expect(await screen.findByRole('heading', { name: 'Prices' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Products' })).toBeInTheDocument();
     await tick();
     expect(screen.getByRole('img', { name: 'Patel Kirana Stores' })).toBeInTheDocument();
     expect(screen.getByText('Sunil')).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search products' })).toHaveFocus();
-    expect(screen.getByText('No products yet.')).toBeInTheDocument();
+    expect(screen.getByText('No products yet. Add one, or import a CSV file.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Settings/ })).toBeNull();
   });
 
@@ -71,7 +72,7 @@ describe('App', () => {
 
   it('switches tabs with Alt+2 and Alt+1 and focuses search with /', async () => {
     render(App);
-    await screen.findByRole('heading', { name: 'Prices' });
+    await screen.findByRole('heading', { name: 'Products' });
     await fireEvent.keyDown(window, { key: '2', altKey: true });
     expect(await screen.findByRole('searchbox', { name: 'Whose khata?' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Khata/ })).toHaveAttribute('aria-current', 'page');
@@ -89,7 +90,7 @@ describe('App', () => {
 
   it('opens quick entry with F2 and locks with Ctrl+L', async () => {
     render(App);
-    await screen.findByRole('heading', { name: 'Prices' });
+    await screen.findByRole('heading', { name: 'Products' });
     await fireEvent.keyDown(window, { key: 'F2' });
     expect(await screen.findByRole('dialog', { name: 'Quick entry' })).toBeInTheDocument();
     await fireEvent.keyDown(window, { key: 'Escape' });
@@ -116,7 +117,7 @@ describe('App', () => {
 
   it('ignores keys that are not shortcuts, and every shortcut while a dialog is open', async () => {
     render(App);
-    await screen.findByRole('heading', { name: 'Prices' });
+    await screen.findByRole('heading', { name: 'Products' });
     await fireEvent.keyDown(window, { key: 'x' });
     expect(nav.tab).toBe('prices');
     void dialogs.ask({ title: 'Sure?', confirm: 'Yes' });

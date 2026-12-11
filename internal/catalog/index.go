@@ -151,10 +151,28 @@ type Hit struct {
 // higher score, then more popular, then by name. Inactive products are
 // left out unless includeInactive. popularity may be nil.
 func (ix *Index) Search(q string, limit int, includeInactive bool, popularity func(ids.ProductID) int64) []Hit {
+	if limit <= 0 {
+		return nil
+	}
+	pos, scores := ix.searchPos(q, includeInactive, popularity)
+	if len(pos) == 0 {
+		return nil
+	}
+	out := make([]Hit, 0, min(limit, len(pos)))
+	for i := range pos[:min(limit, len(pos))] {
+		out = append(out, Hit{Product: ix.products[pos[i]], Score: scores[i]})
+	}
+	return out
+}
+
+// searchPos returns the positions in ix.products of every product matching
+// q, best first, with their scores. It copies no products, so a caller
+// that needs only a page of them (Catalog.Page) stays fast.
+func (ix *Index) searchPos(q string, includeInactive bool, popularity func(ids.ProductID) int64) (pos, scores []int32) {
 	var buf [maxQueryWords]string
 	words := tokens(normalize(q), buf[:0:maxQueryWords])
-	if len(words) == 0 || limit <= 0 || len(ix.products) == 0 {
-		return nil
+	if len(words) == 0 || len(ix.products) == 0 {
+		return nil, nil
 	}
 	sc, _ := ix.pool.Get().(*scratch) //nolint:errcheck // pool.New always returns *scratch
 	defer ix.release(sc)
@@ -192,11 +210,11 @@ func (ix *Index) Search(q string, limit int, includeInactive bool, popularity fu
 		}
 		return ix.products[a.pos].Name < ix.products[b.pos].Name
 	})
-	out := make([]Hit, 0, min(limit, len(cands)))
-	for _, c := range cands[:min(limit, len(cands))] {
-		out = append(out, Hit{Product: ix.products[c.pos], Score: c.score})
+	pos, scores = make([]int32, len(cands)), make([]int32, len(cands))
+	for i, c := range cands {
+		pos[i], scores[i] = c.pos, c.score
 	}
-	return out
+	return pos, scores
 }
 
 // matchWord marks every product with a word matching w, keeping only the

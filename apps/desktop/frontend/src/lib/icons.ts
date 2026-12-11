@@ -55,6 +55,17 @@ export const ICON_PATHS = {
     'M16 3.13a4 4 0 0 1 0 7.75',
     'M21 21v-2a4 4 0 0 0 -3 -3.85',
   ],
+  chevronLeft: ['M15 6l-6 6l6 6'],
+  // Shelf icons for the category picker, drawn on the same 24 px grid and
+  // stroke as the Tabler set.
+  shelfStaples: ['M7 8h10l2 11a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1z', 'M9 8l-1 -4h8l-1 4', 'M10 13h4'],
+  shelfPackaged: ['M4 8l8 -4l8 4v8l-8 4l-8 -4z', 'M4 8l8 4l8 -4', 'M12 12v8'],
+  shelfDrinks: ['M6 4h12l-1.5 15a1 1 0 0 1 -1 1h-7a1 1 0 0 1 -1 -1z', 'M6.5 9h11'],
+  shelfDairy: ['M9 3h6', 'M10 3v3l-2 3v11a1 1 0 0 0 1 1h6a1 1 0 0 0 1 -1v-11l-2 -3v-3', 'M8 13h8'],
+  shelfPersonal: ['M12 3c3 4 6 7.5 6 11a6 6 0 0 1 -12 0c0 -3.5 3 -7 6 -11z'],
+  shelfHousehold: ['M4 11l8 -7l8 7', 'M6 10v10h12v-10', 'M10 20v-5h4v5'],
+  shelfBaby: ['M9 8h6v11a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z', 'M10 8v-2a2 2 0 0 1 4 0v2', 'M9 13h3', 'M9 16h3'],
+  shelfOther: ['M4 4h6v6h-6z', 'M14 4h6v6h-6z', 'M4 14h6v6h-6z', 'M14 14h6v6h-6z'],
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

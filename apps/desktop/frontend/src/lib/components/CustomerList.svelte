@@ -7,7 +7,7 @@
   import Button from './Button.svelte';
   import CustomerRowView from './CustomerRowView.svelte';
   import EmptyState from './EmptyState.svelte';
-  import SearchBox from './SearchBox.svelte';
+  import SearchBox, { type NavKey } from './SearchBox.svelte';
 
   // DESIGN.md §6.4: search, Dues filter, sort; ↑/↓ moves, Enter opens.
   interface Props {
@@ -37,7 +37,7 @@
     });
   });
 
-  function navigate(key: 'ArrowUp' | 'ArrowDown' | 'Enter'): void {
+  function navigate(key: NavKey): void {
     if (rows.length === 0) {
       if (key === 'Enter' && text.trim() !== '' && khata.query.filter !== 'removed') onadd(text.trim());
       return;

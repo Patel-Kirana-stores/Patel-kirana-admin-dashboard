@@ -9,6 +9,9 @@ export type HistoryRow = M.HistoryRow;
 export type ImportSummary = M.ImportSummary;
 export type FieldIssue = M.FieldIssue;
 export type Summary = M.Summary;
+export type ShelfCount = M.ShelfCount;
+export type Placement = M.Placement;
+export type ListQuery = M.ListQuery;
 
 export interface ProductForm extends Omit<M.ProductForm, 'aliases'> {
   aliases: string[];
@@ -16,13 +19,21 @@ export interface ProductForm extends Omit<M.ProductForm, 'aliases'> {
 export interface ProductDetail {
   row: ProductRow;
   form: ProductForm;
+  place: Placement;
   history: HistoryRow[];
 }
-export interface SearchResult {
-  mode: 'results' | 'popular';
+export interface ListPage extends Omit<M.ListPage, 'rows' | 'groups' | 'subs'> {
   rows: ProductRow[];
-  total: number;
+  groups: ShelfCount[];
+  subs: ShelfCount[];
 }
+export interface Shelf {
+  key: string;
+  label: string;
+  subs: ShelfCount[];
+}
+/** UNSORTED is the shelf key Go uses for products without a category. */
+export const UNSORTED = 'none';
 export interface StaleList {
   days: number;
   total: number;
@@ -42,14 +53,25 @@ export function emptyForm(name = ''): ProductForm {
 }
 
 function detail(d: M.ProductDetail): ProductDetail {
-  return { row: d.row, form: { ...d.form, aliases: d.form.aliases ?? [] }, history: d.history ?? [] };
+  return { row: d.row, form: { ...d.form, aliases: d.form.aliases ?? [] }, place: d.place, history: d.history ?? [] };
 }
 
-export async function search(query: string): Promise<Result<SearchResult>> {
+/** list returns one page of the Prices list, with the shelf chips' counts. */
+export function list(q: ListQuery): Promise<Result<ListPage>> {
   return call(async () => {
-    const r = await Catalog.Search(query);
-    return { mode: r.mode === 'popular' ? 'popular' : 'results', rows: r.rows ?? [], total: r.total };
+    const r = await Catalog.List(q);
+    return { ...r, rows: r.rows ?? [], groups: r.groups ?? [], subs: r.subs ?? [] };
   });
+}
+
+/** shelves returns the built-in categories and their subcategories. */
+export function shelves(): Promise<Result<Shelf[]>> {
+  return call(async () => ((await Catalog.Shelves()) ?? []).map((s) => ({ ...s, subs: s.subs ?? [] })));
+}
+
+/** suggest guesses a product's shelf from its name, brand and local names. */
+export function suggest(name: string, brand: string, aliases: string[]): Promise<Result<Placement>> {
+  return call(() => Catalog.Suggest(name, brand, aliases));
 }
 
 export function lookup(id: string): Promise<Result<void>> {

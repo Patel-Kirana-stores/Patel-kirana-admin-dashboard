@@ -58,19 +58,21 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 ### F1 Price lookup (P0)
 - The search box is focused on launch and whenever `/` or `Ctrl+K` is pressed.
 - Matches product name, brand, size and **aliases** (local-language names in any script, common misspellings, e.g. "namak" → Tata salt 1 kg). Case- and accent-insensitive, typo-tolerant (1 edit for words of 4+ characters).
-- Each result shows name, size, selling price, MRP (if different) and "price checked N days ago", with a warning when older than 30 days.
+- Each result shows name, brand and shelf, size, selling price, MRP (if different) and "price checked N days ago", with a warning when older than 30 days.
+- **Browse shelf by shelf:** chips for each shelf (category) and its parts (subcategory), with counts, narrow the list; a search runs inside the chosen shelf. The list shows 25 products a page with "1–25 of 64" and Previous / Next (also `PgUp` / `PgDn`).
 - Voice search (P1): Windows speech recognition, English and Hindi, offline where the OS supports it.
 
 **Acceptance:** with 3,000 products, results update in ≤ 30 ms per keystroke on the reference laptop (§7). No network call is involved.
 
 ### F2 Products and prices (P0, owner only)
-- Add or edit a product: name, brand, size/unit, aliases, selling price, MRP, purchase price (optional), category, supplier (optional), active flag.
+- Add or edit a product on its own page: name, **shelf**, brand, size/unit, selling price, MRP; behind "More details": cost price, local names (aliases), supplier, shown/hidden.
+- **Shelves are built in** (Staples › Rice and poha, Personal care › Hair care…, ADR 0006), so nobody has to invent or remember category names. The app **suggests the shelf from the name**, brand and local names (English, Hindi transliteration, Devanagari); the owner confirms or changes it in a two-step picker. CSV import maps known shelf names and suggests the rest.
 - **Mark price checked** without changing the price (resets the staleness clock).
 - **Price history** per product: who, when, old → new, source (manual, import, invoice). History is never overwritten.
-- **Stale prices** list: not checked in 30 days (configurable), most-searched first.
+- **Stale prices** list: not checked in 30 days (configurable), most-searched first; a one-line notice above the list says how many.
 - CSV import for the initial catalogue, with a preview and row-level errors before anything is saved.
 
-**Acceptance:** every price change writes a history row. Helpers cannot edit products, and this is enforced in the Go engine, not only hidden in the UI.
+**Acceptance:** every price change writes a history row. Helpers cannot edit products, and this is enforced in the Go engine, not only hidden in the UI. A shelf the app doesn't know is refused when saving a product. Listing a page with shelf counts takes ≤ 2 ms for 3,000 products.
 
 ### F3 Khata, the customer credit book (P0)
 - **Customer:** name, phone (optional), note (nickname, locality), WhatsApp opt-in with date (P1), optional credit limit (warning only, never blocks).

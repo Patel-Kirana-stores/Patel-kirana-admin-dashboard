@@ -16,7 +16,7 @@
     <span class="what">
       <span class="name">{row.name}</span>
       <span class="meta">
-        {row.brand || '—'}
+        <span class="where">{[row.brand, row.shelf].filter(Boolean).join(' · ') || '—'}</span>
         {#if !row.active}<span class="pill muted">{en.prices.inactive}</span>{/if}
       </span>
     </span>
@@ -65,6 +65,12 @@
     gap: var(--space-2);
     font: var(--type-label);
     color: var(--text-muted);
+  }
+
+  .where {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .size {

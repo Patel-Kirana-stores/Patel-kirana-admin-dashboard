@@ -23,6 +23,15 @@ export function Import(text: string): $CancellablePromise<$models.ImportSummary>
 }
 
 /**
+ * List returns one page of products for the Prices screen (PRD F1). The
+ * owner also sees inactive products, after the active ones, so they can
+ * be switched back on.
+ */
+export function List(q: $models.ListQuery): $CancellablePromise<$models.ListPage> {
+    return $Call.ByID(4266955164, q);
+}
+
+/**
  * Lookup records that a product's price was looked at, for "most searched".
  */
 export function Lookup(id: string): $CancellablePromise<void> {
@@ -59,14 +68,6 @@ export function Save(id: string, form: $models.ProductForm): $CancellablePromise
 }
 
 /**
- * Search finds products for what's typed in the search box. The owner also
- * sees inactive products, so they can be switched back on.
- */
-export function Search(query: string): $CancellablePromise<$models.SearchResult> {
-    return $Call.ByID(227550728, query);
-}
-
-/**
  * SetStaleDays changes how many days make a price stale. Owner only.
  */
 export function SetStaleDays(days: number): $CancellablePromise<$models.StaleList> {
@@ -74,10 +75,25 @@ export function SetStaleDays(days: number): $CancellablePromise<$models.StaleLis
 }
 
 /**
+ * Shelves returns the built-in categories in shelf order (ADR 0006).
+ */
+export function Shelves(): $CancellablePromise<$models.Shelf[] | null> {
+    return $Call.ByID(419307692);
+}
+
+/**
  * Stale returns the stale-price list (PRD F2).
  */
 export function Stale(): $CancellablePromise<$models.StaleList> {
     return $Call.ByID(2078239233);
+}
+
+/**
+ * Suggest guesses the shelf for a product being typed in, from its name,
+ * brand and local names. The owner confirms or changes it.
+ */
+export function Suggest(name: string, brand: string, aliases: string[] | null): $CancellablePromise<$models.Placement> {
+    return $Call.ByID(4009028462, name, brand, aliases);
 }
 
 /**

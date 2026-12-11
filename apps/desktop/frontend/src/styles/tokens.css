@@ -59,7 +59,6 @@
   --type-balance: 600 24px/30px var(--font-display);
   --type-page-title: 600 18px/24px var(--font-display);
   --type-title: 600 15px/22px var(--font-display);
-  --type-metric: 600 18px/24px var(--font-display);
   --type-wordmark: 700 13px/16px var(--font-ui);
   --type-heading: 600 13px/20px var(--font-ui);
   --type-body: 400 13px/20px var(--font-ui);
@@ -106,13 +105,18 @@
   --pin-key: 48px;
   --pin-dot: 10px;
   --chip-height: 26px;
+  /* §6.2 Products: shelf chips, the product page column, picker tiles */
+  --filter-chip-height: 30px;
+  --product-page-width: 640px;
+  --shelf-tile-height: 76px;
+  --price-input-width: 200px;
   --amount-width: 180px;
-  --panel-width: 400px;
   --dialog-width: 640px;
   --dialog-width-small: 420px;
   --toast-width: 340px;
   --icon-row: 16px;
   --icon-nav: 18px;
+  --icon-tile: 24px; /* shelf picker tiles */
   --nav-marker: 2px; /* highlighted table row */
   --status-dot: 8px;
   /* product table: product · size · last checked · price · action */

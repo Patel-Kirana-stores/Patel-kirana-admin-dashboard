@@ -105,7 +105,7 @@ func TestImport_KeepsMRPAndPurchaseWhenBlank(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, _ := c.Product(ps[0].ID)
-	if p.Selling != 2900 || p.MRP != 3000 || p.Purchase != 2500 || p.Category != "Staples" || p.Supplier != "Ravi Traders" || p.Active {
+	if p.Selling != 2900 || p.MRP != 3000 || p.Purchase != 2500 || p.Category != "staples/sugar-salt" || p.Supplier != "Ravi Traders" || p.Active {
 		t.Fatalf("merged = %+v", p)
 	}
 }

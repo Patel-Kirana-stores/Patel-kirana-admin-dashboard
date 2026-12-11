@@ -1,7 +1,7 @@
-// State of the product panel: the form being edited, its errors and
-// whether it has unsaved changes. Go validates and saves; this only holds
-// what the panel shows.
-import { emptyForm, markChecked, product, save, type ProductDetail, type ProductForm } from '../api/catalog';
+// State of the product page: the form being edited, its errors, its shelf
+// and whether it has unsaved changes. Go validates, saves and suggests the
+// shelf; this only holds what the page shows.
+import { emptyForm, markChecked, product, save, suggest, type ProductDetail, type ProductForm } from '../api/catalog';
 import { dialogs } from '../feedback/dialogs.svelte';
 import { toasts } from '../feedback/toasts.svelte';
 import { en } from '../i18n/en';
@@ -10,6 +10,9 @@ function copy(f: ProductForm): ProductForm {
   return { ...f, aliases: [...f.aliases] };
 }
 
+/** Where the shelf shown came from: saved with the product, guessed by Go, or picked by the owner. */
+export type PlaceSource = 'saved' | 'suggested' | 'chosen';
+
 export class ProductEditor {
   /** '' while adding a new product */
   id = $state('');
@@ -17,7 +20,17 @@ export class ProductEditor {
   detail = $state<ProductDetail | null>(null);
   errors = $state<Record<string, string>>({});
   busy = $state(false);
+  /** label of form.category, e.g. "Staples › Rice and poha"; '' when not sorted */
+  placeLabel = $state('');
+  placeSource = $state<PlaceSource>('saved');
+  /** Go's guess for a saved product that has no shelf yet, offered with "Use it" */
+  offer = $state<{ key: string; label: string } | null>(null);
   private snapshot = $state(JSON.stringify(emptyForm()));
+  /** the shelf a new product started on (the one being browsed), which suggestions only refine */
+  private base = '';
+  private baseLabel = '';
+  private suggestSeq = 0;
+  private identity = '';
 
   constructor(private readonly onchanged: () => void) {}
 
@@ -25,10 +38,15 @@ export class ProductEditor {
     return JSON.stringify(this.form) !== this.snapshot;
   }
 
-  async open(id: string, name = ''): Promise<void> {
+  /** open loads a product, or starts a new one named name on shelf category (label given). */
+  async open(id: string, name = '', category = '', label = ''): Promise<void> {
     this.id = id;
     if (id === '') {
-      this.form = emptyForm(name);
+      this.form = { ...emptyForm(name), category };
+      this.base = category;
+      this.baseLabel = label;
+      this.placeLabel = label;
+      this.placeSource = category.includes('/') ? 'chosen' : 'saved';
       this.snapshot = JSON.stringify(this.form);
       return;
     }
@@ -69,6 +87,55 @@ export class ProductEditor {
     }
   }
 
+  /** choose sets the shelf the owner picked; suggestions stop for this product. */
+  choose(key: string, label: string): void {
+    this.suggestSeq++; // drop a guess still on its way
+    this.form.category = key;
+    this.placeLabel = label;
+    this.placeSource = 'chosen';
+    this.offer = null;
+  }
+
+  /** useOffer takes Go's guess for a saved product without a shelf. */
+  useOffer(): void {
+    if (this.offer) this.choose(this.offer.key, this.offer.label);
+  }
+
+  /** suggestOnChange suggests again when identity (name, brand, local names) has changed. */
+  suggestOnChange(identity: string): void {
+    if (identity === this.identity) return;
+    this.identity = identity;
+    void this.suggest();
+  }
+
+  /**
+   * suggest asks Go where the product goes, after the name, brand or local
+   * names change. A new product takes the guess (inside the shelf it
+   * started on) until the owner picks one; a saved product without a shelf
+   * is only offered it.
+   */
+  async suggest(): Promise<void> {
+    if (this.placeSource === 'chosen' || (this.id !== '' && this.form.category !== '')) {
+      this.offer = null;
+      return;
+    }
+    const seq = ++this.suggestSeq;
+    const r = await suggest(this.form.name, this.form.brand, $state.snapshot(this.form.aliases));
+    if (seq !== this.suggestSeq || !r.ok) return; // choose() also moves seq on
+    const fits = r.value.key !== '' && (this.base === '' || r.value.key.startsWith(`${this.base}/`));
+    if (this.id !== '') {
+      this.offer = r.value.key === '' ? null : r.value;
+    } else if (fits) {
+      this.form.category = r.value.key;
+      this.placeLabel = r.value.label;
+      this.placeSource = 'suggested';
+    } else if (this.placeSource === 'suggested') {
+      this.form.category = this.base; // the guess no longer holds: back to where it started
+      this.placeLabel = this.baseLabel;
+      this.placeSource = 'saved';
+    }
+  }
+
   /** requestClose resolves true when the panel may close: nothing unsaved, or the owner chose to discard. */
   async requestClose(): Promise<boolean> {
     if (!this.dirty) return true;
@@ -88,5 +155,8 @@ export class ProductEditor {
     this.form = copy(d.form);
     this.snapshot = JSON.stringify(this.form);
     this.errors = {};
+    this.placeLabel = d.place.label;
+    this.placeSource = 'saved';
+    this.offer = null;
   }
 }

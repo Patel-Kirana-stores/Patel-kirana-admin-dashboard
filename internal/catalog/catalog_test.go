@@ -258,28 +258,17 @@ func TestStale_OrderAndInactive(t *testing.T) {
 	}
 }
 
-func TestLookupsAndPopular(t *testing.T) {
+func TestLookups_PersistAndBreakSearchTies(t *testing.T) {
 	t.Parallel()
 	ps := shop()
-	ps[3].Active = false
 	s := newFakeStore(ps...)
 	c := openCatalog(t, s, &clock{now: testutil.T0})
-	if len(c.Popular(8)) != 0 {
-		t.Fatal("nothing has been looked up yet")
-	}
-	for i, n := range map[int]int{0: 1, 1: 3, 2: 2, 3: 5} {
+	for i, n := range map[int]int{0: 1, 1: 3, 7: 2} {
 		for range n {
 			if err := c.RecordLookup(ctx, ps[i].ID); err != nil {
 				t.Fatal(err)
 			}
 		}
-	}
-	got := []string{}
-	for _, p := range c.Popular(2) {
-		got = append(got, p.Name)
-	}
-	if !slices.Equal(got, []string{"Surf Excel Easy Wash", "Parle-G Biscuit"}) {
-		t.Fatalf("Popular = %q (inactive Toor Dal must not appear)", got)
 	}
 	if s.lookups[ps[1].ID] != 3 {
 		t.Fatal("lookups not persisted")
@@ -287,22 +276,6 @@ func TestLookupsAndPopular(t *testing.T) {
 	if err := c.RecordLookup(ctx, testutil.ID[ids.ProductID](999)); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown product: %v", err)
 	}
-	got = got[:0]
-	for _, p := range c.Browse(5, false) {
-		got = append(got, p.Name)
-	}
-	want := []string{"Surf Excel Easy Wash", "Parle-G Biscuit", "Tata Salt", "Aashirvaad Atta", "Café Coffee Powder"}
-	if !slices.Equal(got, want) {
-		t.Fatalf("Browse(5) = %q, want looked-up first, then A–Z", got)
-	}
-	all := c.Browse(50, true)
-	if len(all) != 8 || all[7].ID != ps[3].ID {
-		t.Fatalf("owner Browse: %d products, last %q; want 8 with inactive Toor Dal last", len(all), all[len(all)-1].Name)
-	}
-	if n := len(c.Browse(50, false)); n != 7 {
-		t.Fatalf("helper Browse lists %d products, want the 7 active", n)
-	}
-	// Popularity breaks search ties.
 	hits := c.Search("1 kg", false)
 	if hits[0].Product.ID != ps[1].ID {
 		t.Fatalf("first 1 kg result = %q, want the most looked-up", hits[0].Product.Name)

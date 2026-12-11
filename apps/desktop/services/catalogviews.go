@@ -21,11 +21,12 @@ type ProductRow struct {
 	CheckedDays int    `json:"checkedDays"` // whole days since the price was checked
 	Stale       bool   `json:"stale"`
 	Active      bool   `json:"active"`
+	Shelf       string `json:"shelf"` // subcategory (or category) label; "" when not sorted
 }
 
-func rowOf(p *catalog.Product, now time.Time, staleDays int) ProductRow {
+func rowOf(p *catalog.Product, sh *catalog.Shelves, now time.Time, staleDays int) ProductRow {
 	r := ProductRow{
-		ID: p.ID.String(), Name: p.Name, Brand: p.Brand, Size: p.Size,
+		ID: p.ID.String(), Name: p.Name, Brand: p.Brand, Size: p.Size, Shelf: sh.SubLabel(sh.Of(p)),
 		Price:       p.Selling.String(),
 		CheckedDays: max(0, int(now.Sub(p.PriceCheckedAt)/(24*time.Hour))),
 		Stale:       p.Stale(now, staleDays),
@@ -37,8 +38,9 @@ func rowOf(p *catalog.Product, now time.Time, staleDays int) ProductRow {
 	return r
 }
 
-// ProductForm is a product as the panel edits it. Prices are plain text
-// ("110.50"); Go parses and validates them.
+// ProductForm is a product as the product page edits it. Prices are plain
+// text ("110.50"); Go parses and validates them. Category is a shelf key
+// ("staples/rice") or "" for not sorted.
 type ProductForm struct {
 	Name     string   `json:"name"`
 	Brand    string   `json:"brand"`
@@ -52,9 +54,9 @@ type ProductForm struct {
 	Active   bool     `json:"active"`
 }
 
-func formOf(p *catalog.Product) ProductForm {
+func formOf(p *catalog.Product, sh *catalog.Shelves) ProductForm {
 	return ProductForm{
-		Name: p.Name, Brand: p.Brand, Size: p.Size, Category: p.Category, Supplier: p.Supplier,
+		Name: p.Name, Brand: p.Brand, Size: p.Size, Category: sh.Of(p).Key(), Supplier: p.Supplier,
 		Aliases: append([]string{}, p.Aliases...),
 		Selling: plain(p.Selling), MRP: plain(p.MRP), Purchase: plain(p.Purchase),
 		Active: p.Active,
@@ -89,9 +91,10 @@ func historyOf(pc *catalog.PriceChange, people map[ids.PersonID]string) HistoryR
 	}
 }
 
-// ProductDetail is what the product panel shows.
+// ProductDetail is what the product page shows.
 type ProductDetail struct {
 	Row     ProductRow   `json:"row"`
 	Form    ProductForm  `json:"form"`
+	Place   Placement    `json:"place"`
 	History []HistoryRow `json:"history"`
 }

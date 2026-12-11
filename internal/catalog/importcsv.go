@@ -185,6 +185,7 @@ func plan(text string, ix *Index) (Preview, []planned, error) {
 	pv := Preview{IgnoredColumns: ignored}
 	var rows []planned
 	seen := map[string]int{} // key → line
+	sh := NewShelves()
 	for {
 		rec, err := r.Read()
 		if errors.Is(err, io.EOF) {
@@ -197,7 +198,7 @@ func plan(text string, ix *Index) (Preview, []planned, error) {
 			return Preview{}, nil, &ImportError{Code: ImportTooManyRows}
 		}
 		line, _ := r.FieldPos(0)
-		p := planRow(line, rec, cols, ix, seen)
+		p := planRow(line, rec, cols, ix, seen, sh)
 		pv.count(p.row.Status)
 		pv.Rows = append(pv.Rows, p.row)
 		rows = append(rows, p)
@@ -258,10 +259,10 @@ func mapHeader(header []string) ([]string, []string, error) {
 	return cols, ignored, nil
 }
 
-func planRow(line int, rec, cols []string, ix *Index, seen map[string]int) planned {
+func planRow(line int, rec, cols []string, ix *Index, seen map[string]int, sh *Shelves) planned {
 	in, has, activeErr := rowInput(rec, cols)
 	row := ImportRow{Line: line, Name: strings.TrimSpace(in.Name), Size: strings.TrimSpace(in.Size)}
-	f, err := in.parse()
+	f, err := in.parse(sh, false)
 	var fe FieldErrors
 	if err != nil {
 		errors.As(err, &fe)
@@ -366,7 +367,7 @@ func mergeInto(old Product, f *fields, has map[string]bool) (Product, FieldError
 	if has[FieldPurchase] {
 		p.Purchase = f.purchase
 	}
-	if has[FieldCategory] {
+	if has[FieldCategory] && f.categoryGiven {
 		p.Category = f.category
 	}
 	if has[FieldSupplier] {

@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  export type NavKey = 'ArrowUp' | 'ArrowDown' | 'Enter' | 'PageUp' | 'PageDown';
+  const NAV_KEYS: readonly string[] = ['ArrowUp', 'ArrowDown', 'Enter', 'PageUp', 'PageDown'];
+  const isNavKey = (k: string): k is NavKey => NAV_KEYS.includes(k);
+</script>
+
 <script lang="ts">
   import { en } from '../i18n/en';
 
@@ -10,8 +16,12 @@
     /** bump this number to move focus into the box */
     focusRequest?: number;
     autofocus?: boolean;
-    /** gets ↑, ↓ and Enter, to move through a results list */
-    onnavigate?: (key: 'ArrowUp' | 'ArrowDown' | 'Enter') => void;
+    /** gets ↑, ↓, Enter, PageUp and PageDown, to move through a results list */
+    onnavigate?: (key: NavKey) => void;
+    /** called after every change the person types (or clears) */
+    oninput?: () => void;
+    /** forward PageUp and PageDown too, for a paged list */
+    pageKeys?: boolean;
     /** id of the results list this box drives */
     controls?: string;
     /** id of the highlighted result */
@@ -26,6 +36,8 @@
     focusRequest = 0,
     autofocus = false,
     onnavigate,
+    oninput,
+    pageKeys = false,
     controls,
     activeDescendant,
   }: Props = $props();
@@ -43,7 +55,8 @@
     if (e.key === 'Escape' && value !== '') {
       e.stopPropagation();
       value = '';
-    } else if (onnavigate && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter')) {
+      oninput?.();
+    } else if (onnavigate && isNavKey(e.key) && (pageKeys || !e.key.startsWith('Page'))) {
       e.preventDefault();
       onnavigate(e.key);
     }
@@ -51,6 +64,7 @@
 
   function clear(): void {
     value = '';
+    oninput?.();
     input?.focus();
   }
 </script>
@@ -72,6 +86,7 @@
     aria-controls={controls}
     aria-activedescendant={activeDescendant}
     {onkeydown}
+    oninput={() => oninput?.()}
   />
   {#if value !== ''}
     <button type="button" class="clear" aria-label={en.prices.clearSearch} onclick={clear}>

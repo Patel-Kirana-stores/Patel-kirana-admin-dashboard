@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const Catalog = {
-  Search: vi.fn(),
+  List: vi.fn(),
+  Shelves: vi.fn(),
+  Suggest: vi.fn(),
   Lookup: vi.fn(),
   Product: vi.fn(),
   Save: vi.fn(),
@@ -19,23 +21,31 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-const row = { id: 'p1', name: 'Tata Salt', brand: 'Tata', size: '1 kg', price: '₹28', mrp: '', checkedDays: 0, stale: false, active: true };
+const row = { id: 'p1', name: 'Tata Salt', brand: 'Tata', size: '1 kg', price: '₹28', mrp: '', checkedDays: 0, stale: false, active: true, shelf: '' };
 const goError = (cause: unknown) => Object.assign(new Error('x'), { cause });
 
 describe('catalog wrappers', () => {
   it('turn Go nulls into arrays', async () => {
-    Catalog.Search.mockResolvedValue({ mode: 'popular', rows: null, total: 0 });
-    await expect(api.search('')).resolves.toEqual({ ok: true, value: { mode: 'popular', rows: [], total: 0 } });
-    Catalog.Search.mockResolvedValue({ mode: 'results', rows: [row], total: 1 });
-    await expect(api.search('salt')).resolves.toMatchObject({ ok: true, value: { mode: 'results', rows: [row] } });
+    Catalog.List.mockResolvedValue({ rows: null, groups: null, subs: null, page: 1, pages: 1, total: 0 });
+    await expect(api.list({ text: '', group: '', sub: '', page: 1 })).resolves.toMatchObject({ ok: true, value: { rows: [], groups: [], subs: [], page: 1 } });
+    Catalog.List.mockResolvedValue({ rows: [row], groups: [{ key: 'staples', label: 'Staples', count: 1 }], subs: [], page: 1, pages: 1, total: 1 });
+    await expect(api.list({ text: 'salt', group: '', sub: '', page: 1 })).resolves.toMatchObject({ ok: true, value: { rows: [row] } });
+    expect(Catalog.List).toHaveBeenLastCalledWith({ text: 'salt', group: '', sub: '', page: 1 });
+    Catalog.Shelves.mockResolvedValue([{ key: 'other', label: 'Other', subs: null }]);
+    await expect(api.shelves()).resolves.toEqual({ ok: true, value: [{ key: 'other', label: 'Other', subs: [] }] });
+    Catalog.Shelves.mockResolvedValue(null);
+    await expect(api.shelves()).resolves.toEqual({ ok: true, value: [] });
+    Catalog.Suggest.mockResolvedValue({ key: 'staples/rice', label: 'Staples › Rice and poha' });
+    await expect(api.suggest('Basmati', '', [])).resolves.toMatchObject({ ok: true, value: { key: 'staples/rice' } });
 
     const form = { name: 'x', brand: '', size: '', category: '', supplier: '', aliases: null, selling: '1', mrp: '', purchase: '', active: true };
-    Catalog.Product.mockResolvedValue({ row, form, history: null });
-    await expect(api.product('p1')).resolves.toEqual({ ok: true, value: { row, form: { ...form, aliases: [] }, history: [] } });
-    Catalog.Save.mockResolvedValue({ row, form, history: null });
+    const place = { key: '', label: '' };
+    Catalog.Product.mockResolvedValue({ row, form, place, history: null });
+    await expect(api.product('p1')).resolves.toEqual({ ok: true, value: { row, form: { ...form, aliases: [] }, place, history: [] } });
+    Catalog.Save.mockResolvedValue({ row, form, place, history: null });
     await expect(api.save('', api.emptyForm('Salt'))).resolves.toMatchObject({ ok: true });
     expect(Catalog.Save).toHaveBeenCalledWith('', expect.objectContaining({ name: 'Salt', active: true }));
-    Catalog.MarkChecked.mockResolvedValue({ row, form, history: [] });
+    Catalog.MarkChecked.mockResolvedValue({ row, form, place, history: [] });
     await expect(api.markChecked('p1')).resolves.toMatchObject({ ok: true });
 
     Catalog.Stale.mockResolvedValue({ days: 30, total: 0, rows: null });
@@ -58,7 +68,7 @@ describe('catalog wrappers', () => {
     });
     Catalog.PreviewImport.mockRejectedValue(goError({ code: 'import', import: 'bad_csv', line: 4 }));
     await expect(api.previewImport('x')).resolves.toMatchObject({ ok: false, code: 'import', importError: { code: 'bad_csv', line: 4, column: '' } });
-    Catalog.Search.mockRejectedValue(new Error('network'));
-    await expect(api.search('x')).resolves.toEqual({ ok: false, code: 'internal', fields: {}, importError: null, rule: '', wait: 0 });
+    Catalog.List.mockRejectedValue(new Error('network'));
+    await expect(api.list({ text: 'x', group: '', sub: '', page: 1 })).resolves.toEqual({ ok: false, code: 'internal', fields: {}, importError: null, rule: '', wait: 0 });
   });
 });

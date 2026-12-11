@@ -12,9 +12,6 @@ import (
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/money"
 )
 
-// browseCount is how many products the empty search lists (DESIGN.md §6.2).
-const browseCount = catalog.SearchLimit
-
 // staleListLimit caps the stale list; the total is still reported.
 const staleListLimit = 200
 
@@ -42,49 +39,160 @@ type Catalog struct {
 	store   CatalogStore
 	storeID ids.StoreID
 	session *Session
+	shelves *catalog.Shelves
 	now     func() time.Time
 	log     *slog.Logger
 }
 
 // NewCatalog returns the Catalog service.
 func NewCatalog(cat *catalog.Catalog, store CatalogStore, storeID ids.StoreID, session *Session, now func() time.Time, log *slog.Logger) *Catalog {
-	return &Catalog{cat: cat, store: store, storeID: storeID, session: session, now: now, log: log}
+	return &Catalog{cat: cat, store: store, storeID: storeID, session: session, shelves: catalog.NewShelves(), now: now, log: log}
 }
 
-// SearchResult is what the Prices list shows. Mode is "results" for a
-// query, or "popular" for the empty search's list: most looked-up first,
-// then the rest by name.
-type SearchResult struct {
-	Mode  string       `json:"mode"`
-	Rows  []ProductRow `json:"rows"`
-	Total int          `json:"total"` // products in the catalogue
+// PageSize is how many products one page of the Prices list shows
+// (DESIGN.md §6.2): one screen on the reference laptop, and few enough to
+// read; the shelf chips and the search box narrow the rest.
+const PageSize = 25
+
+// ListQuery is what the Prices list asks for: the search text, a shelf
+// (group key, catalog.Unsorted, or "" for all), a subcategory key in it
+// ("" for all) and a page number from 1.
+type ListQuery struct {
+	Text  string `json:"text"`
+	Group string `json:"group"`
+	Sub   string `json:"sub"`
+	Page  int    `json:"page"`
 }
 
-// Search finds products for what's typed in the search box. The owner also
-// sees inactive products, so they can be switched back on.
-func (c *Catalog) Search(ctx context.Context, query string) (SearchResult, error) {
+// ShelfCount is one chip above the list: a shelf or subcategory and how
+// many of the products found sit there.
+type ShelfCount struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Count int    `json:"count"`
+}
+
+// ListPage is one page of the Prices list. All counts the products found
+// before the shelf filter (the "All" chip); Total counts them after it.
+// Page is the page shown, clamped to 1..Pages.
+type ListPage struct {
+	Rows     []ProductRow `json:"rows"`
+	Page     int          `json:"page"`
+	Pages    int          `json:"pages"`
+	PageSize int          `json:"pageSize"`
+	From     int          `json:"from"` // 1-based number of the first row shown; 0 when none
+	To       int          `json:"to"`
+	Total    int          `json:"total"`
+	All      int          `json:"all"`
+	Catalog  int          `json:"catalog"` // products in the catalogue, found or not
+	Groups   []ShelfCount `json:"groups"`
+	Subs     []ShelfCount `json:"subs"`
+}
+
+// List returns one page of products for the Prices screen (PRD F1). The
+// owner also sees inactive products, after the active ones, so they can
+// be switched back on.
+func (c *Catalog) List(ctx context.Context, q ListQuery) (ListPage, error) {
 	actor, err := c.actor()
 	if err != nil {
-		return SearchResult{}, err
+		return ListPage{}, err
 	}
 	staleDays, err := c.store.StaleDays(ctx)
 	if err != nil {
-		return SearchResult{}, c.internal(ctx, "read stale days", err)
+		return ListPage{}, c.internal(ctx, "read stale days", err)
+	}
+	pq := catalog.PageQuery{Text: q.Text, Group: q.Group, Sub: q.Sub, IncludeInactive: actor.RequireOwner() == nil, Limit: PageSize}
+	if pq.Group == "" {
+		pq.Sub = ""
+	}
+	page := max(q.Page, 1)
+	pq.Offset = (page - 1) * PageSize
+	res := c.cat.Page(pq)
+	pages := max(1, (res.Total+PageSize-1)/PageSize)
+	if page > pages { // the list shrank under the owner: show its last page
+		page = pages
+		pq.Offset = (page - 1) * PageSize
+		res = c.cat.Page(pq)
 	}
 	now := c.now()
-	res := SearchResult{Mode: "results", Total: c.cat.Count(), Rows: []ProductRow{}}
-	owner := actor.RequireOwner() == nil
-	if isBlank(query) {
-		res.Mode = "popular"
-		for _, p := range c.cat.Browse(browseCount, owner) {
-			res.Rows = append(res.Rows, rowOf(&p, now, staleDays))
+	out := ListPage{
+		Rows: make([]ProductRow, 0, len(res.Products)), Page: page, Pages: pages, PageSize: PageSize,
+		Total: res.Total, All: res.All, Catalog: c.cat.Count(),
+	}
+	for i := range res.Products {
+		out.Rows = append(out.Rows, rowOf(&res.Products[i], c.shelves, now, staleDays))
+	}
+	if len(out.Rows) > 0 {
+		out.From = (page-1)*PageSize + 1
+		out.To = out.From + len(out.Rows) - 1
+	}
+	out.Groups, out.Subs = c.chips(res, q.Group, pq.Sub)
+	return out, nil
+}
+
+// chips lists the shelves that hold something found, in shelf order, with
+// "Not sorted" last; the chosen shelf and subcategory always stay, so a
+// filter can be seen and undone even when it finds nothing.
+func (c *Catalog) chips(p catalog.Page, group, sub string) (groups, subs []ShelfCount) {
+	groups, subs = []ShelfCount{}, []ShelfCount{}
+	for _, g := range c.shelves.Groups() {
+		if n := p.Groups[g.Key]; n > 0 || g.Key == group {
+			groups = append(groups, ShelfCount{Key: g.Key, Label: g.Label, Count: n})
 		}
-		return res, nil
+		if g.Key != group {
+			continue
+		}
+		for _, s := range g.Subs {
+			if n := p.Subs[s.Key]; n > 0 || s.Key == sub {
+				subs = append(subs, ShelfCount{Key: s.Key, Label: s.Label, Count: n})
+			}
+		}
 	}
-	for _, h := range c.cat.Search(query, owner) {
-		res.Rows = append(res.Rows, rowOf(&h.Product, now, staleDays))
+	if n := p.Groups[catalog.Unsorted]; n > 0 || group == catalog.Unsorted {
+		groups = append(groups, ShelfCount{Key: catalog.Unsorted, Label: unsortedLabel, Count: n})
 	}
-	return res, nil
+	return groups, subs
+}
+
+// unsortedLabel names products with no shelf yet, in chips and the picker.
+const unsortedLabel = "Not sorted"
+
+// Shelf is a category with its subcategories, for the category picker.
+type Shelf struct {
+	Key   string       `json:"key"`
+	Label string       `json:"label"`
+	Subs  []ShelfCount `json:"subs"` // Count is unused (0) here
+}
+
+// Shelves returns the built-in categories in shelf order (ADR 0006).
+func (c *Catalog) Shelves() []Shelf {
+	groups := c.shelves.Groups()
+	out := make([]Shelf, 0, len(groups))
+	for _, g := range groups {
+		sh := Shelf{Key: g.Key, Label: g.Label, Subs: make([]ShelfCount, 0, len(g.Subs))}
+		for _, s := range g.Subs {
+			sh.Subs = append(sh.Subs, ShelfCount{Key: s.Key, Label: s.Label})
+		}
+		out = append(out, sh)
+	}
+	return out
+}
+
+// Placement is where a product goes: the stored key ("staples/rice") and
+// its label ("Staples › Rice and poha"); both empty when not sorted.
+type Placement struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}
+
+// Suggest guesses the shelf for a product being typed in, from its name,
+// brand and local names. The owner confirms or changes it.
+func (c *Catalog) Suggest(name, brand string, aliases []string) Placement {
+	return c.placement(c.shelves.Suggest(name, brand, aliases))
+}
+
+func (c *Catalog) placement(p catalog.Place) Placement {
+	return Placement{Key: p.Key(), Label: c.shelves.Label(p)}
 }
 
 // Lookup records that a product's price was looked at, for "most searched".
@@ -163,7 +271,7 @@ func (c *Catalog) Stale(ctx context.Context) (StaleList, error) {
 	now := c.now()
 	out := StaleList{Days: days, Total: total, Rows: make([]ProductRow, 0, len(list))}
 	for i := range list {
-		out.Rows = append(out.Rows, rowOf(&list[i], now, days))
+		out.Rows = append(out.Rows, rowOf(&list[i], c.shelves, now, days))
 	}
 	return out, nil
 }
@@ -222,7 +330,7 @@ func (c *Catalog) detail(ctx context.Context, p *catalog.Product) (ProductDetail
 	if err != nil {
 		return ProductDetail{}, c.internal(ctx, "read stale days", err)
 	}
-	d := ProductDetail{Row: rowOf(p, c.now(), days), Form: formOf(p), History: make([]HistoryRow, 0, len(h))}
+	d := ProductDetail{Row: rowOf(p, c.shelves, c.now(), days), Form: formOf(p, c.shelves), Place: c.placement(c.shelves.Of(p)), History: make([]HistoryRow, 0, len(h))}
 	for i := range h {
 		d.History = append(d.History, historyOf(&h[i], people))
 	}
@@ -244,15 +352,6 @@ func (c *Catalog) actor() (auth.Actor, error) {
 		return auth.Actor{}, &Error{Code: CodeLocked, err: err}
 	}
 	return a, nil
-}
-
-func isBlank(s string) bool {
-	for _, r := range s {
-		if r != ' ' && r != '\t' {
-			return false
-		}
-	}
-	return true
 }
 
 // money formatting helpers for view models.

@@ -3,7 +3,7 @@ import { dialogs } from '../feedback/dialogs.svelte';
 import { toasts } from '../feedback/toasts.svelte';
 import { detail, fail } from '../test/fixtures';
 
-const api = { product: vi.fn(), save: vi.fn(), markChecked: vi.fn() };
+const api = { product: vi.fn(), save: vi.fn(), markChecked: vi.fn(), suggest: vi.fn() };
 vi.mock('../api/catalog', async (orig) => ({ ...(await orig<typeof import('../api/catalog')>()), ...api }));
 
 const { ProductEditor } = await import('./editor.svelte');
@@ -81,5 +81,50 @@ describe('ProductEditor', () => {
     api.product.mockResolvedValue(fail('not_found'));
     await ed.open('gone');
     expect(last()?.text).toBe('That item no longer exists.');
+  });
+
+  it('offers a shelf for a saved product without one, and does not change it unasked', async () => {
+    const ed = new ProductEditor(vi.fn());
+    api.product.mockResolvedValue({ ok: true, value: detail('p1') });
+    api.suggest.mockResolvedValue({ ok: true, value: { key: 'staples/sugar-salt', label: 'Staples › Sugar, salt and jaggery' } });
+    await ed.open('p1');
+    ed.suggestOnChange('Tata Salt');
+    await vi.waitFor(() => {
+      expect(ed.offer?.key).toBe('staples/sugar-salt');
+    });
+    expect(ed.form.category).toBe('');
+    expect(ed.dirty).toBe(false);
+    ed.suggestOnChange('Tata Salt'); // same identity: no new ask
+    expect(api.suggest).toHaveBeenCalledOnce();
+    ed.useOffer();
+    expect(ed.form.category).toBe('staples/sugar-salt');
+    expect(ed.placeSource).toBe('chosen');
+    expect(ed.offer).toBeNull();
+    ed.useOffer(); // nothing left to use
+    expect(ed.placeLabel).toBe('Staples › Sugar, salt and jaggery');
+  });
+
+  it('never asks for a saved product that has a shelf, and drops a guess the owner overtook', async () => {
+    const ed = new ProductEditor(vi.fn());
+    api.product.mockResolvedValue({ ok: true, value: detail('p1', { category: 'staples/sugar-salt' }) });
+    await ed.open('p1');
+    expect(ed.placeLabel).toBe('Staples › Sugar, salt and jaggery');
+    await ed.suggest();
+    expect(api.suggest).not.toHaveBeenCalled();
+
+    const fresh = new ProductEditor(vi.fn());
+    await fresh.open('', 'Basmati');
+    let answer: (v: unknown) => void = () => undefined;
+    api.suggest.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+    const pending = fresh.suggest();
+    fresh.choose('other', 'Other');
+    answer({ ok: true, value: { key: 'staples/rice', label: 'Staples › Rice and poha' } });
+    await pending;
+    expect(fresh.form.category).toBe('other');
+    api.suggest.mockResolvedValue(fail('internal'));
+    const failing = new ProductEditor(vi.fn());
+    await failing.open('', 'x');
+    await failing.suggest();
+    expect(failing.form.category).toBe('');
   });
 });

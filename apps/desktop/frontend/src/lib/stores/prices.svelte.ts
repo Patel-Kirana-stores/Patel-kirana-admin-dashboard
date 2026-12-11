@@ -1,26 +1,35 @@
-// UI state of the Prices screen: the query, what the list shows, which row
-// is highlighted, and which panel or dialog is open. Results come from Go.
+// UI state of the Prices screen: the search text, the chosen shelf and
+// page, which row is highlighted, and whether the product page, the stale
+// list or the import dialog is open. Rows and counts come from Go.
 import { en } from '../i18n/en';
 import { toasts } from '../feedback/toasts.svelte';
 import * as api from '../api/catalog';
-import type { ProductRow, SearchResult, StaleList, Summary } from '../api/catalog';
+import type { ListPage, ProductRow, StaleList, Summary } from '../api/catalog';
 import type { ErrorCode } from '../i18n/en';
 import { LookupTracker } from '../lookups';
 
-export interface PanelTarget {
+export interface ProductTarget {
   /** '' to add a new product */
   id: string;
+  /** a new product's starting name, e.g. what was searched for */
   name: string;
+  /** a new product's starting shelf: the one being browsed */
+  category: string;
 }
+
+export type ListKey = 'ArrowUp' | 'ArrowDown' | 'Enter' | 'PageUp' | 'PageDown';
 
 export class PricesState {
   query = $state('');
-  result = $state<SearchResult | null>(null);
+  group = $state('');
+  sub = $state('');
+  page = $state(1);
+  list = $state<ListPage | null>(null);
   highlight = $state(-1);
-  mode = $state<'search' | 'stale'>('search');
+  mode = $state<'list' | 'stale'>('list');
   stale = $state<StaleList | null>(null);
   summary = $state<Summary | null>(null);
-  panel = $state<PanelTarget | null>(null);
+  editing = $state<ProductTarget | null>(null);
   importing = $state(false);
   failure = $state<ErrorCode | null>(null);
 
@@ -32,7 +41,7 @@ export class PricesState {
   constructor(private readonly owner: () => boolean) {}
 
   get rows(): ProductRow[] {
-    return this.result?.rows ?? [];
+    return this.list?.rows ?? [];
   }
 
   /** current is the highlighted row, or the top row when none is. */
@@ -40,14 +49,14 @@ export class PricesState {
     return this.rows[this.highlight] ?? this.rows[0] ?? null;
   }
 
-  /** search runs the query; answers to older queries are dropped. */
-  async search(query: string): Promise<void> {
+  /** load fetches the page for the current text, shelf and page; answers to older asks are dropped. */
+  async load(): Promise<void> {
     const seq = ++this.seq;
-    if (query.trim() !== '') this.mode = 'search';
-    const r = await api.search(query);
+    const r = await api.list({ text: this.query, group: this.group, sub: this.sub, page: this.page });
     if (seq !== this.seq) return;
     if (r.ok) {
-      this.result = r.value;
+      this.list = r.value;
+      this.page = r.value.page;
       this.highlight = -1;
       this.failure = null;
     } else {
@@ -55,25 +64,59 @@ export class PricesState {
     }
   }
 
-  navigate(key: 'ArrowUp' | 'ArrowDown' | 'Enter'): void {
+  /** typed is a change in the search box: back to page 1 of the list. */
+  typed(): void {
+    this.page = 1;
+    if (this.query.trim() !== '') this.mode = 'list';
+    void this.load();
+  }
+
+  /** setGroup picks a shelf ('' for all); its subcategory filter starts over. */
+  setGroup(key: string): void {
+    this.group = key;
+    this.sub = '';
+    this.page = 1;
+    void this.load();
+  }
+
+  setSub(key: string): void {
+    this.sub = key;
+    this.page = 1;
+    void this.load();
+  }
+
+  goTo(page: number): void {
+    const pages = this.list?.pages ?? 1;
+    const next = Math.min(Math.max(page, 1), pages);
+    if (next === this.page) return;
+    this.page = next;
+    void this.load();
+  }
+
+  navigate(key: ListKey): void {
     if (key === 'ArrowDown') this.highlight = Math.min(this.rows.length - 1, this.highlight + 1);
     else if (key === 'ArrowUp') this.highlight = Math.max(-1, this.highlight - 1);
+    else if (key === 'PageDown') this.goTo(this.page + 1);
+    else if (key === 'PageUp') this.goTo(this.page - 1);
     else if (this.current) this.pick(this.current);
   }
 
-  /** pick is Enter or a click on a row: a lookup, and the panel for the owner. */
+  /** pick is Enter or a click on a row: a lookup, and the product page for the owner. */
   pick(row: ProductRow): void {
     this.tracker.picked(row.id);
-    if (this.owner()) this.panel = { id: row.id, name: row.name };
+    if (this.owner()) this.editing = { id: row.id, name: row.name, category: '' };
   }
 
+  /** addProduct opens a new product, named from the search and on the shelf being browsed. */
   addProduct(): void {
-    this.panel = { id: '', name: this.query.trim() };
+    let category = '';
+    if (this.group !== '' && this.group !== api.UNSORTED) category = this.sub ? `${this.group}/${this.sub}` : this.group;
+    this.editing = { id: '', name: this.query.trim(), category };
   }
 
   /** refresh reloads the list, the figures and, in stale mode, the stale list after a change. */
   async refresh(): Promise<void> {
-    await Promise.all([this.search(this.query), this.loadSummary(), this.mode === 'stale' ? this.loadStale() : Promise.resolve()]);
+    await Promise.all([this.load(), this.loadSummary(), this.mode === 'stale' ? this.loadStale() : Promise.resolve()]);
   }
 
   async loadSummary(): Promise<void> {

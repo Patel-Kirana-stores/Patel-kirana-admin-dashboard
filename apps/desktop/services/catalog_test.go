@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -94,13 +96,13 @@ func TestCatalog_SaveSearchAndDetail(t *testing.T) {
 	}
 
 	*f.now = testutil.T0.Add(40 * 24 * time.Hour)
-	res, err := f.svc.Search(ctx, "namak नमक")
+	res, err := f.svc.List(ctx, ListQuery{Text: "namak नमक"})
 	if err == nil && len(res.Rows) != 0 {
 		t.Fatalf("both words must match: %+v", res.Rows)
 	}
-	res, err = f.svc.Search(ctx, "नमक")
-	if err != nil || res.Mode != "results" || res.Total != 1 || len(res.Rows) != 1 {
-		t.Fatalf("Search = %+v, %v", res, err)
+	res, err = f.svc.List(ctx, ListQuery{Text: "नमक"})
+	if err != nil || res.Total != 1 || res.Catalog != 1 || len(res.Rows) != 1 {
+		t.Fatalf("List = %+v, %v", res, err)
 	}
 	if r := res.Rows[0]; r.CheckedDays != 40 || !r.Stale {
 		t.Fatalf("40 days later row = %+v", r)
@@ -122,23 +124,95 @@ func TestCatalog_SaveSearchAndDetail(t *testing.T) {
 	}
 }
 
-func TestCatalog_PopularAndLookups(t *testing.T) {
+func TestCatalog_ListPagesByName(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, auth.RoleHelper)
-	salt := mustSaveAsOwner(t, f, saltForm())
-	sugar := saltForm()
-	sugar.Name, sugar.Brand = "Sugar", ""
-	mustSaveAsOwner(t, f, sugar)
-	res, err := f.svc.Search(ctx, "  ")
-	if err != nil || res.Mode != "popular" || len(res.Rows) != 2 || res.Rows[0].Name != "Sugar" || res.Total != 2 {
-		t.Fatalf("empty search before lookups = %+v, %v; want everything A–Z", res, err)
+	for i := range PageSize + 3 {
+		form := saltForm()
+		form.Name = fmt.Sprintf("Item %02d", i)
+		mustSaveAsOwner(t, f, form)
 	}
-	if err := f.svc.Lookup(ctx, salt); err != nil {
-		t.Fatal(err)
+	res, err := f.svc.List(ctx, ListQuery{Text: "  "})
+	if err != nil || res.Page != 1 || res.Pages != 2 || res.From != 1 || res.To != PageSize || res.Total != PageSize+3 || res.Rows[0].Name != "Item 00" {
+		t.Fatalf("page 1 = %+v, %v", res, err)
 	}
-	res, err = f.svc.Search(ctx, "")
-	if err != nil || len(res.Rows) != 2 || res.Rows[0].ID != salt {
-		t.Fatalf("empty search after lookup = %+v, %v; want the looked-up product first", res, err)
+	res, _ = f.svc.List(ctx, ListQuery{Page: 2})
+	if res.Page != 2 || res.From != PageSize+1 || res.To != PageSize+3 || len(res.Rows) != 3 {
+		t.Fatalf("page 2 = from %d to %d, %d rows", res.From, res.To, len(res.Rows))
+	}
+	res, _ = f.svc.List(ctx, ListQuery{Page: 9})
+	if res.Page != 2 || len(res.Rows) != 3 {
+		t.Fatal("a page past the end shows the last page")
+	}
+	res, _ = f.svc.List(ctx, ListQuery{Text: "nothing like this"})
+	if res.Page != 1 || res.Pages != 1 || res.From != 0 || res.To != 0 || res.Catalog != PageSize+3 || len(res.Rows) != 0 {
+		t.Fatalf("no match = %+v", res)
+	}
+}
+
+func TestCatalog_ShelvesFilterAndChips(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, auth.RoleOwner)
+	for _, p := range []struct{ name, cat string }{
+		{"India Gate Basmati", "staples/rice"}, {"Sona Masoori", "staples/rice"}, {"Toor Dal", "staples/dal"},
+		{"Surf Excel", "household/detergent"}, {"Loose item", ""},
+	} {
+		form := saltForm()
+		form.Name, form.Category = p.name, p.cat
+		mustSaveAsOwner(t, f, form)
+	}
+	all, err := f.svc.List(ctx, ListQuery{})
+	if err != nil || len(all.Subs) != 0 {
+		t.Fatal(err, all.Subs)
+	}
+	if want := []ShelfCount{{"staples", "Staples", 3}, {"household", "Household", 1}, {"none", "Not sorted", 1}}; !slices.Equal(all.Groups, want) {
+		t.Fatalf("groups = %+v", all.Groups)
+	}
+	st, _ := f.svc.List(ctx, ListQuery{Group: "staples"})
+	if st.Total != 3 || st.All != 5 || !slices.Equal(st.Subs, []ShelfCount{{"rice", "Rice and poha", 2}, {"dal", "Dal and pulses", 1}}) {
+		t.Fatalf("staples = %+v subs %+v", st.Total, st.Subs)
+	}
+	rice, _ := f.svc.List(ctx, ListQuery{Group: "staples", Sub: "rice"})
+	if rice.Total != 2 || rice.Rows[0].Shelf != "Rice and poha" {
+		t.Fatalf("rice = %+v", rice.Rows)
+	}
+	// A chosen shelf stays as a chip even when the search finds nothing on it.
+	none, _ := f.svc.List(ctx, ListQuery{Text: "surf", Group: "staples", Sub: "dal"})
+	if none.Total != 0 || none.All != 1 || !slices.Contains(none.Groups, ShelfCount{"staples", "Staples", 0}) || !slices.Equal(none.Subs, []ShelfCount{{"dal", "Dal and pulses", 0}}) {
+		t.Fatalf("empty shelf = %+v / %+v", none.Groups, none.Subs)
+	}
+	// A subcategory without its group is ignored.
+	if sub, _ := f.svc.List(ctx, ListQuery{Sub: "rice"}); sub.Total != 5 {
+		t.Fatalf("sub alone = %d", sub.Total)
+	}
+	if u, _ := f.svc.List(ctx, ListQuery{Group: "none"}); u.Total != 1 || u.Rows[0].Shelf != "" {
+		t.Fatalf("not sorted = %+v", u.Rows)
+	}
+}
+
+func TestCatalog_ShelvesAndSuggest(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, auth.RoleOwner)
+	sh := f.svc.Shelves()
+	if len(sh) < 5 || sh[0].Key != "staples" || sh[0].Subs[0].Key == "" || sh[len(sh)-1].Key != "other" {
+		t.Fatalf("shelves = %+v", sh)
+	}
+	if got := f.svc.Suggest("Fortune Basmati Rice", "Fortune", nil); got != (Placement{Key: "staples/rice", Label: "Staples › Rice and poha"}) {
+		t.Fatalf("suggest = %+v", got)
+	}
+	if got := f.svc.Suggest("Something", "", nil); got != (Placement{}) {
+		t.Fatalf("no suggestion = %+v", got)
+	}
+	form := saltForm()
+	form.Category = "staples/sugar-salt"
+	d, err := f.svc.Save(ctx, "", form)
+	if err != nil || d.Form.Category != "staples/sugar-salt" || d.Place.Label != "Staples › Sugar, salt and jaggery" || d.Row.Shelf != "Sugar, salt and jaggery" {
+		t.Fatalf("saved = %+v, %v", d, err)
+	}
+	form.Category = "Groceries"
+	got := uiError(t, func() error { _, err := f.svc.Save(ctx, d.Row.ID, form); return err }())
+	if !strings.Contains(got, `"field":"category"`) {
+		t.Fatalf("unknown category = %s", got)
 	}
 }
 
@@ -161,11 +235,11 @@ func TestCatalog_InactiveOnlyForOwner(t *testing.T) {
 	form := saltForm()
 	form.Active = false
 	mustSaveAsOwner(t, f, form)
-	if res, _ := f.svc.Search(ctx, "salt"); len(res.Rows) != 0 {
+	if res, _ := f.svc.List(ctx, ListQuery{Text: "salt"}); len(res.Rows) != 0 {
 		t.Fatal("helper sees an inactive product")
 	}
 	f.svc.session = signedIn(f.owner, "Owner")
-	if res, _ := f.svc.Search(ctx, "salt"); len(res.Rows) != 1 || res.Rows[0].Active {
+	if res, _ := f.svc.List(ctx, ListQuery{Text: "salt"}); len(res.Rows) != 1 || res.Rows[0].Active {
 		t.Fatal("owner should see the inactive product, marked inactive")
 	}
 }
@@ -319,7 +393,7 @@ func TestCatalog_ImportPreviewAndSave(t *testing.T) {
 	if err != nil || sum.Skipped != 1 {
 		t.Fatalf("Import = %+v, %v", sum, err)
 	}
-	if res, _ := f.svc.Search(ctx, "sugar"); len(res.Rows) != 1 {
+	if res, _ := f.svc.List(ctx, ListQuery{Text: "sugar"}); len(res.Rows) != 1 || res.Rows[0].Shelf != "Sugar, salt and jaggery" {
 		t.Fatal("imported Sugar not found")
 	}
 	got := uiError(t, func() error { _, err := f.svc.PreviewImport(ctx, "brand,price\nX,1\n"); return err }())
@@ -376,7 +450,7 @@ func TestCatalog_StorageErrorsAreLoggedNotShown(t *testing.T) {
 	id := mustSaveAsOwner(t, f, saltForm())
 	f.svc.store = brokenSettings{f.svc.store}
 	calls := map[string]func() error{
-		"Search":  func() error { _, err := f.svc.Search(ctx, "salt"); return err },
+		"List":    func() error { _, err := f.svc.List(ctx, ListQuery{Text: "salt"}); return err },
 		"Stale":   func() error { _, err := f.svc.Stale(ctx); return err },
 		"Summary": func() error { _, err := f.svc.Summary(ctx); return err },
 		"Product": func() error { _, err := f.svc.Product(ctx, id); return err },

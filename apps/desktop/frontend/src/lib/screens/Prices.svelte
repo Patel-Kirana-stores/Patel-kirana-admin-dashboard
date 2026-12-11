@@ -7,30 +7,30 @@
   import ErrorBanner from '../components/ErrorBanner.svelte';
   import ImportDialog from '../components/ImportDialog.svelte';
   import PageHeader from '../components/PageHeader.svelte';
-  import ProductPanel from '../components/ProductPanel.svelte';
+  import Pager from '../components/Pager.svelte';
   import ResultList from '../components/ResultList.svelte';
   import SearchBox from '../components/SearchBox.svelte';
+  import ShelfChips from '../components/ShelfChips.svelte';
+  import StaleNotice from '../components/StaleNotice.svelte';
   import StaleView from '../components/StaleView.svelte';
-  import MetricStrip from '../components/MetricStrip.svelte';
   import { en } from '../i18n/en';
   import { me } from '../stores/me.svelte';
   import { nav } from '../stores/nav.svelte';
-  import { PricesState } from '../stores/prices.svelte';
+  import { PricesState, type ListKey } from '../stores/prices.svelte';
   import { shop } from '../stores/shop.svelte';
 
   const LIST_ID = 'price-results';
+  // The product page and its shelf picker are not on the first view: load them when opened (AGENTS.md §6.3).
+  const loadProductPage = () => import('../components/ProductPage.svelte');
   const s = new PricesState(() => me.isOwner);
 
   $effect(() => {
-    void s.search(s.query);
-  });
-
-  $effect(() => {
     void s.loadSummary();
+    void s.load();
   });
 
   $effect(() => {
-    s.tracker.shown(s.query, s.result?.mode === 'results' ? (s.current?.id ?? null) : null);
+    s.tracker.shown(s.query, s.query.trim() !== '' ? (s.current?.id ?? null) : null);
   });
 
   onDestroy(() => {
@@ -41,13 +41,22 @@
     const row = s.highlight >= 0 ? s.rows[s.highlight] : undefined;
     return row ? `${LIST_ID}-${row.id}` : undefined;
   });
+  const groupLabel = $derived(s.list?.groups.find((g) => g.key === s.group)?.label ?? '');
+  const subLabel = $derived(s.list?.subs.find((g) => g.key === s.sub)?.label ?? '');
+  const shelfLabel = $derived(subLabel ? `${groupLabel} › ${subLabel}` : groupLabel);
+  const list = $derived(s.list);
+  const groupCount = $derived(s.list?.groups.find((g) => g.key === s.group)?.count ?? 0);
 
   // Typed handlers: inline arrows in the markup lose their parameter types.
-  function onnavigate(key: 'ArrowUp' | 'ArrowDown' | 'Enter'): void {
+  function onnavigate(key: ListKey): void {
     s.navigate(key);
   }
   function onpick(row: ProductRow): void {
     s.pick(row);
+  }
+  function onchanged(): void {
+    void s.refresh();
+    void shop.load();
   }
   function onmarkchecked(id: string): void {
     void s.markChecked(id);
@@ -55,73 +64,91 @@
   function ondays(days: number): void {
     void s.setStaleDays(days);
   }
-  function onchanged(): void {
-    void s.refresh();
-    void shop.load();
+  function selectGroup(key: string): void {
+    s.setGroup(key);
   }
-
-  function closePanel(): void {
-    s.panel = null;
+  function selectSub(key: string): void {
+    s.setSub(key);
+  }
+  function turn(page: number): void {
+    s.goTo(page);
+  }
+  function closeProduct(): void {
+    s.editing = null;
     nav.focusSearch();
   }
 </script>
 
-<div class="page">
-  <PageHeader title={en.prices.title} subtitle={en.prices.subtitle}>
-    {#snippet actions()}
-      {#if me.isOwner}
-        <Button icon="fileImport" onclick={() => (s.importing = true)}>{en.prices.importCsv}</Button>
-        <Button variant="primary" icon="plus" onclick={() => { s.addProduct(); }}>{en.prices.addProduct}</Button>
-      {/if}
-    {/snippet}
-  </PageHeader>
+{#if s.editing}
+  {#await loadProductPage() then m}
+    <m.default
+      id={s.editing.id}
+      name={s.editing.name}
+      category={s.editing.category}
+      categoryLabel={s.editing.category ? shelfLabel : ''}
+      onclose={closeProduct}
+      {onchanged}
+    />
+  {/await}
+{:else}
+  <div class="page">
+    <PageHeader title={en.prices.title} subtitle={en.prices.subtitle}>
+      {#snippet actions()}
+        {#if me.isOwner}
+          <Button icon="fileImport" onclick={() => (s.importing = true)}>{en.prices.importCsv}</Button>
+          <Button variant="primary" icon="plus" onclick={() => { s.addProduct(); }}>{en.prices.addProduct}</Button>
+        {/if}
+      {/snippet}
+    </PageHeader>
 
-  {#if s.failure}<ErrorBanner message={en.errors[s.failure]} />{/if}
-
-  {#if s.summary}
-    <MetricStrip summary={s.summary} pendingUploads={shop.pendingUploads} onstale={me.isOwner ? () => s.openStale() : undefined} />
-  {/if}
-
-  <Card flush>
-    <div class="top">
-      <SearchBox
-        bind:value={s.query}
-        size="large"
-        label={en.prices.searchLabel}
-        placeholder={en.prices.searchPlaceholder}
-        focusRequest={nav.focusSearchRequest}
-        autofocus
-        {onnavigate}
-        controls={LIST_ID}
-        activeDescendant={active}
-      />
-      {#if s.mode === 'search' && s.result && s.rows.length > 0}
-        <p class="label">{s.result.mode === 'popular' ? en.prices.browse(s.rows.length, s.result.total) : en.prices.results(s.rows.length)}</p>
-      {/if}
-    </div>
-
-    {#if s.mode === 'stale' && s.stale}
-      <StaleView list={s.stale} {onmarkchecked} {ondays} onback={() => (s.mode = 'search')} />
-    {:else if s.rows.length > 0}
-      <ResultList id={LIST_ID} rows={s.rows} highlight={s.highlight} owner={me.isOwner} {onpick} />
-    {:else if s.result?.mode === 'results'}
-      <EmptyState text={en.prices.noMatch}>
-        {#snippet action()}
-          {#if me.isOwner}<Button variant="primary" icon="plus" onclick={() => { s.addProduct(); }}>{en.prices.addProduct}</Button>{/if}
-        {/snippet}
-      </EmptyState>
-    {:else if s.result && s.result.total > 0}
-      <EmptyState text={en.prices.typeToSearch(s.result.total)} />
-    {:else}
-      <EmptyState text={en.prices.empty} />
+    {#if s.failure}<ErrorBanner message={en.errors[s.failure]} />{/if}
+    {#if s.summary && s.summary.stale > 0 && s.mode === 'list'}
+      <StaleNotice count={s.summary.stale} days={s.summary.staleDays} onreview={me.isOwner ? () => s.openStale() : undefined} />
     {/if}
-  </Card>
-</div>
 
-{#if s.panel}
-  {#key s.panel.id}
-    <ProductPanel id={s.panel.id} name={s.panel.name} onclose={closePanel} {onchanged} />
-  {/key}
+    <Card flush>
+      {#if s.mode === 'stale' && s.stale}
+        <StaleView list={s.stale} {onmarkchecked} {ondays} onback={() => (s.mode = 'list')} />
+      {:else}
+        <div class="top">
+          <SearchBox
+            bind:value={s.query}
+            size="large"
+            label={en.prices.searchLabel}
+            placeholder={shelfLabel ? en.prices.searchIn(shelfLabel) : en.prices.searchPlaceholder}
+            focusRequest={nav.focusSearchRequest}
+            autofocus
+            oninput={() => { s.typed(); }}
+            {onnavigate}
+            pageKeys
+            controls={LIST_ID}
+            activeDescendant={active}
+          />
+          {#if list && (list.groups.length > 0 || s.group)}
+            <ShelfChips label={en.prices.shelves} allLabel={en.prices.all} allCount={list.all} items={list.groups} selected={s.group} onselect={selectGroup} />
+          {/if}
+          {#if list && s.group && list.subs.length > 0}
+            <ShelfChips level="sub" label={en.prices.subs(groupLabel)} allLabel={en.prices.allIn(groupLabel)} allCount={groupCount} items={list.subs} selected={s.sub} onselect={selectSub} />
+          {/if}
+        </div>
+        {#if list && list.rows.length > 0}
+          <ResultList id={LIST_ID} rows={list.rows} highlight={s.highlight} owner={me.isOwner} {onpick} />
+          <Pager from={list.from} to={list.to} total={list.total} page={list.page} pages={list.pages} onpage={turn} />
+        {:else if list && list.catalog === 0}
+          <EmptyState text={en.prices.empty} />
+        {:else if list && s.query.trim() !== ''}
+          <EmptyState text={s.group && list.all > 0 ? en.prices.noMatchIn(shelfLabel) : en.prices.noMatch}>
+            {#snippet action()}
+              {#if s.group && list.all > 0}<Button onclick={() => { s.setGroup(''); }}>{en.prices.searchAll}</Button>{/if}
+              {#if me.isOwner}<Button variant="primary" icon="plus" onclick={() => { s.addProduct(); }}>{en.prices.addProduct}</Button>{/if}
+            {/snippet}
+          </EmptyState>
+        {:else if list}
+          <EmptyState text={en.prices.emptyShelf} />
+        {/if}
+      {/if}
+    </Card>
+  </div>
 {/if}
 
 {#if s.importing}
@@ -131,18 +158,12 @@
 <style>
   .page {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-5);
   }
 
   .top {
     display: grid;
     gap: var(--space-3);
     padding: 0 var(--space-6) var(--space-4);
-  }
-
-  .label {
-    margin: 0;
-    font: var(--type-label);
-    color: var(--text-secondary);
   }
 </style>

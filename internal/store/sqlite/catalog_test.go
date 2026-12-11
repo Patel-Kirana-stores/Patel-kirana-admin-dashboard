@@ -326,8 +326,14 @@ func TestCatalog_SurvivesRestart(t *testing.T) {
 	if len(hits) != 1 || hits[0].Product.Selling != 3000 {
 		t.Fatalf("after restart: %+v", hits)
 	}
-	if pop := c.Popular(8); len(pop) != 1 || pop[0].ID != p.ID {
-		t.Fatalf("Popular after restart = %+v", pop)
+	// The lookup survived: it puts Tata Salt before Sugar for "1 kg".
+	if kg := c.Search("1 kg", false); len(kg) != 2 || kg[0].Product.ID != p.ID {
+		t.Fatalf("1 kg after restart = %+v", kg)
+	}
+	// The import put the new Sugar on its shelf (Tata Salt, saved without
+	// one, stays unsorted), and the shelf survived too.
+	if sugar := c.Page(catalog.PageQuery{Group: "staples", Sub: "sugar-salt", Limit: 5}); sugar.Total != 1 || sugar.Products[0].Name != "Sugar" {
+		t.Fatalf("sugar-salt shelf after restart = %+v", sugar.Products)
 	}
 	h, err := c.History(ctx, p.ID)
 	if err != nil || len(h) != 2 || h[0].Source != catalog.SourceImport {

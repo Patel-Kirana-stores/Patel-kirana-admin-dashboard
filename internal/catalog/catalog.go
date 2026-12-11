@@ -58,6 +58,8 @@ type Catalog struct {
 
 	popMu sync.RWMutex
 	pop   map[ids.ProductID]int64 // lookups per product: "most searched"
+
+	shelves *Shelves // read-only after Open
 }
 
 // Open loads every product and lookup count and builds the index.
@@ -73,7 +75,7 @@ func Open(ctx context.Context, store Store, cfg Config) (*Catalog, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load lookups: %w", err)
 	}
-	c := &Catalog{cfg: cfg, store: store, pop: pop}
+	c := &Catalog{cfg: cfg, store: store, pop: pop, shelves: NewShelves()}
 	c.index.Store(NewIndex(products))
 	return c, nil
 }
@@ -102,63 +104,6 @@ func (c *Catalog) Search(q string, includeInactive bool) []Hit {
 }
 
 func (c *Catalog) lookupsLocked(id ids.ProductID) int64 { return c.pop[id] }
-
-// Browse is the empty search's list (DESIGN.md §6.2): the most looked-up
-// products, then the rest by name, up to n. The owner also sees inactive
-// products, after the active ones.
-func (c *Catalog) Browse(n int, includeInactive bool) []Product {
-	out := c.Popular(n)
-	seen := make(map[ids.ProductID]bool, len(out))
-	for i := range out {
-		seen[out[i].ID] = true
-	}
-	ix := c.index.Load()
-	for pass := 0; pass < 2 && len(out) < n; pass++ {
-		wantActive := pass == 0
-		if !wantActive && !includeInactive {
-			break
-		}
-		for _, i := range ix.byName {
-			p := &ix.products[i]
-			if len(out) == n {
-				break
-			}
-			if p.Active == wantActive && !seen[p.ID] {
-				out = append(out, *p)
-			}
-		}
-	}
-	return out
-}
-
-// Popular returns up to n active products that have been looked up, most
-// looked-up first (the empty-search list, DESIGN.md §6.2).
-func (c *Catalog) Popular(n int) []Product {
-	ix := c.index.Load()
-	c.popMu.RLock()
-	type item struct {
-		p Product
-		n int64
-	}
-	items := make([]item, 0, len(c.pop))
-	for id, count := range c.pop {
-		if p, ok := ix.Product(id); ok && p.Active && count > 0 {
-			items = append(items, item{p, count})
-		}
-	}
-	c.popMu.RUnlock()
-	sort.Slice(items, func(i, j int) bool {
-		if items[i].n != items[j].n {
-			return items[i].n > items[j].n
-		}
-		return items[i].p.Name < items[j].p.Name
-	})
-	out := make([]Product, 0, min(n, len(items)))
-	for _, it := range items[:min(n, len(items))] {
-		out = append(out, it.p)
-	}
-	return out
-}
 
 // Product returns one product.
 func (c *Catalog) Product(id ids.ProductID) (Product, error) {
@@ -225,7 +170,7 @@ func (c *Catalog) Save(ctx context.Context, actor auth.Actor, id ids.ProductID, 
 	if err := actor.RequireOwner(); err != nil {
 		return Product{}, err
 	}
-	f, err := in.parse()
+	f, err := in.parse(c.shelves, true)
 	if err != nil {
 		return Product{}, err
 	}

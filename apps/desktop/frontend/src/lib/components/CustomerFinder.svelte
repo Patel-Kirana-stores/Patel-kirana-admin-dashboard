@@ -2,7 +2,7 @@
   import { pick, type CustomerRow } from '../api/khata';
   import { en } from '../i18n/en';
   import Icon from './Icon.svelte';
-  import SearchBox from './SearchBox.svelte';
+  import SearchBox, { type NavKey } from './SearchBox.svelte';
 
   // DESIGN.md §6.4, step 1 of the counter flow: type a name and only the
   // best few matches show (recent customers while the box is empty), never
@@ -52,10 +52,10 @@
     else if (canAdd) onadd?.(typed);
   }
 
-  function navigate(key: 'ArrowUp' | 'ArrowDown' | 'Enter'): void {
+  function navigate(key: NavKey): void {
     if (key === 'ArrowDown') active = Math.min(active + 1, count - 1);
     else if (key === 'ArrowUp') active = Math.max(active - 1, 0);
-    else open(active);
+    else if (key === 'Enter') open(active);
   }
 
   const balanceText = (r: CustomerRow): string =>

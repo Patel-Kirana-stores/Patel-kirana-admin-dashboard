@@ -17,8 +17,8 @@ describe('Sidebar', () => {
     const onselect = vi.fn();
     render(Sidebar, { ...base, active: 'khata', onselect });
     expect(screen.getByRole('button', { name: /^Khata/ })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('button', { name: /^Prices/ })).not.toHaveAttribute('aria-current');
-    await fireEvent.click(screen.getByRole('button', { name: /^Prices/ }));
+    expect(screen.getByRole('button', { name: /^Products/ })).not.toHaveAttribute('aria-current');
+    await fireEvent.click(screen.getByRole('button', { name: /^Products/ }));
     expect(onselect).toHaveBeenCalledWith('prices');
   });
 
