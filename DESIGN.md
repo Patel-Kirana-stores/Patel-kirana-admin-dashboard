@@ -79,6 +79,7 @@ No web fonts: they cost load time. Use the Windows system fonts, which also cove
 
 - Spacing scale (px): 4, 8, 12, 16, 20, 24, 32. Tokens `--space-1` … `--space-7`.
 - Radius: `--radius-sm` 6 px (chips), `--radius` 8 px (inputs, buttons), `--radius-lg` 12 px (cards, dialogs).
+- Overlays: `--panel-width` 440 px (product panel), `--dialog-width` 720 px (dialogs), `--backdrop` `rgb(36 21 13 / 0.2)` behind dialogs.
 - Borders: 1 px. **No shadows** except dialogs (`0 8px 24px rgb(36 21 13 / 0.12)`).
 - Minimum window 1024×640; designed for 1366×768 (most common Indian laptop screen), scales to 1920×1080.
 - Content max width 1200 px, centred.
@@ -110,6 +111,9 @@ White page, centred card: wordmark "Patel Kirana Stores" at `--type-title`, pers
 - Result row: name + size (left), "Check price · 41d ago" in `--warning` when stale or "4d ago" in `--text-muted`, selling price right-aligned at weight 600, MRP struck through only if higher than selling price.
 - Empty search shows the 8 most-searched products. No results: "No match. Try a brand or local name." and, for the owner, an "Add product" button.
 - Owner sees an edit icon on hover/focus of each row; `Enter` on a focused row opens the product panel.
+- Owner toolbar between the search box and the list, right-aligned: "Stale prices · N" (ghost, only when N > 0), "Import CSV" (ghost), "Add product" (secondary). The left side of that bar labels the list ("Most looked up" or "N products"). Helpers see only the label.
+- **Stale mode** replaces the list with the products not checked in N days (N from a 7/14/30/60/90 select, saved in Settings too), most looked up first, each with a "Checked" button; "Back to search" or typing returns to search.
+- **Import CSV** opens a `Dialog`: choose file → summary ("12 new · 40 price updates · 3 unchanged · 2 with problems"), ignored columns, a table of rows (line, product, old → new price, status and problem) with problem rows on `--danger-bg` → "Import N products". Nothing is saved until that button.
 
 ### 6.3 Product panel (owner)
 Right-side panel (440 px) over the list, not a new page. Fields in this order: name, brand, size, selling price, MRP, purchase price, aliases (chips input), category, supplier, active. "Mark price checked" secondary button. Price history list at the bottom. Save: primary button; `Ctrl+S` saves; `Esc` closes (asks only if there are unsaved changes).
@@ -138,7 +142,13 @@ Store details, people and PINs, devices (revoke), backups (last local backup, la
 | `ResultRow`, `LedgerRow`, `CustomerRow` | 44 px min height, 1 px top divider, hover `--brand-50`, selected `--brand-100`, keyboard focus ring. |
 | `SyncBadge` | 4 states (§3 colours): All saved (cloud-check icon) · Offline, N waiting (wifi-off) · Uploading N (refresh, rotating only while active) · Problem (alert; click opens details). |
 | `Toast` | Bottom-right, 4 s, one at a time; for confirmations like "₹110 udhaar added for Ramesh P." with an Undo for 5 s (owner) that creates a reversal. |
-| `Dialog` | Centred, 12 px radius, the only element with a shadow; focus trapped; `Esc` closes. |
+| `Dialog` | Native `<dialog>` opened with `showModal()` (focus trap and `Esc` for free), centred, `--dialog-width` max, 12 px radius, `--backdrop` behind it; the only element with a shadow. |
+| `TextField` | `Input` with label, optional "(optional)" tag, `₹` prefix for prices, hint or error underneath. |
+| `ChipsInput` | Aliases: `Enter` or `,` adds a chip, `Backspace` on empty input removes the last, × removes one; duplicates ignored. |
+| `ResultList` / `ProductLine` | The Prices list (`role="listbox"`, driven from the search box with `aria-activedescendant`) and its row, shared with the stale list. |
+| `ProductPanel` | §6.3. Status line ("Saved.", "Price marked as checked.") under the buttons, `aria-live="polite"`. Unsaved changes + `Esc`/× → inline "Discard unsaved changes?" with Discard (danger) / Keep editing. |
+| `PriceHistory` | Newest first: "₹28 → ₹30 · MRP ₹30 → ₹32", then "8 Dec · CSV import by Owner". |
+| `StaleView` | §6.2 stale mode. |
 | `EmptyState` | One line of text and at most one button. |
 | `Card` | White surface, 1 px `--border`, `--radius-lg`, 24 px padding, optional `--type-heading` title. Holds each screen's content. |
 | `ErrorBanner` | Full-width strip under the top bar, `--danger` on `--danger-bg`, `role="alert"`. Only for "the app can't work" errors (local data unreadable); everything else is inline. |

@@ -194,7 +194,7 @@ Keep `README.md` and this section in sync with the real commands.
 | Server memory at idle | ≤ 60 MB |
 
 ### 6.2 How to stay fast
-- **Search** runs on an in-memory index in Go (normalised names + aliases, prefix map + trigram set for typos), built at startup and updated on every product change. No SQL `LIKE` per keystroke.
+- **Search** runs on an in-memory index in Go (`internal/catalog`): names, brands, sizes and aliases are normalised (NFKD, lower-case, Latin accents dropped, Devanagari kept) into words; a query word matches by prefix on a sorted vocabulary, or with one edit (OSA distance, words of 4+ letters) against vocabulary words of nearly the same length. Trigrams were rejected: they miss a swapped pair in a 4-letter word ("atta" → "taat"). The index is built at startup and rebuilt and swapped atomically on every product change (≈15 ms for 3,000 products). No SQL `LIKE` per keystroke.
 - **SQLite**: one writer connection (serialised writes), a small read pool; pragmas at open:
   `journal_mode=WAL`, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`, `temp_store=MEMORY`, `recursive_triggers=ON`.
   `synchronous=FULL` is deliberate: a confirmed khata entry must survive a power cut. `recursive_triggers=ON` makes `INSERT OR REPLACE` fire the append-only delete triggers, which it otherwise skips silently.

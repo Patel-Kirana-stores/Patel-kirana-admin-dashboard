@@ -25,6 +25,7 @@ var floors = map[string]float64{
 	"internal/ledger":       95,
 	"internal/sync":         95,
 	"internal/auth":         85,
+	"internal/catalog":      85,
 	"internal/ids":          85,
 	"internal/logfile":      85,
 	"internal/store/sqlite": 85,
