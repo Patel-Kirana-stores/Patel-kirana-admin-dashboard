@@ -9,13 +9,24 @@
     active: Tab;
     onselect: (tab: Tab) => void;
     pendingUploads: number;
+    /** off | ok | failing (ADR 0010) */
+    cloud?: string;
+    refused?: number;
     person: string;
     role: string;
     onquick: () => void;
     onsignout: () => void;
   }
 
-  let { active, onselect, pendingUploads, person, role, onquick, onsignout }: Props = $props();
+  let { active, onselect, pendingUploads, cloud = 'off', refused = 0, person, role, onquick, onsignout }: Props = $props();
+  const s = en.shell;
+  const strong = $derived(refused > 0 ? s.refused(refused) : pendingUploads > 0 ? s.waiting(pendingUploads) : s.saved);
+  const hint = $derived(
+    refused > 0 ? s.refusedHint
+    : cloud === 'failing' ? s.offline
+    : cloud === 'off' ? (pendingUploads > 0 ? s.waitingHint : s.savedHint)
+    : pendingUploads > 0 ? s.uploading : s.cloudSaved,
+  );
 
   const ICONS: Record<Tab, IconName> = { prices: 'tag', khata: 'notebook', settings: 'settings' };
 </script>
@@ -61,11 +72,11 @@
   </button>
 
   <div class="foot">
-    <div class="sync" class:waiting={pendingUploads > 0} role="status">
+    <div class="sync" class:waiting={pendingUploads > 0 || cloud === 'failing' || refused > 0} role="status">
       <span class="dot" aria-hidden="true"></span>
       <div>
-        <p class="strong">{pendingUploads > 0 ? en.shell.waiting(pendingUploads) : en.shell.saved}</p>
-        <p class="hint">{pendingUploads > 0 ? en.shell.waitingHint : en.shell.savedHint}</p>
+        <p class="strong">{strong}</p>
+        <p class="hint">{hint}</p>
       </div>
     </div>
     {#if person}

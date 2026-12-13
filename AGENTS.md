@@ -108,6 +108,8 @@ PKS_CRASH_ROUNDS=200 go test -run TestCrash -count=1 ./internal/store/sqlite/
 sqlc generate                                   # after editing internal/store/*/queries or migrations
 cd apps/desktop && wails3 generate bindings -ts -i   # also runs inside wails3 build/dev
 python scripts/appicon.py apps/desktop/build/appicon.png apps/desktop/frontend/src/assets/logo-mark.svg   # then: cd apps/desktop && wails3 task common:generate:icons
+go run ./scripts/cloudschema -env .env       # create the cloud tables (schema pks) in an empty Supabase project; prints no secrets
+PKS_TEST_DATABASE_URL=postgres://… go test ./internal/store/postgres/   # cloud tests; they DROP schema pks, so use a throwaway database
 go run ./scripts/seed -data <absolute folder> scripts/seed/products-sample.csv   # sample products for dev/demos; run the app with PKS_DATA_DIR=<same folder>
 ```
 
@@ -191,7 +193,7 @@ Keep `README.md` and this section in sync with the real commands.
 | Desktop RAM (incl. WebView2) | ≤ 200 MB |
 | `StoreManager.exe` size | ≤ 25 MB |
 | Frontend JS loaded at start, gzip | ≤ 60 KB (all chunks together ≤ 120 KB) |
-| Frontend CSS, gzip | ≤ 12 KB |
+| Frontend CSS, gzip | ≤ 13 KB (raised from 12 KB at M3: the app has grown five screens of dialogs; CSS loads from the app itself, not the network) |
 | Server p95 latency `/v1/sync/push` (100 ops) | ≤ 150 ms (excluding network) |
 | Server memory at idle | ≤ 60 MB |
 

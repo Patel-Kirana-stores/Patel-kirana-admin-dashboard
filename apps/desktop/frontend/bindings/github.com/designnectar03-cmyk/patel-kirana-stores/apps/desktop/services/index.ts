@@ -4,6 +4,7 @@
 import * as Access from "./access.js";
 import * as App from "./app.js";
 import * as Catalog from "./catalog.js";
+import * as Cloud from "./cloud.js";
 import * as Khata from "./khata.js";
 import * as Messages from "./messages.js";
 import * as Settings from "./settings.js";
@@ -11,6 +12,7 @@ export {
     Access,
     App,
     Catalog,
+    Cloud,
     Khata,
     Messages,
     Settings
@@ -23,6 +25,7 @@ export type {
     AppInfo,
     AuditRow,
     BackupRow,
+    CloudView,
     CustomerDetail,
     CustomerForm,
     CustomerQuery,

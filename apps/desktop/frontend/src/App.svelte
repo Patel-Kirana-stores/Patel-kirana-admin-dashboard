@@ -31,8 +31,14 @@
   });
 
   $effect(() => {
-    if (session.status === 'signedIn') void shop.load();
-    else quickOpen = false;
+    if (session.status !== 'signedIn') {
+      quickOpen = false;
+      return;
+    }
+    void shop.load();
+    // Uploads happen in Go in the background; keep the badge current.
+    const timer = setInterval(() => void shop.load(), 5000);
+    return () => { clearInterval(timer); };
   });
 
   function select(tab: Tab): void {
@@ -76,6 +82,8 @@
       active={nav.tab}
       onselect={select}
       pendingUploads={shop.pendingUploads}
+      cloud={shop.cloud}
+      refused={shop.refused}
       person={me.name}
       role={me.role}
       onquick={() => { quickOpen = true; }}

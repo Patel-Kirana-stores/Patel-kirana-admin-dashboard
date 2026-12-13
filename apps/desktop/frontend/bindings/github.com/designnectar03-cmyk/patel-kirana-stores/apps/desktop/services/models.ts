@@ -81,6 +81,24 @@ export interface BackupRow {
 }
 
 /**
+ * CloudView is the state of cloud sync. The connection string never
+ * leaves Go.
+ */
+export interface CloudView {
+    /**
+     * off | ok | failing
+     */
+    "state": string;
+    "pending": number;
+    "refused": number;
+
+    /**
+     * RFC 3339, "" before the first upload
+     */
+    "lastSync": string;
+}
+
+/**
  * CustomerDetail is everything the customer pane shows.
  */
 export interface CustomerDetail {

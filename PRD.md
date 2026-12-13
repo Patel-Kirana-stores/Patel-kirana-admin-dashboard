@@ -116,6 +116,9 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 - The app matches lines to products. The owner reviews a diff (old → new price, suggested selling price from a margin rule) and approves the rows they want. **Nothing changes without approval.**
 - Invoice images are stored in cloud storage and linked to the price history rows they caused.
 
+### Cloud copy (ADR 0010)
+Settings > **Cloud copy**: the owner pastes the Supabase connection string once (kept in Windows Credential Manager) and every change uploads in the background, within seconds when online. The sidebar says "All changes saved · Saved in the cloud", "N changes to upload · Uploading", "Can’t reach the cloud. Will retry." or "N changes refused by the cloud". The shop never waits on it. Not built yet: restoring a laptop from the cloud, a second device.
+
 ### F8 WhatsApp notifications
 **Now (ADR 0009):** after every udhaar, payment, opening balance or correction, the toast and the ledger line offer **WhatsApp**: a preview of the message in English or मराठी, then "Open WhatsApp" opens the owner's WhatsApp with it typed in, to send with one press. Khata > **Reminders** lists customers owing 30 days or more, longest first, with when each was last reminded, and a **Remind** button. Customers without a mobile number get no button. Nothing is ever sent by the app itself.
 

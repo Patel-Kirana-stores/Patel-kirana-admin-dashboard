@@ -8,6 +8,7 @@ import (
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/customers"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/sync"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/testutil"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/whatsapp"
 )
@@ -56,6 +57,9 @@ func TestClosedDB_EveryCallReportsAnError(t *testing.T) {
 		"MessageLang":   func() error { _, err := db.MessageLang(ctx); return err },
 		"Messaged":      func() error { _, err := db.MessagedEntries(ctx, custA); return err },
 		"LastReminders": func() error { _, err := db.LastReminders(ctx); return err },
+		"Pending":       func() error { _, err := db.Pending(ctx, 10); return err },
+		"Acknowledge":   func() error { return db.Acknowledge(ctx, []sync.Ack{{ID: opID(9)}}, testutil.T0) },
+		"RefusedOps":    func() error { _, err := db.RefusedOps(ctx); return err },
 	}
 	for name, call := range calls {
 		if err := call(); err == nil {

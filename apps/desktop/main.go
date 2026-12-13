@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"embed"
@@ -23,7 +24,9 @@ import (
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/customers"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/logfile"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/postgres"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/sqlite"
+	pksync "github.com/designnectar03-cmyk/patel-kirana-stores/internal/sync"
 )
 
 // version matches info.version in build/config.yml.
@@ -70,10 +73,14 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 		return fmt.Errorf("open local database: %w", err)
 	}
 	var wg sync.WaitGroup
+	var link *cloudLink
 	defer func() {
-		// Stop the backup loop before closing the database it reads.
+		// Stop the background loops before closing what they use.
 		stop()
 		wg.Wait()
+		if link != nil {
+			link.swap(nil)
+		}
 		closeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		err = errors.Join(err, db.Close(closeCtx))
@@ -87,8 +94,11 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 	if err != nil {
 		return err
 	}
+	link = w.cloud
 	wg.Go(func() { w.backups.Run(ctx, time.Hour, log) })
 	wg.Go(func() { w.session.Run(ctx, services.FlushEvery, log) })
+	wg.Go(func() { w.cloud.resume(ctx, os.Getenv, log) })
+	wg.Go(func() { w.cloud.worker.Run(ctx, time.After) })
 	log.Info("started", "version", version, "products", w.products, "customers", w.customers,
 		"startup_ms", time.Since(start).Milliseconds())
 
@@ -130,6 +140,7 @@ type wiring struct {
 	services  []application.Service
 	backups   *backup.Backups
 	session   *services.Session
+	cloud     *cloudLink
 	products  int
 	customers int
 }
@@ -166,6 +177,14 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, open openers, l
 		return wiring{}, err
 	}
 	backups := backup.New(db, cfg.BackupDir, india, time.Now)
+	link := &cloudLink{
+		who: postgres.Identity{
+			Store: id.Store, StoreName: brand, Device: id.Device, DeviceName: deviceName(),
+			Owner: id.Owner, OwnerName: cmp.Or(id.OwnerName, "Owner"),
+		},
+		secrets: newSecrets(),
+	}
+	link.worker = pksync.NewWorker(db, link.current, time.Now, log)
 	return wiring{
 		services: []application.Service{
 			application.NewService(services.NewApp(db, session, version, log)),
@@ -174,8 +193,10 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, open openers, l
 			application.NewService(services.NewKhata(khata, db, id.Store, session, time.Now, log)),
 			application.NewService(services.NewMessages(khata, db, open.url, session, time.Now, log)),
 			application.NewService(services.NewSettings(db, backups, open.folder, session, time.Now, log)),
+			application.NewService(services.NewCloud(link, db, session, log)),
 		},
 		backups:   backups,
+		cloud:     link,
 		session:   session,
 		products:  cat.Count(),
 		customers: khata.Totals().Active,

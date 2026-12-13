@@ -222,6 +222,8 @@ The khata is used at the counter by people who may have little schooling, so it 
 A danger `ConfirmDialog` "Reverse entry": the entry (kind, amount, note), its date and the balance now; a required **Reason**. A refusal from Go shows in the dialog and keeps the reason. Confirm button "Reverse ₹110". Reversals are written to the security log.
 
 ### 6.6 Settings (owner)
+**Cloud copy** card (right column, above Backups): a line on what it does; the state in bold (“Not connected. Everything is saved on this laptop only.”, green “Connected”, red “Can’t reach the cloud…”); when connected, “Last upload Today 16:05 · Nothing waiting”, refused rows in red, and a ghost **Disconnect** that asks first. Not connected: a password-type **Connection string** field with the Supabase hint and **Connect** (“Connecting…” while Go checks it). The sidebar sync line follows the same states.
+
 Sidebar item. Page header, then cards:
 - **Your login:** name, login ID, email ("Not set"), "Signed in until" (the 15-day limit). Buttons: Edit details (dialog: name, login ID, email, current password), Change password (dialog: current, new, new again; eye on each), Sign out.
 - **Security:** "Lock after" select (1–120 minutes) with Save; the price-staleness days (changed on Prices).
