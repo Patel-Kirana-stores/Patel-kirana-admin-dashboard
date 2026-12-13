@@ -66,8 +66,12 @@ export class KhataStore {
     this.setQuery(dues ? { filter: 'dues', sort: 'amount' } : { filter: 'all', sort: 'name', text: '' });
   }
 
+  /** openHistory shows the full khata, reloaded so Undo and Reverse
+   * reflect the time now, not when the customer was opened. */
   openHistory(): void {
-    if (this.detail) this.view = 'history';
+    if (!this.detail) return;
+    this.view = 'history';
+    void this.reload();
   }
 
   /** select opens a customer's entry step; null goes back to the name box. */
@@ -161,6 +165,8 @@ export class KhataStore {
     const r = await api.undo(customerId, entryId);
     if (!r.ok) {
       this.toastFailure(r);
+      // The 2 minutes ran out while the screen showed Undo: show Reverse.
+      if (r.code === 'rule' && r.rule === 'undo_expired') await this.reload();
       return;
     }
     if (this.lastSaved?.entryId === entryId) this.lastSaved = null;

@@ -167,6 +167,30 @@ describe('KhataStore', () => {
     expect(last()).toMatchObject({ tone: 'success', text: 'Ramesh Kumar is back in the list' });
   });
 
+  it('reloads the full khata when opened, and after an undo that came too late', async () => {
+    const k = await opened();
+    expect(api.customer).toHaveBeenCalledTimes(1);
+    k.openHistory();
+    expect(k.view).toBe('history');
+    await vi.waitFor(() => {
+      expect(api.customer).toHaveBeenCalledTimes(2);
+    });
+    api.undo.mockResolvedValueOnce(ruleFail('undo_expired'));
+    await k.undo('c1', 'e1');
+    expect(last()?.text).toBe(en.rules.undo_expired);
+    expect(api.customer).toHaveBeenCalledTimes(3);
+    api.undo.mockResolvedValueOnce(fail('storage_unavailable'));
+    await k.undo('c1', 'e1');
+    expect(api.customer).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not open the full khata with no customer', () => {
+    const k = new KhataStore();
+    k.openHistory();
+    expect(k.view).not.toBe('history');
+    expect(api.customer).not.toHaveBeenCalled();
+  });
+
   it('toasts load failures', async () => {
     api.overview.mockResolvedValue(fail('storage_unavailable'));
     const k = new KhataStore();
