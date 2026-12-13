@@ -59,7 +59,7 @@ describe('QuickEntryDialog', () => {
     await waitFor(() => {
       expect(onclose).toHaveBeenCalled();
     });
-    expect(api.addEntry).toHaveBeenCalledWith({ customerId: 'c2', kind: 'udhaar', amount: '30', note: '', entryId: 'e9', confirmed: false });
+    expect(api.addEntry).toHaveBeenCalledWith({ customerId: 'c2', kind: 'udhaar', method: '', amount: '30', note: '', entryId: 'e9', confirmed: false });
   });
 
   it('shows a refused amount, and Esc goes back to the name', async () => {

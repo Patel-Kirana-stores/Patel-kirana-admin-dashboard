@@ -42,8 +42,8 @@ func (q *Queries) CustomerBalance(ctx context.Context, arg CustomerBalanceParams
 const insertLedgerEntry = `-- name: InsertLedgerEntry :exec
 INSERT INTO ledger_entries (
     id, store_id, customer_id, kind, direction, amount_paise,
-    reverses_entry_id, note, created_at, created_by, device_id
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    reverses_entry_id, note, created_at, created_by, device_id, payment_method
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertLedgerEntryParams struct {
@@ -58,6 +58,7 @@ type InsertLedgerEntryParams struct {
 	CreatedAt       string
 	CreatedBy       string
 	DeviceID        string
+	PaymentMethod   string
 }
 
 func (q *Queries) InsertLedgerEntry(ctx context.Context, arg InsertLedgerEntryParams) error {
@@ -73,6 +74,7 @@ func (q *Queries) InsertLedgerEntry(ctx context.Context, arg InsertLedgerEntryPa
 		arg.CreatedAt,
 		arg.CreatedBy,
 		arg.DeviceID,
+		arg.PaymentMethod,
 	)
 	return err
 }
@@ -105,7 +107,7 @@ func (q *Queries) InsertOutbox(ctx context.Context, arg InsertOutboxParams) erro
 
 const listLedgerEntries = `-- name: ListLedgerEntries :many
 SELECT e.id, e.store_id, e.customer_id, e.kind, e.direction, e.amount_paise,
-       e.reverses_entry_id, e.note, e.created_at, e.created_by, e.device_id,
+       e.reverses_entry_id, e.note, e.created_at, e.created_by, e.device_id, e.payment_method,
        s.seq AS synced_seq
 FROM ledger_entries e
 LEFT JOIN ledger_entry_sync s ON s.entry_id = e.id
@@ -130,6 +132,7 @@ type ListLedgerEntriesRow struct {
 	CreatedAt       string
 	CreatedBy       string
 	DeviceID        string
+	PaymentMethod   string
 	SyncedSeq       sql.NullInt64
 }
 
@@ -154,6 +157,7 @@ func (q *Queries) ListLedgerEntries(ctx context.Context, arg ListLedgerEntriesPa
 			&i.CreatedAt,
 			&i.CreatedBy,
 			&i.DeviceID,
+			&i.PaymentMethod,
 			&i.SyncedSeq,
 		); err != nil {
 			return nil, err

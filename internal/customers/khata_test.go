@@ -180,12 +180,13 @@ func TestAddEntry_Validation(t *testing.T) {
 		in   EntryInput
 		want error
 	}{
-		"opening via quick entry": {EntryInput{Customer: c.ID, Kind: ledger.KindOpening, Amount: "10"}, ErrKindInvalid},
-		"empty amount":            {EntryInput{Customer: c.ID, Kind: ledger.KindUdhaar, Amount: " "}, field.ErrRequired},
-		"zero":                    {EntryInput{Customer: c.ID, Kind: ledger.KindUdhaar, Amount: "0"}, ErrAmountZero},
-		"three decimals":          {EntryInput{Customer: c.ID, Kind: ledger.KindUdhaar, Amount: "1.005"}, money.ErrTooManyDecimals},
-		"above limit":             {EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Amount: "1000001"}, money.ErrAboveEntryLimit},
-		"unknown customer":        {EntryInput{Customer: ids.CustomerID{9}, Kind: ledger.KindUdhaar, Amount: "1"}, ErrNotFound},
+		"opening via quick entry":  {EntryInput{Customer: c.ID, Kind: ledger.KindOpening, Amount: "10"}, ErrKindInvalid},
+		"empty amount":             {EntryInput{Customer: c.ID, Kind: ledger.KindUdhaar, Amount: " "}, field.ErrRequired},
+		"zero":                     {EntryInput{Customer: c.ID, Kind: ledger.KindUdhaar, Amount: "0"}, ErrAmountZero},
+		"three decimals":           {EntryInput{Customer: c.ID, Kind: ledger.KindUdhaar, Amount: "1.005"}, money.ErrTooManyDecimals},
+		"above limit":              {EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Method: ledger.MethodCash, Amount: "1000001"}, money.ErrAboveEntryLimit},
+		"payment without a method": {EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Amount: "1"}, ErrMethodNeeded},
+		"unknown customer":         {EntryInput{Customer: ids.CustomerID{9}, Kind: ledger.KindUdhaar, Amount: "1"}, ErrNotFound},
 	} {
 		if _, err := f.k.AddEntry(bg, owner, tt.in); !errors.Is(err, tt.want) {
 			t.Errorf("%s: err = %v, want %v", name, err, tt.want)
@@ -266,7 +267,7 @@ func TestUndo_MakersOwnEntryWithinWindow(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	c := f.add(t, "Ramesh", "")
-	mine, err := f.k.AddEntry(bg, owner, EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Amount: "500", Confirmed: true})
+	mine, err := f.k.AddEntry(bg, owner, EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Method: ledger.MethodCash, Amount: "500", Confirmed: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +345,7 @@ func TestTotalsAndToday(t *testing.T) {
 		t.Fatalf("Totals = %+v", tot)
 	}
 	day, err := f.k.Today(bg, ist)
-	if err != nil || day != (DayTotals{Given: rupees(150), GivenEntries: 1, Received: rupees(25), ReceivedEntries: 1}) {
+	if err != nil || day != (DayTotals{Given: rupees(150), GivenEntries: 1, Received: rupees(25), ReceivedCash: rupees(25), ReceivedEntries: 1}) {
 		t.Fatalf("Today = %+v %v", day, err)
 	}
 	*f.now = f.now.Add(24 * time.Hour)
@@ -368,7 +369,7 @@ func TestConcurrentEntries_KeepTheSumExact(t *testing.T) {
 			if i%2 == 1 {
 				kind = ledger.KindReceived
 			}
-			_, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c.ID, Kind: kind, Amount: "7", Confirmed: true})
+			_, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c.ID, Kind: kind, Method: ledger.MethodCash, Amount: "7", Confirmed: true})
 			done <- err
 		}()
 	}

@@ -193,6 +193,7 @@ var fieldCodes = []struct {
 	{customers.ErrPhoneInvalid, "phone_invalid"},
 	{customers.ErrPhoneTaken, "phone_taken"},
 	{customers.ErrAmountZero, "amount_zero"},
+	{customers.ErrMethodNeeded, "method_needed"},
 	{customers.ErrNoteNeeded, "note_needed"},
 	{field.ErrRequired, "required"},
 	{field.ErrTooLong, "too_long"},

@@ -101,7 +101,8 @@ func customerFormOf(c *customers.Customer) CustomerForm {
 type LedgerLine struct {
 	ID         string `json:"id"`
 	Kind       string `json:"kind"`
-	At         string `json:"at"` // UTC, RFC 3339; the UI shows it in IST
+	Method     string `json:"method"` // cash | upi for a payment, else ""
+	At         string `json:"at"`     // UTC, RFC 3339; the UI shows it in IST
 	Amount     string `json:"amount"`
 	Increase   bool   `json:"increase"` // adds to what the customer owes
 	Note       string `json:"note"`
@@ -117,7 +118,7 @@ type LedgerLine struct {
 
 func lineOf(l *customers.Line, people map[ids.PersonID]string, actor auth.Actor, now time.Time) LedgerLine {
 	out := LedgerLine{
-		ID: l.ID.String(), Kind: string(l.Kind), At: l.CreatedAt.UTC().Format(time.RFC3339),
+		ID: l.ID.String(), Kind: string(l.Kind), Method: string(l.Method), At: l.CreatedAt.UTC().Format(time.RFC3339),
 		Amount: l.Amount.String(), Increase: l.Direction == ledger.Increase, Note: l.Note,
 		By: people[l.CreatedBy], InCloud: l.InCloud, Reversed: !l.ReversedBy.IsZero(),
 		Balance: abs(l.Balance).String(), State: stateOf(l.Balance),
@@ -152,6 +153,8 @@ type KhataMetrics struct {
 	GivenCount    int    `json:"givenCount"`
 	ReceivedToday string `json:"receivedToday"`
 	ReceivedCount int    `json:"receivedCount"`
+	ReceivedCash  string `json:"receivedCash"`
+	ReceivedUPI   string `json:"receivedUpi"`
 	Customers     int    `json:"customers"`
 	OverLimit     int    `json:"overLimit"`
 }
@@ -162,6 +165,7 @@ type EntryForm struct {
 	Kind       string `json:"kind"` // udhaar | received
 	Amount     string `json:"amount"`
 	Note       string `json:"note"`
+	Method     string `json:"method"` // cash | upi, for a payment
 	// EntryID is the ID Check handed out for this review ("" lets Go pick
 	// one). Confirmed: the person saw the warnings and chose to save.
 	EntryID   string `json:"entryId"`

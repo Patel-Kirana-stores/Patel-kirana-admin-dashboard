@@ -33,6 +33,19 @@ func (k Kind) Valid() bool {
 	return false
 }
 
+// Method is how a payment was received.
+type Method string
+
+// Payment methods. Only a KindReceived entry has one; entries saved before
+// methods were recorded have none.
+const (
+	MethodCash Method = "cash"
+	MethodUPI  Method = "upi"
+)
+
+// Valid reports whether m is a known way of paying.
+func (m Method) Valid() bool { return m == MethodCash || m == MethodUPI }
+
 // Direction is +1 when an entry increases what the customer owes and −1 when
 // it decreases it.
 type Direction int8
@@ -52,6 +65,7 @@ const MaxNoteRunes = 200
 // Errors returned by the ledger. Callers check them with errors.Is.
 var (
 	ErrMissingID         = errors.New("ledger: entry, store, customer, person or device id missing")
+	ErrMethodInvalid     = errors.New("ledger: a payment is cash or UPI, and only a payment has a method")
 	ErrKindInvalid       = errors.New("ledger: unknown entry kind")
 	ErrDirectionInvalid  = errors.New("ledger: direction doesn't match the entry kind")
 	ErrAmountInvalid     = errors.New("ledger: amount must be above zero and at most the per-entry limit")
@@ -87,6 +101,7 @@ type Entry struct {
 	Direction       Direction
 	Amount          money.Paise
 	ReversesEntryID ids.EntryID // zero unless Kind is KindReversal
+	Method          Method      // how a payment came; "" for everything else
 	Note            string
 	CreatedAt       time.Time // device clock, UTC
 	CreatedBy       ids.PersonID
@@ -108,6 +123,7 @@ type Draft struct {
 	// with money owed (Increase) or an advance paid (Decrease).
 	Direction Direction
 	Amount    money.Paise
+	Method    Method // KindReceived only
 	Note      string
 	CreatedAt time.Time
 	CreatedBy ids.PersonID
@@ -127,6 +143,7 @@ func New(d Draft) (Entry, error) {
 		Kind:       d.Kind,
 		Direction:  dir,
 		Amount:     d.Amount,
+		Method:     d.Method,
 		Note:       strings.TrimSpace(d.Note),
 		CreatedAt:  d.CreatedAt.UTC(),
 		CreatedBy:  d.CreatedBy,
@@ -191,6 +208,9 @@ func (e Entry) validateCommon() error {
 	}
 	if e.Amount <= 0 || e.Amount > money.MaxEntry {
 		return ErrAmountInvalid
+	}
+	if e.Method != "" && (e.Kind != KindReceived || !e.Method.Valid()) {
+		return ErrMethodInvalid
 	}
 	if !utf8.ValidString(e.Note) || strings.ContainsRune(e.Note, 0) {
 		return ErrNoteInvalid

@@ -54,6 +54,7 @@ type LedgerEntry struct {
 	CreatedAt       string
 	CreatedBy       string
 	DeviceID        string
+	PaymentMethod   string
 }
 
 type LedgerEntrySync struct {

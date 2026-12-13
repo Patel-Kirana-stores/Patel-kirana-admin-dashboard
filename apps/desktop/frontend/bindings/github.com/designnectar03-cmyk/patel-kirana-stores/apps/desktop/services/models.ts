@@ -201,6 +201,11 @@ export interface EntryForm {
     "note": string;
 
     /**
+     * cash | upi, for a payment
+     */
+    "method": string;
+
+    /**
      * EntryID is the ID Check handed out for this review ("" lets Go pick
      * one). Confirmed: the person saw the warnings and chose to save.
      */
@@ -330,6 +335,8 @@ export interface KhataMetrics {
     "givenCount": number;
     "receivedToday": string;
     "receivedCount": number;
+    "receivedCash": string;
+    "receivedUpi": string;
     "customers": number;
     "overLimit": number;
 }
@@ -340,6 +347,11 @@ export interface KhataMetrics {
 export interface LedgerLine {
     "id": string;
     "kind": string;
+
+    /**
+     * cash | upi for a payment, else ""
+     */
+    "method": string;
 
     /**
      * UTC, RFC 3339; the UI shows it in IST

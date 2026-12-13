@@ -53,6 +53,7 @@ func (db *DB) AppendEntryAudited(ctx context.Context, e ledger.Entry, op ids.OpI
 			CreatedAt:       formatTime(e.CreatedAt),
 			CreatedBy:       e.CreatedBy.String(),
 			DeviceID:        e.DeviceID.String(),
+			PaymentMethod:   string(e.Method),
 		}); err != nil {
 			return fmt.Errorf("insert entry: %w", err)
 		}
@@ -149,5 +150,6 @@ func entryFromRow(r *sqlitedb.ListLedgerEntriesRow) (ledger.Entry, error) {
 	e.Direction = ledger.Direction(r.Direction)
 	e.Amount = money.Paise(r.AmountPaise)
 	e.Note = r.Note
+	e.Method = ledger.Method(r.PaymentMethod)
 	return e, e.Validate()
 }

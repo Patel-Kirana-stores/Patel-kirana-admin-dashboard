@@ -141,7 +141,7 @@ describe('Khata screen', () => {
     await fireEvent.keyDown(save, { key: 'Enter' });
     await fireEvent.keyDown(save, { key: 'Enter', repeat: true });
     await waitFor(() => {
-      expect(api.addEntry).toHaveBeenCalledWith({ customerId: 'c1', kind: 'udhaar', amount: '150', note: 'atta', entryId: 'e9', confirmed: false });
+      expect(api.addEntry).toHaveBeenCalledWith({ customerId: 'c1', kind: 'udhaar', method: '', amount: '150', note: 'atta', entryId: 'e9', confirmed: false });
     });
     expect(api.addEntry).toHaveBeenCalledTimes(1);
     const box = await screen.findByRole('searchbox', { name: f.label });
@@ -171,9 +171,15 @@ describe('Khata screen', () => {
     await fireEvent.keyDown(amount, { key: 'R' });
     review = await screen.findByRole('dialog', { name: t.review.title });
     api.addEntry.mockResolvedValue({ ok: true, value: entrySaved(customerDetail('c1', 'Ramesh Kumar', {}, rows[0]), { kind: 'received' }) });
+    // A payment is cash unless the check says UPI (the U key, or the radio).
+    expect(await screen.findByRole('radio', { name: 'Cash' })).toBeChecked();
+    await fireEvent.keyDown(screen.getByRole('dialog'), { key: 'u' });
+    expect(screen.getByRole('radio', { name: 'UPI' })).toBeChecked();
+    await fireEvent.keyDown(screen.getByRole('dialog'), { key: 'c' });
+    await fireEvent.click(screen.getByRole('radio', { name: 'UPI' }));
     await fireEvent.keyDown(within(review).getByRole('button', { name: /Save anyway/ }), { key: 'Enter', ctrlKey: true });
     await waitFor(() => {
-      expect(api.addEntry).toHaveBeenCalledWith(expect.objectContaining({ kind: 'received', amount: '1500', confirmed: true }));
+      expect(api.addEntry).toHaveBeenCalledWith(expect.objectContaining({ kind: 'received', method: 'upi', amount: '1500', confirmed: true }));
     });
   });
 

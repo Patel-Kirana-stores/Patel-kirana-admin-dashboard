@@ -122,7 +122,7 @@ func (s *shop) customer(t testing.TB, name string) CustomerDetail {
 func (s *shop) give(t testing.TB, id, kind, amount string) EntrySaved {
 	t.Helper()
 	// Confirmed: these tests build histories; the warnings have their own tests.
-	sv, err := s.khata.AddEntry(ctx, EntryForm{CustomerID: id, Kind: kind, Amount: amount, Confirmed: true})
+	sv, err := s.khata.AddEntry(ctx, EntryForm{CustomerID: id, Kind: kind, Method: "cash", Amount: amount, Confirmed: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -402,7 +402,7 @@ func TestKhata_WarningsNeedConfirmAndSaveOnce(t *testing.T) {
 	if len(ck.Warnings) != 1 || ck.Warnings[0].Code != "unusual" || ck.Warnings[0].Typical != "₹110" {
 		t.Fatalf("unusual = %+v", ck.Warnings)
 	}
-	ck, _ = s.khata.Check(ctx, EntryForm{CustomerID: c.Row.ID, Kind: "received", Amount: "500"})
+	ck, _ = s.khata.Check(ctx, EntryForm{CustomerID: c.Row.ID, Kind: "received", Method: "cash", Amount: "500"})
 	if len(ck.Warnings) != 1 || ck.Warnings[0].Advance != "₹80" || ck.AfterState != StateAdvance {
 		t.Fatalf("advance = %+v", ck)
 	}

@@ -43,7 +43,7 @@ export function customerRow(id: string, name: string, extra: Partial<CustomerRow
 
 export function line(id: string, extra: Partial<LedgerLine> = {}): LedgerLine {
   return {
-    id, kind: 'udhaar', at: '2026-12-11T05:12:00Z', amount: '₹50', increase: true, note: '', by: 'Ramesh',
+    id, kind: 'udhaar', method: '', at: '2026-12-11T05:12:00Z', amount: '₹50', increase: true, note: '', by: 'Ramesh',
     inCloud: false, reversed: false, reverses: '', balance: '₹50', state: 'due', canUndo: false, canReverse: true, ...extra,
   };
 }
@@ -67,7 +67,7 @@ export function entrySaved(d: CustomerDetail = customerDetail(), extra: Partial<
 export function entryCheck(extra: Partial<EntryCheck> = {}): EntryCheck {
   return {
     customer: customerRow('c1', 'Ramesh Kumar', { note: 'Gali 3', phone: '9000000101', balance: '₹100', state: 'due' }),
-    kind: 'udhaar', amount: '₹50', paise: 5000, note: '', before: '₹100', beforeState: 'due', after: '₹150', afterState: 'due',
+    kind: 'udhaar', amount: '₹50', paise: 5000, note: '',  before: '₹100', beforeState: 'due', after: '₹150', afterState: 'due',
     warnings: [], entryId: 'e9', ...extra,
   };
 }
@@ -78,7 +78,7 @@ export function warning(code: string, extra: Partial<EntryWarning> = {}): EntryW
 
 export function overviewOf(rows: CustomerRow[]): Overview {
   return {
-    metrics: { due: '₹50', owing: 1, givenToday: '₹50', givenCount: 1, receivedToday: '₹0', receivedCount: 0, customers: rows.length, overLimit: 0 },
+    metrics: { due: '₹50', owing: 1, givenToday: '₹50', givenCount: 1, receivedToday: '₹0', receivedCount: 0, receivedCash: '₹0', receivedUpi: '₹0', customers: rows.length, overLimit: 0 },
     rows,
     counts: { all: rows.length, dues: 1, removed: 0 },
   };

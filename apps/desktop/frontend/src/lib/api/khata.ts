@@ -38,10 +38,14 @@ export interface EntryCheck extends Omit<M.EntryCheck, 'warnings'> {
   warnings: EntryWarning[];
 }
 
+export type PaymentMethod = 'cash' | 'upi';
+
 /** EntryForm is an entry to check or save. entryId is the one Check gave. */
 export interface EntryForm {
   customerId: string;
   kind: EntryKind;
+  /** how a payment came in; '' for udhaar */
+  method: PaymentMethod | '';
   amount: string;
   note: string;
   entryId: string;
@@ -92,9 +96,9 @@ export function similar(name: string, except = ''): Promise<Result<CustomerRow[]
   return call(async () => (await Khata.Similar(name, except)) ?? []);
 }
 
-export function check(f: Omit<EntryForm, 'entryId' | 'confirmed'>): Promise<Result<EntryCheck>> {
+export function check(f: Omit<EntryForm, 'entryId' | 'confirmed' | 'method'>): Promise<Result<EntryCheck>> {
   return call(async () => {
-    const c = await Khata.Check({ ...f, entryId: '', confirmed: false });
+    const c = await Khata.Check({ ...f, method: '', entryId: '', confirmed: false });
     return { ...c, warnings: c.warnings ?? [] };
   });
 }

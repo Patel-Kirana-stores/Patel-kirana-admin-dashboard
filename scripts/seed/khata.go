@@ -46,6 +46,14 @@ func r(days int, amount, note string) demoEntry {
 
 func wrong(e demoEntry) demoEntry { e.mistake = true; return e }
 
+// method is how a demo payment came in: its note says UPI, or it was cash.
+func (e demoEntry) method() ledger.Method {
+	if e.note == "UPI" {
+		return ledger.MethodUPI
+	}
+	return ledger.MethodCash
+}
+
 var demoCustomers = []demoCustomer{
 	{name: "Ramesh Kumar", phone: "9000000101", note: "Gali 3", limit: "2000", opening: "640",
 		entries: []demoEntry{u(18, "320", "atta 10 kg"), r(12, "500", "cash"), u(6, "185", "dal, sugar"), u(2, "1240", "monthly ration"), u(0, "90", "milk, bread")}},
@@ -106,7 +114,7 @@ func seedKhata(ctx context.Context, db *sqlite.DB, id sqlite.Identity) error {
 		for i, e := range c.entries {
 			// Spread the day's entries over shop hours, oldest first.
 			now = real.AddDate(0, 0, -e.daysAgo).Add(-time.Duration(len(c.entries)-i) * 37 * time.Minute)
-			sv, err := k.AddEntry(ctx, actor, customers.EntryInput{Customer: row.ID, Kind: e.kind, Amount: e.amount, Note: e.note, Confirmed: true}) // demo history: warnings are expected (the ₹1200 slip)
+			sv, err := k.AddEntry(ctx, actor, customers.EntryInput{Customer: row.ID, Kind: e.kind, Amount: e.amount, Note: e.note, Method: e.method(), Confirmed: true}) // demo history: warnings are expected (the ₹1200 slip)
 			if err != nil {
 				return fmt.Errorf("entry for %s: %w", c.name, err)
 			}

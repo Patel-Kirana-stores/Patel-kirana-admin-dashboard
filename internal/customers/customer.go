@@ -27,6 +27,7 @@ const (
 	FieldNote   = "note"
 	FieldLimit  = "limit"
 	FieldAmount = "amount"
+	FieldMethod = "method"
 	FieldReason = "reason"
 )
 
@@ -37,6 +38,7 @@ var (
 	ErrNotFound      = errors.New("customers: customer not found")
 	ErrInactive      = errors.New("customers: customer was removed")
 	ErrHasBalance    = errors.New("customers: settle the balance before removing the customer")
+	ErrMethodNeeded  = errors.New("customers: say whether the payment was cash or UPI")
 	ErrAmountZero    = errors.New("customers: amount must be above zero")
 	ErrKindInvalid   = errors.New("customers: entries are udhaar or received")
 	ErrEntryNotFound = errors.New("customers: entry not found")

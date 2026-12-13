@@ -89,7 +89,7 @@ func TestCheckEntry_DetailsAndBalance(t *testing.T) {
 	if len(w) != 2 || w[0].Typical != rupees(100) || w[1].Limit != rupees(500) {
 		t.Fatalf("details = %+v", w)
 	}
-	got, _ = f.k.CheckEntry(bg, EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Amount: "450"})
+	got, _ = f.k.CheckEntry(bg, EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Method: ledger.MethodCash, Amount: "450"})
 	if len(got.Warnings) != 1 || got.Warnings[0].Advance != rupees(50) || got.After != rupees(-50) {
 		t.Fatalf("advance = %+v", got)
 	}
@@ -173,7 +173,7 @@ func TestAddEntry_WarningsNeedConfirm(t *testing.T) {
 		t.Fatalf("confirmed = %+v %v", s, err)
 	}
 	// No warnings: nothing to confirm.
-	if _, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Amount: "40"}); err != nil {
+	if _, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Method: ledger.MethodCash, Amount: "40"}); err != nil {
 		t.Fatalf("plain entry: %v", err)
 	}
 }

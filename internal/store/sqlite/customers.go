@@ -118,8 +118,15 @@ func (db *DB) DayTotals(ctx context.Context, store ids.StoreID, from, to time.Ti
 		switch ledger.Kind(r.Kind) {
 		case ledger.KindUdhaar:
 			t.Given, t.GivenEntries = money.Paise(r.Total), int(r.Entries)
-		case ledger.KindReceived:
-			t.Received, t.ReceivedEntries = money.Paise(r.Total), int(r.Entries)
+		case ledger.KindReceived: // one row per method
+			t.Received += money.Paise(r.Total)
+			t.ReceivedEntries += int(r.Entries)
+			switch ledger.Method(r.PaymentMethod) {
+			case ledger.MethodCash:
+				t.ReceivedCash = money.Paise(r.Total)
+			case ledger.MethodUPI:
+				t.ReceivedUPI = money.Paise(r.Total)
+			}
 		}
 	}
 	return t, nil

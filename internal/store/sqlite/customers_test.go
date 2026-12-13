@@ -44,7 +44,7 @@ func TestKhata_OverRealSQLite(t *testing.T) {
 		t.Fatal(err)
 	}
 	now = now.Add(time.Minute)
-	e, err := k.AddEntry(ctx, auth.Actor{Person: helper, Role: auth.RoleHelper}, customers.EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Amount: "240"})
+	e, err := k.AddEntry(ctx, auth.Actor{Person: helper, Role: auth.RoleHelper}, customers.EntryInput{Customer: c.ID, Kind: ledger.KindReceived, Method: ledger.MethodCash, Amount: "240"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,14 @@ func TestDayTotals_CountsOnlyTheDayAndSkipsReversed(t *testing.T) {
 	db, _ := openTemp(t)
 	seed(t, db)
 	mk := func(n uint64, k ledger.Kind, amt money.Paise, at time.Time) ledger.Entry {
-		e, err := ledger.New(ledger.Draft{ID: entryID(n), StoreID: storeA, CustomerID: custA, Kind: k, Amount: amt, CreatedAt: at, CreatedBy: owner, DeviceID: devA})
+		method := ledger.Method("")
+		if k == ledger.KindReceived {
+			method = ledger.MethodUPI
+			if amt%2 == 1 {
+				method = ledger.MethodCash
+			}
+		}
+		e, err := ledger.New(ledger.Draft{ID: entryID(n), StoreID: storeA, CustomerID: custA, Kind: k, Amount: amt, CreatedAt: at, CreatedBy: owner, DeviceID: devA, Method: method})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -103,9 +110,10 @@ func TestDayTotals_CountsOnlyTheDayAndSkipsReversed(t *testing.T) {
 		mk(4, ledger.KindReceived, 500, day.Add(time.Hour)),
 		mk(5, ledger.KindUdhaar, 8000, day.Add(2*time.Hour)), // reversed below
 		mk(6, ledger.KindReceived, 9, day.Add(24*time.Hour)), // tomorrow
+		mk(8, ledger.KindReceived, 301, day.Add(4*time.Hour)),
 	}
 	for i, e := range entries {
-		if err := db.AppendEntry(ctx, e, opID(uint64(i+1))); err != nil {
+		if err := db.AppendEntry(ctx, e, opID(uint64(i+10))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -117,18 +125,18 @@ func TestDayTotals_CountsOnlyTheDayAndSkipsReversed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AppendEntry(ctx, rev, opID(7)); err != nil {
+	if err := db.AppendEntry(ctx, rev, opID(99)); err != nil {
 		t.Fatal(err)
 	}
 	got, err := db.DayTotals(ctx, storeA, day, day.Add(24*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != (customers.DayTotals{Given: 6000, GivenEntries: 2, Received: 500, ReceivedEntries: 1}) {
+	if got != (customers.DayTotals{Given: 6000, GivenEntries: 2, Received: 801, ReceivedEntries: 2, ReceivedCash: 301, ReceivedUPI: 500}) {
 		t.Fatalf("DayTotals = %+v", got)
 	}
 	flows, err := db.Flows(ctx, storeA)
-	if err != nil || len(flows) != 7 || flows[6].Signed != -8000 || flows[6].Kind != ledger.KindReversal {
+	if err != nil || len(flows) != 8 || flows[7].Signed != -8000 || flows[7].Kind != ledger.KindReversal {
 		t.Fatalf("Flows = %+v %v", flows, err)
 	}
 }

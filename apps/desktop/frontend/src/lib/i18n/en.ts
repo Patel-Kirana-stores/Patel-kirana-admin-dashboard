@@ -210,6 +210,7 @@ export const en = {
     atLine: (line: number) => ` (row ${line})`,
   },
   fields: {
+    method_needed: 'Choose cash or UPI.',
     category_duplicate: 'There is already a category with this name here.',
     category_unknown: 'That category no longer exists. Choose another.',
     required: 'Required.',
@@ -261,7 +262,7 @@ export const en = {
       words: 'Type the amount',
       bump: '↑ ↓ change by ₹10 · Shift ↑ ↓ by ₹100',
       note: 'Note (optional)',
-      notePlaceholder: 'What was bought, or how it was paid',
+      notePlaceholder: 'Note, for example what was bought',
       udhaar: 'Udhaar given',
       received: 'Payment received',
       choose: 'Now press U for udhaar or R for payment.',
@@ -301,8 +302,10 @@ export const en = {
         state === 'due' ? `Owes ${b}` : state === 'advance' ? `${b} advance` : 'Settled',
       removed: 'This customer was removed. Bring them back to add entries.',
     },
+    methods: { cash: 'Cash', upi: 'UPI' } as Record<string, string>,
     review: {
       title: 'Check before saving',
+      paidBy: 'Paid by',
       udhaar: 'Udhaar · credit given',
       received: 'Received · payment',
       balance: 'Balance',

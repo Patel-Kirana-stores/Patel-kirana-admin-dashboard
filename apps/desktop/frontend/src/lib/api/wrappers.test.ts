@@ -47,10 +47,10 @@ describe('khata wrappers', () => {
   it('send entry forms and unwrap saved entries', async () => {
     Khata.Check.mockResolvedValue({ entryId: 'e1', warnings: null });
     await expect(khata.check({ customerId: 'c1', kind: 'udhaar', amount: '50', note: 'atta' })).resolves.toMatchObject({ ok: true, value: { warnings: [] } });
-    expect(Khata.Check).toHaveBeenCalledWith({ customerId: 'c1', kind: 'udhaar', amount: '50', note: 'atta', entryId: '', confirmed: false });
+    expect(Khata.Check).toHaveBeenCalledWith({ customerId: 'c1', kind: 'udhaar', method: '', amount: '50', note: 'atta', entryId: '', confirmed: false });
     const saved = { entryId: 'e1', customer: detail };
     for (const [name, call] of [
-      ['AddEntry', () => khata.addEntry({ customerId: 'c1', kind: 'received', amount: '20', note: 'cash', entryId: 'e1', confirmed: true })],
+      ['AddEntry', () => khata.addEntry({ customerId: 'c1', kind: 'received', method: 'cash', amount: '20', note: 'cash', entryId: 'e1', confirmed: true })],
       ['AddOpening', () => khata.addOpening('c1', true, '100', '')],
       ['Reverse', () => khata.reverse('c1', 'e1', 'wrong')],
       ['Undo', () => khata.undo('c1', 'e1')],

@@ -56,6 +56,7 @@ type LedgerEntryPayload struct {
 	AmountPaise     money.Paise    `json:"amount_paise"`
 	ReversesEntryID *ids.EntryID   `json:"reverses_entry_id,omitempty"`
 	Note            string         `json:"note"`
+	PaymentMethod   ledger.Method  `json:"payment_method,omitempty"`
 	CreatedAt       string         `json:"created_at"`
 	CreatedBy       ids.PersonID   `json:"created_by"`
 	DeviceID        ids.DeviceID   `json:"device_id"`
@@ -75,9 +76,11 @@ func PayloadFromEntry(e ledger.Entry) LedgerEntryPayload {
 		Direction:   int8(e.Direction),
 		AmountPaise: e.Amount,
 		Note:        e.Note,
-		CreatedAt:   e.CreatedAt.UTC().Format(TimeLayout),
-		CreatedBy:   e.CreatedBy,
-		DeviceID:    e.DeviceID,
+
+		PaymentMethod: e.Method,
+		CreatedAt:     e.CreatedAt.UTC().Format(TimeLayout),
+		CreatedBy:     e.CreatedBy,
+		DeviceID:      e.DeviceID,
 	}
 	if !e.ReversesEntryID.IsZero() {
 		r := e.ReversesEntryID

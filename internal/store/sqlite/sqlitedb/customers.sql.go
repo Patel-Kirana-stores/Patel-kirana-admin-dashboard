@@ -11,12 +11,12 @@ import (
 )
 
 const dayTotals = `-- name: DayTotals :many
-SELECT kind, CAST(COALESCE(SUM(amount_paise), 0) AS INTEGER) AS total, COUNT(*) AS entries
+SELECT kind, payment_method, CAST(COALESCE(SUM(amount_paise), 0) AS INTEGER) AS total, COUNT(*) AS entries
 FROM ledger_entries e
 WHERE e.store_id = ? AND e.created_at >= ? AND e.created_at < ?
   AND e.kind IN ('udhaar', 'received')
   AND NOT EXISTS (SELECT 1 FROM ledger_entries r WHERE r.reverses_entry_id = e.id)
-GROUP BY kind
+GROUP BY kind, payment_method
 `
 
 type DayTotalsParams struct {
@@ -26,9 +26,10 @@ type DayTotalsParams struct {
 }
 
 type DayTotalsRow struct {
-	Kind    string
-	Total   int64
-	Entries int64
+	Kind          string
+	PaymentMethod string
+	Total         int64
+	Entries       int64
 }
 
 func (q *Queries) DayTotals(ctx context.Context, arg DayTotalsParams) ([]DayTotalsRow, error) {
@@ -40,7 +41,12 @@ func (q *Queries) DayTotals(ctx context.Context, arg DayTotalsParams) ([]DayTota
 	items := []DayTotalsRow{}
 	for rows.Next() {
 		var i DayTotalsRow
-		if err := rows.Scan(&i.Kind, &i.Total, &i.Entries); err != nil {
+		if err := rows.Scan(
+			&i.Kind,
+			&i.PaymentMethod,
+			&i.Total,
+			&i.Entries,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

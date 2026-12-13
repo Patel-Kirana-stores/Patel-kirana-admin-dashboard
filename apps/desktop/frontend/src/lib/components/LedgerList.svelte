@@ -32,7 +32,7 @@
         <li class:reversed={l.reversed} class:reversal={l.kind === 'reversal'}>
           <span class="when">{formatWhen(l.at)}</span>
           <span class="what">
-            <span class="kind {l.kind}">{en.khata.ledger.kinds[l.kind] ?? l.kind}</span>
+            <span class="kind {l.kind}">{en.khata.ledger.kinds[l.kind] ?? l.kind}{#if l.method}&nbsp;· {en.khata.methods[l.method]}{/if}</span>
             {#if l.reversed}<span class="tag">{en.khata.ledger.reversed}</span>{/if}
             <span class="meta">{meta(l)}</span>
           </span>

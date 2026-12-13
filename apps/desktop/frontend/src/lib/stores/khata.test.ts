@@ -13,7 +13,7 @@ vi.mock('../api/app', () => ({ appInfo }));
 
 const { KhataStore, PAGE, UNDO_TOAST_MS, UNDO_WINDOW_MS } = await import('./khata.svelte');
 
-const form = (extra = {}) => ({ customerId: 'c1', kind: 'udhaar' as const, amount: '50', note: 'atta', entryId: 'e9', confirmed: false, ...extra });
+const form = (extra = {}) => ({ customerId: 'c1', kind: 'udhaar' as const, method: '' as const, amount: '50', note: 'atta', entryId: 'e9', confirmed: false, ...extra });
 
 const last = () => toasts.items.at(-1);
 

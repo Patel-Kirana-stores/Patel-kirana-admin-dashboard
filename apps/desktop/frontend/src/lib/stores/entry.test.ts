@@ -133,7 +133,7 @@ describe('EntryDraft', () => {
     finish({ ok: true, value: entrySaved() });
     expect(await first).toMatchObject({ entryId: 'e9' });
     expect(api.addEntry).toHaveBeenCalledTimes(1);
-    expect(api.addEntry).toHaveBeenCalledWith({ customerId: 'c1', kind: 'udhaar', amount: '50', note: '', entryId: 'e9', confirmed: false });
+    expect(api.addEntry).toHaveBeenCalledWith({ customerId: 'c1', kind: 'udhaar', method: '', amount: '50', note: '', entryId: 'e9', confirmed: false });
     expect([d.amount, d.review]).toEqual(['', null]);
     expect(await d.confirm(false)).toBeNull(); // nothing open
   });

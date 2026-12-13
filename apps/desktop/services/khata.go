@@ -82,6 +82,7 @@ func (s *Khata) Overview(ctx context.Context, q CustomerQuery) (Overview, error)
 		Due: t.Due.String(), Owing: t.Owing, Customers: t.Active, OverLimit: t.OverLimit,
 		GivenToday: day.Given.String(), GivenCount: day.GivenEntries,
 		ReceivedToday: day.Received.String(), ReceivedCount: day.ReceivedEntries,
+		ReceivedCash: day.ReceivedCash.String(), ReceivedUPI: day.ReceivedUPI.String(),
 	}
 	rows := s.k.List(customers.Query{Text: q.Text, Filter: filter, Sort: sort})
 	out.Rows = make([]CustomerRow, len(rows))
@@ -251,7 +252,7 @@ func (s *Khata) AddEntry(ctx context.Context, form EntryForm) (EntrySaved, error
 	if err != nil {
 		return EntrySaved{}, err
 	}
-	in := customers.EntryInput{
+	in := customers.EntryInput{Method: ledger.Method(form.Method),
 		Customer: cid, Kind: ledger.Kind(form.Kind), Amount: form.Amount, Note: form.Note, Confirmed: form.Confirmed,
 	}
 	if form.EntryID != "" {

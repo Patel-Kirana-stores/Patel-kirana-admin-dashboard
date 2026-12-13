@@ -24,7 +24,10 @@ type Flow struct {
 // DayTotals is a day's credit given and payments received, leaving out
 // entries that were reversed.
 type DayTotals struct {
-	Given, Received               money.Paise
+	Given, Received money.Paise
+	// ReceivedCash and ReceivedUPI split Received; payments saved before
+	// methods were recorded are in neither.
+	ReceivedCash, ReceivedUPI     money.Paise
 	GivenEntries, ReceivedEntries int
 }
 

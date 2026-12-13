@@ -180,6 +180,8 @@ type EntryInput struct {
 	Kind     ledger.Kind // udhaar or received
 	Amount   string
 	Note     string
+	// Method is how a payment came in; required for one, ignored for udhaar.
+	Method ledger.Method
 	// ID, when set, is the entry's ID, chosen when the person opened the
 	// review. Saving the same ID twice saves once: a double Enter, a retry
 	// after a slow disk or a second click can never make two entries.
@@ -204,6 +206,16 @@ func (k *Khata) AddEntry(ctx context.Context, actor auth.Actor, in EntryInput) (
 		return Saved{}, ErrKindInvalid
 	}
 	amount, note, err := parseEntry(in.Amount, in.Note)
+	method := ledger.Method("")
+	if in.Kind == ledger.KindReceived {
+		method = in.Method
+		if !method.Valid() {
+			var errs field.Errors
+			errors.As(err, &errs)
+			errs.Add(FieldMethod, ErrMethodNeeded)
+			err = errs.Err()
+		}
+	}
 	if err != nil {
 		return Saved{}, err
 	}
@@ -214,7 +226,7 @@ func (k *Khata) AddEntry(ctx context.Context, actor auth.Actor, in EntryInput) (
 		}
 		e, err := ledger.New(ledger.Draft{
 			ID: id, StoreID: k.cfg.Store, CustomerID: in.Customer, Kind: in.Kind, Amount: amount, Note: note,
-			CreatedAt: k.cfg.Now(), CreatedBy: actor.Person, DeviceID: k.cfg.Device,
+			Method: method, CreatedAt: k.cfg.Now(), CreatedBy: actor.Person, DeviceID: k.cfg.Device,
 		})
 		return e, nil, err
 	})

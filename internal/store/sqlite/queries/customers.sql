@@ -23,9 +23,9 @@ WHERE store_id = ?
 ORDER BY customer_id, rowid;
 
 -- name: DayTotals :many
-SELECT kind, CAST(COALESCE(SUM(amount_paise), 0) AS INTEGER) AS total, COUNT(*) AS entries
+SELECT kind, payment_method, CAST(COALESCE(SUM(amount_paise), 0) AS INTEGER) AS total, COUNT(*) AS entries
 FROM ledger_entries e
 WHERE e.store_id = ? AND e.created_at >= ? AND e.created_at < ?
   AND e.kind IN ('udhaar', 'received')
   AND NOT EXISTS (SELECT 1 FROM ledger_entries r WHERE r.reverses_entry_id = e.id)
-GROUP BY kind;
+GROUP BY kind, payment_method;

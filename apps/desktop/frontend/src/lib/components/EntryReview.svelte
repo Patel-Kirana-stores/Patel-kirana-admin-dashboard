@@ -34,6 +34,15 @@
   }
 
   function onkeydown(ev: KeyboardEvent): void {
+    // C and U choose how a payment came in, from anywhere in the check.
+    if (rv?.kind === 'received' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      const key = ev.key.toLowerCase();
+      if (key === 'c' || key === 'u') {
+        ev.preventDefault();
+        draft.method = key === 'c' ? 'cash' : 'upi';
+        return;
+      }
+    }
     if (ev.key !== 'Enter') return;
     // Enter on Back means Back; everywhere else it means save.
     if ((ev.target as HTMLElement).dataset.back !== undefined) return;
@@ -62,6 +71,17 @@
       <p class="amount">{rv.amount}</p>
       <p class="words">{rupeesInWords(rv.paise)}</p>
     </div>
+    {#if rv.kind === 'received'}
+      <fieldset class="method">
+        <legend>{t.paidBy}</legend>
+        {#each ['cash', 'upi'] as const as m (m)}
+          <label class:on={draft.method === m}>
+            <input type="radio" name="method" value={m} bind:group={draft.method} />
+            {en.khata.methods[m]}<kbd aria-hidden="true">{m === 'cash' ? 'C' : 'U'}</kbd>
+          </label>
+        {/each}
+      </fieldset>
+    {/if}
     <dl class="facts">
       <dt>{t.balance}</dt>
       <dd>{e.balanceNow(rv.before, rv.beforeState)} → <strong class={rv.afterState}>{e.balanceNow(rv.after, rv.afterState)}</strong></dd>
@@ -150,6 +170,48 @@
   .words {
     font: var(--type-label);
     color: var(--text-secondary);
+  }
+
+  .method {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0 0 var(--space-1);
+    font: var(--type-label);
+    font-weight: var(--weight-strong);
+    color: var(--text-secondary);
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: var(--control-height);
+    padding: 0 var(--space-3);
+    border: var(--border-width) solid var(--border-strong);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+
+  label.on {
+    border-color: var(--success);
+    background: var(--success-bg);
+    font-weight: var(--weight-strong);
+  }
+
+  label input {
+    margin: 0;
+    accent-color: var(--success);
+  }
+
+  label kbd {
+    margin-left: auto;
   }
 
   .facts {

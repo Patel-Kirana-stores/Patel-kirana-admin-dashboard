@@ -104,6 +104,12 @@ func (m *memStore) DayTotals(_ context.Context, _ ids.StoreID, from, to time.Tim
 			t.Given += e.Amount
 			t.GivenEntries++
 		case ledger.KindReceived:
+			switch e.Method {
+			case ledger.MethodCash:
+				t.ReceivedCash += e.Amount
+			case ledger.MethodUPI:
+				t.ReceivedUPI += e.Amount
+			}
 			t.Received += e.Amount
 			t.ReceivedEntries++
 		}
@@ -165,7 +171,7 @@ func (f *fixture) add(t *testing.T, name, phone string) Row {
 func (f *fixture) entry(t *testing.T, c ids.CustomerID, k ledger.Kind, amount string) Saved {
 	t.Helper()
 	// Confirmed: these tests build histories; check_test.go covers warnings.
-	s, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c, Kind: k, Amount: amount, Confirmed: true})
+	s, err := f.k.AddEntry(bg, helper, EntryInput{Customer: c, Kind: k, Method: ledger.MethodCash, Amount: amount, Confirmed: true})
 	if err != nil {
 		t.Fatal(err)
 	}

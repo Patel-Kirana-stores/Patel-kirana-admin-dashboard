@@ -3,7 +3,7 @@
 // → Enter, and Go decides everything that matters: the balance, the
 // warnings and the entry ID that makes a second Enter harmless.
 import * as api from '../api/khata';
-import type { EntryCheck, EntryKind, EntrySaved } from '../api/khata';
+import type { EntryCheck, EntryKind, EntrySaved, PaymentMethod } from '../api/khata';
 import { khata } from './khata.svelte';
 
 /** ↑/↓ change the amount by BUMP rupees; with Shift, by BUMP_BIG. */
@@ -45,6 +45,8 @@ export function plainOf(paise: number): string {
 export class EntryDraft {
   customerId = $state<string | null>(null);
   kind = $state<EntryKind>('udhaar');
+  /** for a payment: cash unless the review says UPI */
+  method = $state<PaymentMethod>('cash');
   amount = $state('');
   note = $state('');
   /** Go's reading of what is typed, for the line under the box */
@@ -70,6 +72,7 @@ export class EntryDraft {
   reset(): void {
     this.seq += 1;
     this.kind = 'udhaar';
+    this.method = 'cash';
     this.amount = '';
     this.note = '';
     this.live = null;
@@ -136,6 +139,7 @@ export class EntryDraft {
       return false;
     }
     this.review = r.value;
+    this.method = 'cash';
     this.nudge = 0;
     return true;
   }
@@ -160,7 +164,7 @@ export class EntryDraft {
     }
     this.busy = true;
     const r = await khata.record({
-      customerId: id, kind: this.kind, amount: this.amount, note: this.note, entryId: rv.entryId, confirmed: risky,
+      customerId: id, kind: this.kind, method: this.kind === 'received' ? this.method : '', amount: this.amount, note: this.note, entryId: rv.entryId, confirmed: risky,
     });
     this.busy = false;
     if (!r.ok) {
