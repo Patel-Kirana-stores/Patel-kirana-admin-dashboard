@@ -20,11 +20,6 @@ const (
 	pickLimit    = 8
 )
 
-// Approver checks an owner's PIN for an action a helper can't take alone.
-type Approver interface {
-	ApproveAsOwner(ctx context.Context, pin, what string) (auth.Person, error)
-}
-
 // KhataPeople names the people who made entries.
 type KhataPeople interface {
 	PeopleNames(ctx context.Context, store ids.StoreID) (map[ids.PersonID]string, error)
@@ -32,18 +27,17 @@ type KhataPeople interface {
 
 // Khata is the Khata screen's service: customers, entries, corrections.
 type Khata struct {
-	k        *customers.Khata
-	people   KhataPeople
-	approver Approver
-	storeID  ids.StoreID
-	session  *Session
-	now      func() time.Time
-	log      *slog.Logger
+	k       *customers.Khata
+	people  KhataPeople
+	storeID ids.StoreID
+	session *Session
+	now     func() time.Time
+	log     *slog.Logger
 }
 
 // NewKhata returns the Khata service.
-func NewKhata(k *customers.Khata, people KhataPeople, approver Approver, storeID ids.StoreID, session *Session, now func() time.Time, log *slog.Logger) *Khata {
-	return &Khata{k: k, people: people, approver: approver, storeID: storeID, session: session, now: now, log: log}
+func NewKhata(k *customers.Khata, people KhataPeople, storeID ids.StoreID, session *Session, now func() time.Time, log *slog.Logger) *Khata {
+	return &Khata{k: k, people: people, storeID: storeID, session: session, now: now, log: log}
 }
 
 // CustomerQuery is the list's search box, filter tab and sort.
@@ -297,16 +291,15 @@ func (s *Khata) AddOpening(ctx context.Context, form OpeningForm) (EntrySaved, e
 	return s.saved(ctx, actor, &saved)
 }
 
-// ReverseForm cancels an entry; it always needs an owner's PIN (PRD F3).
+// ReverseForm cancels an entry; it always needs a reason (PRD F3).
 type ReverseForm struct {
 	CustomerID string `json:"customerId"`
 	EntryID    string `json:"entryId"`
 	Reason     string `json:"reason"`
-	PIN        string `json:"pin"`
 }
 
-// Reverse cancels an entry with an opposite one, approved by an owner's
-// PIN. The reversal is recorded as that owner's.
+// Reverse cancels an entry with an opposite one. The original stays in the
+// history with the reason, so nothing is ever lost.
 func (s *Khata) Reverse(ctx context.Context, form ReverseForm) (EntrySaved, error) {
 	actor, cid, err := s.actorAnd(form.CustomerID)
 	if err != nil {
@@ -319,11 +312,7 @@ func (s *Khata) Reverse(ctx context.Context, form ReverseForm) (EntrySaved, erro
 	if strings.TrimSpace(form.Reason) == "" {
 		return EntrySaved{}, &Error{Code: CodeValidation, Fields: []FieldIssue{{Field: customers.FieldReason, Code: "required"}}}
 	}
-	owner, err := s.approver.ApproveAsOwner(ctx, form.PIN, "reverse entry "+eid.String())
-	if err != nil {
-		return EntrySaved{}, s.mapErr(ctx, "approve reversal", err)
-	}
-	saved, err := s.k.Reverse(ctx, auth.Actor{Person: owner.ID, Role: owner.Role}, cid, eid, form.Reason)
+	saved, err := s.k.Reverse(ctx, actor, cid, eid, form.Reason)
 	if err != nil {
 		return EntrySaved{}, s.mapErr(ctx, "reverse entry", err)
 	}

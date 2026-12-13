@@ -75,6 +75,23 @@ type Outbox struct {
 	SentAt    sql.NullString
 }
 
+type OwnerLogin struct {
+	ID           int64
+	PersonID     string
+	Login        string
+	Email        string
+	PasswordHash []byte
+	CreatedAt    string
+	UpdatedAt    string
+}
+
+type OwnerSession struct {
+	ID         int64
+	PersonID   string
+	StartedAt  string
+	LastUsedAt string
+}
+
 type Person struct {
 	ID        string
 	StoreID   string

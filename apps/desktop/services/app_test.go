@@ -41,7 +41,7 @@ func TestApp_InfoFromRealDatabase(t *testing.T) {
 	if err != nil || me != (Me{ID: testutil.ID[ids.PersonID](1).String(), Name: "Owner", Role: auth.RoleOwner}) {
 		t.Fatalf("Me() = %+v, %v", me, err)
 	}
-	locked := NewApp(db, NewSession(func() time.Time { return testutil.T0 }, 0), "0.1.0", slog.New(slog.DiscardHandler))
+	locked := NewApp(db, NewSession(&memSessions{}, func() time.Time { return testutil.T0 }), "0.1.0", slog.New(slog.DiscardHandler))
 	if _, err := locked.Me(); string(MarshalError(err)) != `{"code":"locked"}` {
 		t.Fatalf("locked Me() err = %v", err)
 	}

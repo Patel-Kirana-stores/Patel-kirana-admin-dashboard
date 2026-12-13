@@ -3,8 +3,6 @@ package auth
 import (
 	"bytes"
 	"context"
-	"errors"
-	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -13,88 +11,100 @@ import (
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/testutil"
 )
 
-// memStore is an in-memory PeopleStore.
-type memStore struct {
-	mu       sync.Mutex
-	people   []StoredPerson
-	failures map[ids.PersonID]struct {
-		n     int
-		until time.Time
-	}
-	changes []PersonChange
-	audits  []AuditEvent
-	err     error
+type failure struct {
+	n     int
+	until time.Time
 }
 
-func (m *memStore) People(context.Context, ids.StoreID) ([]StoredPerson, error) {
+// memStore is an in-memory Store.
+type memStore struct {
+	mu       sync.Mutex
+	owner    Person
+	login    *Login
+	failures map[ids.PersonID]failure
+	changes  []LoginChange
+	audits   []AuditEvent
+	err      error // returned by every call when set
+	saveErr  error // returned by SaveLogin only
+}
+
+func (m *memStore) Owner(context.Context, ids.StoreID) (Person, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
-		return nil, m.err
+		return Person{}, m.err
 	}
-	return slices.Clone(m.people), nil
+	if m.owner.ID.IsZero() {
+		return Person{}, ErrOwnerMissing
+	}
+	return m.owner, nil
 }
 
-func (m *memStore) SavePerson(_ context.Context, c PersonChange) error {
+func (m *memStore) OwnerLogin(context.Context) (Login, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.err != nil {
+		return Login{}, m.err
+	}
+	if m.login == nil {
+		return Login{}, ErrNotSetUp
+	}
+	return *m.login, nil
+}
+
+func (m *memStore) SaveLogin(_ context.Context, c LoginChange) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
 		return m.err
 	}
+	if m.saveErr != nil {
+		return m.saveErr
+	}
+	l := c.Login
+	m.login = &l
+	if c.Person != nil {
+		m.owner = c.Person.Person
+		m.audits = append(m.audits, c.Person.Audit)
+	}
 	m.changes = append(m.changes, c)
 	m.audits = append(m.audits, c.Audit)
-	if c.New {
-		m.people = append(m.people, StoredPerson{Person: c.Person, PINHash: c.PINHash})
-		m.people[len(m.people)-1].HasPIN = len(c.PINHash) > 0
-		return nil
-	}
-	for i := range m.people {
-		if m.people[i].ID == c.Person.ID {
-			hash := m.people[i].PINHash
-			if c.PINHash != nil {
-				hash = c.PINHash
-			}
-			m.people[i] = StoredPerson{Person: c.Person, PINHash: hash}
-			m.people[i].HasPIN = len(hash) > 0
-			return nil
-		}
-	}
-	return errors.New("no such person")
+	return nil
 }
 
-func (m *memStore) PINFailures(_ context.Context, id ids.PersonID) (int, time.Time, error) {
+func (m *memStore) Failures(_ context.Context, id ids.PersonID) (int, time.Time, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.err != nil {
+		return 0, time.Time{}, m.err
+	}
 	f := m.failures[id]
 	return f.n, f.until, nil
 }
 
-func (m *memStore) SetPINFailures(_ context.Context, id ids.PersonID, n int, until time.Time) error {
+func (m *memStore) SetFailures(_ context.Context, id ids.PersonID, n int, until time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.failures == nil {
-		m.failures = map[ids.PersonID]struct {
-			n     int
-			until time.Time
-		}{}
+		m.failures = map[ids.PersonID]failure{}
 	}
-	m.failures[id] = struct {
-		n     int
-		until time.Time
-	}{n, until}
-	return nil
+	m.failures[id] = failure{n, until}
+	return m.err
 }
 
-func (m *memStore) ClearPINFailures(_ context.Context, id ids.PersonID) error {
+func (m *memStore) ClearFailures(_ context.Context, id ids.PersonID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.failures, id)
-	return nil
+	return m.err
 }
 
 func (m *memStore) Audit(_ context.Context, e AuditEvent) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.err != nil {
+		return m.err
+	}
 	m.audits = append(m.audits, e)
 	return nil
 }
@@ -103,48 +113,61 @@ func (m *memStore) events() []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]string, len(m.audits))
-	for i, a := range m.audits {
-		out[i] = a.Event
+	for i, e := range m.audits {
+		out[i] = e.Event
 	}
 	return out
 }
 
-// fastHash keeps tests quick; the real parameters are checked separately.
-var fastHash = HashParams{Time: 1, Memory: 64, Threads: 1}
+var (
+	testStore  = testutil.ID[ids.StoreID](1)
+	testDevice = testutil.ID[ids.DeviceID](1)
+	testOwner  = testutil.ID[ids.PersonID](1)
+)
 
-type peopleFixture struct {
-	p     *People
-	store *memStore
-	now   *time.Time
-	owner Person
+// clock is a settable fake "now".
+type clock struct {
+	mu sync.Mutex
+	t  time.Time
 }
 
-// newPeople returns a People over a store holding one owner without a PIN,
-// as Bootstrap leaves a new laptop.
-func newPeople(t *testing.T) *peopleFixture {
+func (c *clock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *clock) Add(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = c.t.Add(d)
+}
+
+// newAccess returns Access over a store holding an owner with no login.
+func newAccess(t *testing.T) (*Access, *memStore, *clock) {
 	t.Helper()
-	now := testutil.T0
+	st := &memStore{owner: Person{ID: testOwner, StoreID: testStore, Name: "Owner", Role: RoleOwner, Active: true, CreatedAt: testutil.T0, UpdatedAt: testutil.T0}}
+	clk := &clock{t: testutil.T0}
 	var n uint64 = 100
-	owner := Person{ID: testutil.ID[ids.PersonID](1), StoreID: testutil.ID[ids.StoreID](1), Name: "Owner", Role: RoleOwner, Active: true, CreatedAt: now, UpdatedAt: now}
-	store := &memStore{people: []StoredPerson{{Person: owner}}}
-	p, err := NewPeople(store, PeopleConfig{
-		Store: owner.StoreID, Device: testutil.ID[ids.DeviceID](1),
-		Now:   func() time.Time { return now },
+	a, err := NewAccess(st, Config{
+		Store: testStore, Device: testDevice, Now: clk.Now,
 		NewID: func() ([16]byte, error) { n++; return testutil.ID[[16]byte](n), nil },
-		Rand:  bytes.NewReader(bytes.Repeat([]byte{7}, 4096)),
-		Hash:  fastHash,
+		Rand:  bytes.NewReader(bytes.Repeat([]byte{7, 1, 9}, 10000)), Hash: fastHash,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &peopleFixture{p: p, store: store, now: &now, owner: owner}
+	return a, st, clk
 }
 
-// setUp gives the owner PIN 2580 and returns them signed in as an actor.
-func (f *peopleFixture) setUp(t *testing.T) Actor {
+const goodPassword = "Counter@2580"
+
+// setUp creates the standard test login: "suresh" / goodPassword.
+func setUp(t *testing.T, a *Access) Person {
 	t.Helper()
-	if _, err := f.p.SetupOwner(context.Background(), "Suresh Patel", "2580", "2580"); err != nil {
+	p, err := a.Setup(context.Background(), SetupInput{Name: "Suresh Patel", Login: "Suresh", Email: "suresh@example.com", Password: goodPassword, Confirm: goodPassword})
+	if err != nil {
 		t.Fatal(err)
 	}
-	return Actor{Person: f.owner.ID, Role: RoleOwner}
+	return p
 }

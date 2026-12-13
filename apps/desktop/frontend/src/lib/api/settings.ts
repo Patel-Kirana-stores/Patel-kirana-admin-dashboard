@@ -17,10 +17,6 @@ export function getSettings(): Promise<Result<SettingsView>> {
   return call(async () => view(await Settings.Get()));
 }
 
-export function setAutoLock(minutes: number): Promise<Result<SettingsView>> {
-  return call(async () => view(await Settings.SetAutoLock(minutes)));
-}
-
 export function backupNow(): Promise<Result<SettingsView>> {
   return call(async () => view(await Settings.BackupNow()));
 }

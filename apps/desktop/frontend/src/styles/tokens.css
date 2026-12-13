@@ -57,6 +57,7 @@
   --type-amount: 600 20px/26px var(--font-display);
   --type-counter-amount: 600 30px/36px var(--font-display);
   --type-balance: 600 24px/30px var(--font-display);
+  --type-hero: 600 26px/34px var(--font-display); /* sign-in brand panel */
   --type-page-title: 600 18px/24px var(--font-display);
   --type-title: 600 15px/22px var(--font-display);
   --type-wordmark: 700 13px/16px var(--font-ui);
@@ -101,9 +102,10 @@
   --khata-wide: 760px; /* full khata, all customers */
   --counter-amount-height: 56px;
   --counter-button-height: 52px;
+  /* §6.1 Sign in: a brown brand panel beside a white form */
   --unlock-width: 360px;
-  --pin-key: 48px;
-  --pin-dot: 10px;
+  --signin-panel-width: 44%;
+  --signin-mark-size: 56px;
   --chip-height: 26px;
   /* §6.2 Products: shelf chips, the product page column, picker tiles */
   --filter-chip-height: 30px;

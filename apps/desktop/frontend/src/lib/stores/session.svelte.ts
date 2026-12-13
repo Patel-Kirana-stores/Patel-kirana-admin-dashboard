@@ -1,115 +1,80 @@
-// The lock screen's state (PRD F5): first-run setup, locked, unlocked, and
-// the idle timer. Go is the authority: it refuses every call once locked,
-// and call() tells this store when that happens.
-import { lock as lockCall, lockState, setup as setupCall, unlock as unlockCall, type PersonPick } from '../api/people';
+// The sign-in state (PRD F5): first-run setup, signed out, signed in. Go is
+// the authority: the session lasts at most 15 days and ends after 7 days
+// unused, Go refuses every call once it ends, and call() tells this store.
+import { accessState, setup as setupCall, signIn as signInCall, signOut as signOutCall, type SetupForm } from '../api/access';
 import { onLocked, type Failure } from '../api/result';
 import { toasts } from '../feedback/toasts.svelte';
 import { en, type ErrorCode } from '../i18n/en';
 import { me, type Person } from './me.svelte';
 
-export type Status = 'loading' | 'setup' | 'locked' | 'unlocked';
-
-/** Timers are injectable so tests drive the idle clock. */
-export interface Timers {
-  set: (fn: () => void, ms: number) => number;
-  clear: (id: number) => void;
-}
-
-const browserTimers: Timers = {
-  set: (fn, ms) => window.setTimeout(fn, ms),
-  clear: (id) => {
-    window.clearTimeout(id);
-  },
-};
+export type Status = 'loading' | 'setup' | 'signedOut' | 'signedIn';
 
 export class Session {
   status = $state<Status>('loading');
-  people = $state<PersonPick[]>([]);
-  autoLock = $state(10);
+  /** the last session ended by age; the sign-in screen says so */
+  expired = $state(false);
   failure = $state<ErrorCode | null>(null);
-  /** bumped on every unlock, so screens reload their data */
+  /** bumped on every sign-in, so screens reload their data */
   generation = $state(0);
-  private idle: number | null = null;
 
-  constructor(private timers: Timers = browserTimers) {
+  constructor() {
     onLocked(() => {
-      if (this.status === 'unlocked') this.locked(en.unlock.idleToast);
+      if (this.status === 'signedIn') {
+        this.signedOut(en.signIn.expiredToast);
+        this.expired = true;
+      }
     });
   }
 
   async load(): Promise<void> {
-    const r = await lockState();
+    const r = await accessState();
     if (!r.ok) {
       this.failure = r.code;
       return;
     }
     this.failure = null;
-    this.people = r.value.people;
-    this.autoLock = r.value.autoLock;
-    if (r.value.needsSetup) {
-      this.status = 'setup';
-    } else if (r.value.me) {
-      this.signedIn(r.value.me);
-    } else {
-      this.status = 'locked';
+    this.expired = r.value.expired;
+    if (r.value.needsSetup) this.status = 'setup';
+    else if (r.value.me) this.signedIn(r.value.me);
+    else this.status = 'signedOut';
+  }
+
+  async setup(f: SetupForm): Promise<Failure | null> {
+    const r = await setupCall(f);
+    if (!r.ok) return r;
+    this.signedIn(r.value);
+    toasts.success(en.setup.done(r.value.name));
+    return null;
+  }
+
+  async signIn(login: string, password: string): Promise<Failure | null> {
+    const r = await signInCall(login, password);
+    if (!r.ok) return r;
+    this.expired = false;
+    this.signedIn(r.value);
+    toasts.success(en.signIn.welcome(r.value.name));
+    return null;
+  }
+
+  /** signOut ends the session now (the Sign out button or Ctrl+L). */
+  async signOut(): Promise<void> {
+    const r = await signOutCall();
+    if (!r.ok) {
+      toasts.error(en.errors[r.code]);
+      return;
     }
-  }
-
-  async setup(name: string, pin: string, confirm: string): Promise<Failure | null> {
-    const r = await setupCall(name, pin, confirm);
-    if (!r.ok) return r;
-    this.signedIn(r.value);
-    await this.load();
-    return null;
-  }
-
-  async unlock(personId: string, pin: string): Promise<Failure | null> {
-    const r = await unlockCall(personId, pin);
-    if (!r.ok) return r;
-    this.signedIn(r.value);
-    toasts.success(en.unlock.welcome(r.value.name));
-    return null;
-  }
-
-  /** lock signs out now (the Lock button or Ctrl+L). */
-  async lock(): Promise<void> {
-    await lockCall();
-    this.locked(en.unlock.lockedToast);
-    await this.load();
-  }
-
-  /** touch restarts the idle timer; the app calls it on every key or click. */
-  touch(): void {
-    if (this.status !== 'unlocked') return;
-    if (this.idle !== null) this.timers.clear(this.idle);
-    this.idle = this.timers.set(() => {
-      void this.idleOut();
-    }, this.autoLock * 60_000);
-  }
-
-  setAutoLock(minutes: number): void {
-    this.autoLock = minutes;
-    this.touch();
-  }
-
-  private async idleOut(): Promise<void> {
-    if (this.status !== 'unlocked') return;
-    await lockCall();
-    this.locked(en.unlock.idleToast);
+    this.signedOut(en.signIn.signedOutToast);
   }
 
   private signedIn(m: Person): void {
     me.set(m);
-    this.status = 'unlocked';
+    this.status = 'signedIn';
     this.generation += 1;
-    this.touch();
   }
 
-  private locked(message: string): void {
-    if (this.idle !== null) this.timers.clear(this.idle);
-    this.idle = null;
+  private signedOut(message: string): void {
     me.set(null);
-    this.status = 'locked';
+    this.status = 'signedOut';
     toasts.show({ tone: 'info', text: message });
   }
 }

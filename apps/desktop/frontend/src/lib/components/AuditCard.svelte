@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { auditLog, type AuditRow } from '../api/people';
+  import { auditLog, type AuditRow } from '../api/access';
   import { formatWhen } from '../format';
   import { en } from '../i18n/en';
   import Card from './Card.svelte';
@@ -21,7 +21,7 @@
   {:else}
     <ol>
       {#each rows.slice(0, 30) as a, i (i)}
-        <li class:alarm={a.event === 'pin_failed' || a.event === 'pin_locked'}>
+        <li class:alarm={a.event === 'sign_in_failed' || a.event === 'sign_in_locked'}>
           <span class="when">{formatWhen(a.at)}</span>
           <span class="what">{t.events[a.event] ?? a.event}</span>
           <span class="who">{a.who || '—'}</span>

@@ -55,7 +55,7 @@ patel-kirana-stores/
 │  ├─ ledger/                  # Khata rules: entries, reversals, balances
 │  ├─ catalog/                 # Products, prices, price history, search index
 │  ├─ customers/
-│  ├─ auth/                    # PIN hashing, roles, device tokens, owner login
+│  ├─ auth/                    # Owner login, password hashing, sessions, device tokens
 │  ├─ sync/                    # Outbox, push/pull client, shared protocol types
 │  ├─ api/                     # Server HTTP handlers, middleware, problem+json errors
 │  ├─ store/
@@ -175,7 +175,7 @@ Keep `README.md` and this section in sync with the real commands.
 
 ### 5.6 Logging
 - `slog` with JSON output; desktop logs to a rotating file in the app data folder (keep 7 × 5 MB), server logs to stdout.
-- Log events, not noise: startup, sync results, errors, security events (failed PINs, token revocations).
+- Log events, not noise: startup, sync results, errors, security events (failed sign-ins, token revocations).
 - **Never log** PINs, passwords, tokens, full phone numbers (mask to last 4 digits), or request bodies containing customer data.
 
 ## 6. Performance
@@ -292,7 +292,7 @@ Every new or changed endpoint ships with tests for **all** of these:
 
 ## 10. Security
 
-- **PINs:** argon2id (`golang.org/x/crypto/argon2`), per-person salt; 5 failed tries → 30 s wait, doubling. Compare with `subtle.ConstantTimeCompare`.
+- **Owner password:** argon2id (`golang.org/x/crypto/argon2`), per-hash salt; 5 failed tries → 30 s wait, doubling. Compare with `subtle.ConstantTimeCompare`. Sessions end at 15 days, or 7 days unused (ADR 0007).
 - **Local data at rest:** the SQLite file sits in the user's app data folder with user-only permissions. The device token is in Windows Credential Manager, never in the file.
 - **Transport:** HTTPS only (TLS 1.2+), certificate verification never disabled.
 - **Desktop updates (M4):** downloads are verified with an ed25519 signature (public key compiled into the app) before replacing the binary.

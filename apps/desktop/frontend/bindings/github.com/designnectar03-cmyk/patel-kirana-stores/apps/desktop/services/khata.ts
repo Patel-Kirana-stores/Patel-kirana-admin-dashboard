@@ -69,8 +69,8 @@ export function Pick(text: string): $CancellablePromise<$models.CustomerRow[] | 
 }
 
 /**
- * Reverse cancels an entry with an opposite one, approved by an owner's
- * PIN. The reversal is recorded as that owner's.
+ * Reverse cancels an entry with an opposite one. The original stays in the
+ * history with the reason, so nothing is ever lost.
  */
 export function Reverse(form: $models.ReverseForm): $CancellablePromise<$models.EntrySaved> {
     return $Call.ByID(3147336620, form);

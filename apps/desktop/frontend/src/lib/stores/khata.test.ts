@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { dialogs } from '../feedback/dialogs.svelte';
 import { toasts } from '../feedback/toasts.svelte';
+import { en } from '../i18n/en';
 import { customerDetail, customerRow, entrySaved, fail, line, overviewOf, ruleFail } from '../test/fixtures';
 
 const api = {
@@ -109,7 +110,7 @@ describe('KhataStore', () => {
     expect(api.undo).not.toHaveBeenCalled();
     api.undo.mockResolvedValue({ ok: true, value: entrySaved() });
     const again = k.undoLast();
-    dialogs.answer({ ok: true, reason: '', pin: '' });
+    dialogs.answer({ ok: true, reason: '' });
     await again;
     expect(api.undo).toHaveBeenCalledWith('c1', 'e9');
     // Past the window, Go would refuse: don't even ask.
@@ -120,7 +121,7 @@ describe('KhataStore', () => {
     expect(last()?.text).toBe('Nothing to undo');
   });
 
-  it('reverses only after a reason and owner PIN, keeping the dialog open on a wrong PIN', async () => {
+  it('reverses only after a reason, keeping the dialog open when Go refuses', async () => {
     const k = await opened();
     const l = line('e1', { note: 'chawal' });
     const done = k.reverse(l);
@@ -128,13 +129,13 @@ describe('KhataStore', () => {
     expect(req?.title).toBe('Reverse entry');
     expect(req?.facts?.[0]?.[1]).toBe('Udhaar ₹50 · chawal');
     api.reverse.mockResolvedValueOnce(fail('validation', { reason: 'required' }));
-    expect(await req?.check?.({ ok: true, reason: '', pin: '' })).toBe('Write a reason.');
-    api.reverse.mockResolvedValueOnce(fail('wrong_pin'));
-    expect(await req?.check?.({ ok: true, reason: 'typed twice', pin: '0000' })).toBe('Wrong PIN. Try again.');
+    expect(await req?.check?.({ ok: true, reason: '' })).toBe('Write a reason.');
+    api.reverse.mockResolvedValueOnce(fail('forbidden'));
+    expect(await req?.check?.({ ok: true, reason: 'typed twice' })).toBe(en.errors.forbidden);
     api.reverse.mockResolvedValueOnce({ ok: true, value: entrySaved(customerDetail('c1', 'Ramesh Kumar', {}, { balance: '₹0', state: 'clear' })) });
-    expect(await req?.check?.({ ok: true, reason: 'typed twice', pin: '1357' })).toBeNull();
-    expect(api.reverse).toHaveBeenLastCalledWith('c1', 'e1', 'typed twice', '1357');
-    dialogs.answer({ ok: true, reason: 'typed twice', pin: '1357' });
+    expect(await req?.check?.({ ok: true, reason: 'typed twice' })).toBeNull();
+    expect(api.reverse).toHaveBeenLastCalledWith('c1', 'e1', 'typed twice');
+    dialogs.answer({ ok: true, reason: 'typed twice' });
     await done;
     expect(last()).toMatchObject({ tone: 'success', text: '₹50 entry reversed', detail: 'Khata settled' });
   });
@@ -158,7 +159,7 @@ describe('KhataStore', () => {
     expect(api.setCustomerActive).not.toHaveBeenCalled();
     api.setCustomerActive.mockResolvedValue(fail('rule'));
     const again = k.setActive(false);
-    dialogs.answer({ ok: true, reason: '', pin: '' });
+    dialogs.answer({ ok: true, reason: '' });
     await again;
     expect(last()?.tone).toBe('error');
     api.setCustomerActive.mockResolvedValue({ ok: true, value: customerDetail('c1', 'Ramesh Kumar', {}, { active: true }) });

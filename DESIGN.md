@@ -11,8 +11,8 @@ Source of truth for tokens: `apps/desktop/frontend/src/styles/tokens.css` mirror
 
 1. **Clean and clear.** One job per screen, large readable text, generous white space. If an element doesn't help someone find a price or record a credit entry, it goes.
 2. **Instant, so no loading screens.** Data is local, so screens appear fully drawn. Spinners exist only for network work, and even then only after 300 ms (§8).
-3. **Keyboard first, mouse friendly.** A helper must be able to do everything without touching the mouse during rush hour.
-4. **The brand is always visible.** "Patel Kirana Stores" (logo and wordmark) heads the sidebar on every screen, on the unlock screen, on statements, printouts and WhatsApp messages.
+3. **Keyboard first, mouse friendly.** The owner must be able to do everything without touching the mouse during rush hour.
+4. **The brand is always visible.** "Patel Kirana Stores" (logo and wordmark) heads the sidebar on every screen, on the sign-in screen, on statements, printouts and WhatsApp messages.
 5. **Light mode only (v1).** White, neutral greys and one deep brown. No dark theme until someone asks for it.
 6. **Trust through honesty.** Sync state is always shown truthfully. Nothing looks saved unless it is saved.
 7. **Looks like serious business software.** Restrained, in the style of Shopify admin or Linear: a quiet grey sidebar, plain figures, dense clean tables, borders instead of shadows, colour only where it means something. No decorative icon tiles, gradients or second accent colour. A shop owner should feel they bought a professional tool.
@@ -92,7 +92,7 @@ A compact admin scale: dense like the reference dashboards, nothing big or heavy
 
 - Spacing scale (px): 4, 8, 12, 16, 20, 20, 24, 32. Tokens `--space-1` … `--space-8`.
 - Radius: `--radius-sm` 6 px (chips, pills, nav items), `--radius` 8 px (inputs, buttons, cards, the metric strip), `--radius-lg` 10 px (dialogs), `--radius-full` (avatar, status dot).
-- Borders: 1 px. **Flat:** cards and buttons have borders and no shadow. Only floating layers cast one: the unlock and setup cards `--shadow-panel`, dialogs `--shadow-dialog`.
+- Borders: 1 px. **Flat:** cards and buttons have borders and no shadow. Only floating layers cast one: dialogs `--shadow-dialog`.
 - Overlays: `--dialog-width` 640 px (dialogs), `--backdrop` behind dialogs. Pages that edit one thing (the product page) are centred columns, not side panels.
 - Minimum window 1024×640; designed for 1366×768 (most common Indian laptop screen), scales to 1920×1080.
 - Content max width 1280 px, centred, padded 24 px top / 32 px sides.
@@ -127,10 +127,11 @@ A compact admin scale: dense like the reference dashboards, nothing big or heavy
 
 ## 6. Screens
 
-### 6.1 Unlock and first run
-- **First run** (no owner PIN yet): centred card (`--unlock-width`), logo, "Set up the shop", owner name, PIN and PIN again (`TextField`s), "Start using the app". Go rejects weak PINs (1234, 1111, runs) with a field error.
-- **Unlock:** centred card: logo, "Who is at the counter?", a person picker (radio cards with initial, name, role; only people who have a PIN; hidden when only one), the `PinPad` (keyboard digits and `Enter` work), "Unlock" primary button (enabled from 4 digits). Wrong PIN: inline "Wrong PIN. Try again.", the PIN clears. After 5 wrong tries the pad is disabled with a live countdown ("Try again in 30 s"), doubling on each further miss up to 1 hour; the lockout is stored in SQLite so restarting the app doesn't reset it.
-- On unlock: a "Welcome, Ramesh" toast. Auto-lock after the idle minutes from Settings, or `Ctrl+L` / the Lock button: back to this screen with an info toast "Locked. Your work is saved.". Go refuses every call once locked; the UI follows.
+### 6.1 Sign in and first run
+- **Layout:** two columns. Left (`--signin-panel-width`, 44 %): the brand panel in `--brand-700`, the logo mark (`--signin-mark-size`) at the top, "Patel Kirana Stores" (`--type-hero`) and the tagline in `--brand-200` at the bottom. Right: white, a form `--unlock-width` wide, centred.
+- **First run** (no owner login yet): "Set up the shop", your name, login ID (hint: short, not case-sensitive), email (optional, for password reset), password with a show/hide eye (`PasswordField`), password again, "Start using the app". Go's field errors show under each field. Success: toast "All set, Ramesh. Welcome to Patel Kirana Stores."
+- **Sign in:** "Sign in", login ID (focused), password with eye, "Sign in" primary (enabled when both are filled; `Enter` works). Wrong: "Login ID or password is wrong. Check Caps Lock and try again.", the password clears and takes focus. After 5 wrong tries the password box is disabled with a live countdown, doubling up to 1 hour; the pause is stored in SQLite. A session that ended by age shows a calm brand-tinted note ("For safety, sign in again…"). "Forgot the password?" opens a short help line. Footer: "You stay signed in on this laptop for up to 15 days."
+- On sign in: a "Welcome, Ramesh" toast. `Ctrl+L` or the sidebar's sign-out button: back here with "Signed out. Your work is saved.". Go refuses every call once the session ends; the UI follows with "Signed out for safety."
 
 ### 6.2 Products (home)
 Built like the product lists of big retail back offices (Shopify, Square, GoFrugal): **search, shelf chips and a paged table in one card**, so the owner can look up a price in a keystroke or walk the shop one shelf at a time. Filters come before pages: a shelf cuts 3,000 products to a few dozen, and 25 rows a page fit one screen.
@@ -207,20 +208,20 @@ The khata is used at the counter by people who may have little schooling, so it 
 3. **Check.** `EntryReview` dialog: kind, amount and its words, the customer, balance before → after, the note, and any **warnings** from Go (the same entry within 10 minutes, five times the customer's usual amount, ₹10,000 or more, over the credit limit, more than they owe, paise). `Enter` saves; with warnings the button reads "Save anyway" and needs `Ctrl+Enter` (plain `Enter` only shakes the warning). A held key never saves twice: the check gives the entry its ID, and Go saves an ID once.
 4. **Saved.** Toast "₹150 udhaar added for Gurpreet Singh · Now owes ₹3,340 · Ctrl+Z to undo" with **Undo** (8 s), and the screen is back at an empty name box. `Ctrl+Z` (outside a text field) asks, then undoes the person's own last entry within 2 minutes.
 
-- **Full khata** (from "Full khata", `--khata-wide` 760 px): the same header, "Customer since", owner actions (Edit, Opening balance once, Remove customer / Bring back; a customer can't be removed while they owe or hold an advance), and the ledger: newest first, time · kind · note · by whom, signed amount (`+` red udhaar, `−` green payment), "Bal. ₹160", sync icon. Reversed entries are struck through with a "Reversed" tag. **Undo** (the maker's own entry, 2 minutes) or **Reverse** (owner PIN). "Show older entries (100 of 340)" pages by 100. Back or `Esc` returns to the amount.
+- **Full khata** (from "Full khata", `--khata-wide` 760 px): the same header, "Customer since", owner actions (Edit, Opening balance once, Remove customer / Bring back; a customer can't be removed while they owe or hold an advance), and the ledger: newest first, time · kind · note · by whom, signed amount (`+` red udhaar, `−` green payment), "Bal. ₹160", sync icon. Reversed entries are struck through with a "Reversed" tag. **Undo** (2 minutes) or **Reverse** (with a reason). "Show older entries (100 of 340)" pages by 100. Back or `Esc` returns to the amount.
 - **All customers** (from the links, 760 px): "Back to search", then the list with tabs **All · Dues · Removed** and Sort (Name · Amount due · Oldest due · Recent). Choosing one opens its amount step.
 - **Quick entry** (`F2` or the sidebar button, from any screen): a dialog with steps 1–3 (no "Add new customer"); saving closes it.
 - **Customer dialog** (add/edit): name, mobile (10 digits, `+91`/0 accepted, unique), note, credit limit (owner only). A name like an existing customer's ("Ramesh Kumar" / "ramesh kumar", or one letter apart in names of 8+ letters) lists them with **Open**; adding anyway needs "Add as a different customer" and a note to tell them apart. **Opening balance dialog** (owner): owes / paid in advance, amount, note; once per customer.
 
 ### 6.5 Reverse entry dialog
-A danger `ConfirmDialog` "Reverse entry": the entry (kind, amount, note), its date and the balance now; a required **Reason** and the **Owner PIN** (always, even when the owner is signed in, so a reversal is a deliberate act). A wrong PIN shows in the dialog and keeps the reason; 5 wrong PINs lock PIN entry as on the unlock screen. Confirm button "Reverse ₹110". Reversals are written to the security log.
+A danger `ConfirmDialog` "Reverse entry": the entry (kind, amount, note), its date and the balance now; a required **Reason**. A refusal from Go shows in the dialog and keeps the reason. Confirm button "Reverse ₹110". Reversals are written to the security log.
 
 ### 6.6 Settings (owner)
-Sidebar item, owner only (Go also refuses helpers). Page header, then cards:
-- **People:** everyone who can unlock: initial, name, "You", role, "No PIN" / "Removed". Edit (name, role), Change PIN (your own needs the current PIN; the owner can reset a helper's), Remove (confirm dialog; never yourself or the last owner), Bring back. "Add person" dialog: name, role (with what an owner can do), PIN twice.
+Sidebar item. Page header, then cards:
+- **Your login:** name, login ID, email ("Not set"), "Signed in until" (the 15-day limit). Buttons: Edit details (dialog: name, login ID, email, current password), Change password (dialog: current, new, new again; eye on each), Sign out.
 - **Security:** "Lock after" select (1–120 minutes) with Save; the price-staleness days (changed on Prices).
 - **Backups:** where they are, the newest five (name, time, size), "Back up now" (toast with the file name) and "Open folder". A copy is made every day and the newest 30 are kept.
-- **Security log:** unlocks, wrong PINs, lockouts, people changes, reversals and undos, newest first; wrong PINs in `--danger`.
+- **Security log:** sign-ins, wrong passwords, pauses, login changes, reversals and undos, newest first; wrong passwords in `--danger`.
 - Devices (M3) and WhatsApp (P1) join this page later.
 
 ## 7. Components
@@ -233,7 +234,7 @@ Sidebar item, owner only (Go also refuses helpers). Page header, then cards:
 | `LedgerRow`, `CustomerRow` | 40 px min height, 1 px divider, hover `--surface-hover`, selected `--surface-selected`, keyboard focus ring. |
 | `SyncBadge` | 4 states (§3 colours): All saved (cloud-check icon) · Offline, N waiting (wifi-off) · Uploading N (refresh, rotating only while active) · Problem (alert; click opens details). |
 | `Toaster` / toasts | Bottom-right stack (max 3, oldest leaves first), `--toast-width` 380 px, dark `--toast-bg` surface with a coloured status icon, main line, optional muted detail, optional action (e.g. **Undo**) and ×. Success and info 4 s, warning 6 s, error 8 s (`role="alert"`; the rest `role="status"`). Every save, delete and failure confirms itself here (`feedback/toasts.svelte.ts`). |
-| `ConfirmDialog` | The one confirm/alert dialog, driven by a queue (`feedback/dialogs.svelte.ts`, `await dialogs.ask(...)`): title, body, optional facts box, optional required Reason and PIN fields, Cancel + confirm (`danger` tone for removals, discards and reversals). An async `check` runs while it stays open, so a wrong PIN is shown in place. Used for every delete, discard and irreversible action. |
+| `ConfirmDialog` | The one confirm/alert dialog, driven by a queue (`feedback/dialogs.svelte.ts`, `await dialogs.ask(...)`): title, body, optional facts box, an optional required Reason field, Cancel + confirm (`danger` tone for removals, discards and reversals). An async `check` runs while it stays open, so a refusal is shown in place. Used for every delete, discard and irreversible action. |
 | `Dialog` | Native `<dialog>` opened with `showModal()` (focus trap and `Esc` for free), centred, `--dialog-width` max, 12 px radius, `--shadow-dialog`, `--backdrop` behind it. Always a × close button ("Close (Esc)") top-right, because not everyone knows `Esc`. |
 | `TextField` | `Input` with label, optional "(optional)" tag, `₹` prefix for prices, hint or error underneath. |
 | `ChipsInput` | Aliases: `Enter` or `,` adds a chip, `Backspace` on empty input removes the last, × removes one; duplicates ignored. |

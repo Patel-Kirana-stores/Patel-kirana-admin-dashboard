@@ -52,13 +52,13 @@ describe('dialogs', () => {
     const a = dialogs.ask({ title: 'First', confirm: 'OK' });
     const b = dialogs.alert('Second', 'Body');
     expect(dialogs.current?.title).toBe('First');
-    dialogs.answer({ ok: true, reason: '', pin: '' });
+    dialogs.answer({ ok: true, reason: '' });
     expect((await a).ok).toBe(true);
     expect(dialogs.current?.title).toBe('Second');
     dialogs.cancel();
     await b;
     expect(dialogs.current).toBeNull();
-    dialogs.answer({ ok: true, reason: '', pin: '' }); // nothing open: ignored
+    dialogs.answer({ ok: true, reason: '' }); // nothing open: ignored
   });
 
   it('confirms a danger question with facts, or cancels it', async () => {
@@ -69,7 +69,7 @@ describe('dialogs', () => {
     expect(screen.getByRole('dialog', { name: 'Remove Sita?' })).toBeInTheDocument();
     expect(screen.getByText('₹0')).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    expect(await answer).toEqual({ ok: true, reason: '', pin: '' });
+    expect(await answer).toEqual({ ok: true, reason: '' });
     const second = dialogs.ask({ title: 'Again?', confirm: 'Yes', cancel: 'No' });
     const req2 = dialogs.current;
     if (!req2) throw new Error('no dialog');
@@ -78,27 +78,24 @@ describe('dialogs', () => {
     expect((await second).ok).toBe(false);
   });
 
-  it('needs a reason and PIN, and keeps the reason when the check fails', async () => {
-    const check = vi.fn().mockResolvedValueOnce('Wrong PIN.').mockResolvedValueOnce(null);
-    const answer = dialogs.ask({ title: 'Reverse entry', confirm: 'Reverse', reason: { label: 'Reason' }, pin: { label: 'Owner PIN' }, check });
+  it('needs a reason, and keeps it when the check refuses', async () => {
+    const check = vi.fn().mockResolvedValueOnce('Already reversed.').mockResolvedValueOnce(null);
+    const answer = dialogs.ask({ title: 'Reverse entry', confirm: 'Reverse', reason: { label: 'Reason' }, check });
     const req = dialogs.current;
     if (!req) throw new Error('no dialog');
     render(ConfirmDialog, { req });
     await fireEvent.click(screen.getByRole('button', { name: 'Reverse' }));
     expect(screen.getByText(en.feedback.reasonRequired)).toBeInTheDocument();
-    expect(screen.getByText(en.feedback.pinRequired)).toBeInTheDocument();
     expect(check).not.toHaveBeenCalled();
     await fireEvent.input(screen.getByLabelText('Reason'), { target: { value: ' typed twice ' } });
-    await fireEvent.input(screen.getByLabelText('Owner PIN'), { target: { value: '0000' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Reverse' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong PIN.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Already reversed.');
     expect(screen.getByLabelText('Reason')).toHaveValue(' typed twice ');
-    expect(screen.getByLabelText('Owner PIN')).toHaveValue('');
-    await fireEvent.input(screen.getByLabelText('Owner PIN'), { target: { value: '1357' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Reverse' }));
     await waitFor(async () => {
-      expect(await answer).toEqual({ ok: true, reason: 'typed twice', pin: '1357' });
+      expect(await answer).toEqual({ ok: true, reason: 'typed twice' });
     });
-    expect(check).toHaveBeenLastCalledWith({ ok: true, reason: 'typed twice', pin: '1357' });
+    expect(check).toHaveBeenLastCalledWith({ ok: true, reason: 'typed twice' });
   });
+
 });

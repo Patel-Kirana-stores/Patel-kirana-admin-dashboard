@@ -30,7 +30,7 @@ describe('ProductEditor', () => {
     dialogs.cancel();
     expect(await keep).toBe(false);
     const discard = ed.requestClose();
-    dialogs.answer({ ok: true, reason: '', pin: '' });
+    dialogs.answer({ ok: true, reason: '' });
     expect(await discard).toBe(true);
   });
 

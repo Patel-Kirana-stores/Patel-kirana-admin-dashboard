@@ -1,5 +1,7 @@
-// Package auth holds people's roles and the permission checks the engine
-// enforces (never only the UI).
+// Package auth is who may use the app: the shop owner's login and password,
+// the session rules and the permission checks the engine enforces (never
+// only the UI). Since December 2026 the app has one owner and no helpers
+// (ADR 0007); the helper role stays readable for data written earlier.
 package auth
 
 import (

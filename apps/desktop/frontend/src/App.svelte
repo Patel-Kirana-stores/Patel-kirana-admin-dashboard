@@ -8,7 +8,7 @@
   import { en } from './lib/i18n/en';
   import { isTextField, shortcutFor, wantsNativeUndo, type Tab } from './lib/keyboard';
   import Prices from './lib/screens/Prices.svelte';
-  import Unlock from './lib/screens/Unlock.svelte';
+  import SignIn from './lib/screens/SignIn.svelte';
   import { me } from './lib/stores/me.svelte';
   import { nav } from './lib/stores/nav.svelte';
   import { session } from './lib/stores/session.svelte';
@@ -28,13 +28,8 @@
   });
 
   $effect(() => {
-    if (session.status === 'unlocked') void shop.load();
+    if (session.status === 'signedIn') void shop.load();
     else quickOpen = false;
-  });
-
-  $effect(() => {
-    // A helper never lands on Settings, e.g. after an owner locks.
-    if (nav.tab === 'settings' && session.status === 'unlocked' && !me.isOwner) nav.show('prices');
   });
 
   function select(tab: Tab): void {
@@ -42,8 +37,7 @@
   }
 
   function onkeydown(e: KeyboardEvent): void {
-    session.touch();
-    if (session.status !== 'unlocked' || dialogs.current) return;
+    if (session.status !== 'signedIn' || dialogs.current) return;
     const s = shortcutFor({
       key: e.key,
       altKey: e.altKey,
@@ -55,25 +49,25 @@
     });
     if (!s) return;
     // An open dialog (a review, a form, quick entry) owns the keyboard;
-    // only Ctrl+L still locks.
+    // only Ctrl+L still signs out.
     if (s.kind !== 'lock' && document.querySelector('dialog[open]')) return;
     e.preventDefault();
     if (s.kind === 'switchTab') nav.show(s.tab);
     else if (s.kind === 'quickEntry') quickOpen = true;
-    else if (s.kind === 'lock') void session.lock();
+    else if (s.kind === 'lock') void session.signOut();
     else if (s.kind === 'newCustomer') nav.newCustomer();
     else if (s.kind === 'undoEntry') void loadKhataStore().then((m) => m.khata.undoLast());
     else nav.focusSearch();
   }
 </script>
 
-<svelte:window {onkeydown} onpointerdown={() => { session.touch(); }} />
+<svelte:window {onkeydown} />
 
 {#if session.status === 'setup'}
   {#await loadSetup() then m}<m.default />{/await}
-{:else if session.status === 'locked'}
-  {#key session.people.length}<Unlock />{/key}
-{:else if session.status === 'unlocked'}
+{:else if session.status === 'signedOut'}
+  <SignIn />
+{:else if session.status === 'signedIn'}
   <div class="app">
     <Sidebar
       active={nav.tab}
@@ -82,7 +76,7 @@
       person={me.name}
       role={me.role}
       onquick={() => { quickOpen = true; }}
-      onlock={() => void session.lock()}
+      onsignout={() => void session.signOut()}
     />
     <div class="main">
       {#if shop.failure}<ErrorBanner message={en.errors[shop.failure]} />{/if}

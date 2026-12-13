@@ -16,15 +16,13 @@ export interface AskOptions {
   tone?: DialogTone;
   /** a required text field, e.g. the reason for a reversal */
   reason?: { label: string; placeholder?: string };
-  /** a PIN field, e.g. the owner approving a helper's request */
-  pin?: { label: string };
   /** only one button: an alert, not a question */
   alert?: boolean;
   /**
    * runs on confirm while the dialog stays open; a returned message is
-   * shown in the dialog (e.g. "Wrong PIN") and the dialog stays up, null
-   * closes it with ok. The action itself happens here, so a wrong PIN
-   * doesn't lose the reason already typed.
+   * shown in the dialog and the dialog stays up, null closes it with ok.
+   * The action itself happens here, so a refusal doesn't lose the reason
+   * already typed.
    */
   check?: (a: Answer) => Promise<string | null>;
 }
@@ -32,7 +30,6 @@ export interface AskOptions {
 export interface Answer {
   ok: boolean;
   reason: string;
-  pin: string;
 }
 
 export interface Request extends AskOptions {
@@ -66,7 +63,7 @@ export class Dialogs {
   }
 
   cancel(): void {
-    this.answer({ ok: false, reason: '', pin: '' });
+    this.answer({ ok: false, reason: '' });
   }
 }
 

@@ -8,8 +8,8 @@ vi.mock('./lib/api/app', () => ({ appInfo }));
 const list = vi.fn();
 const summary = vi.fn();
 vi.mock('./lib/api/catalog', () => ({ list, summary, lookup: vi.fn(), stale: vi.fn(), UNSORTED: 'none' }));
-const people = { lockState: vi.fn(), lock: vi.fn(), unlock: vi.fn(), setup: vi.fn() };
-vi.mock('./lib/api/people', () => people);
+const access = { accessState: vi.fn(), signOut: vi.fn(), signIn: vi.fn(), setup: vi.fn() };
+vi.mock('./lib/api/access', () => access);
 const khataApi = { overview: vi.fn(), customer: vi.fn(), pick: vi.fn() };
 vi.mock('./lib/api/khata', async (orig) => ({ ...(await orig<typeof import('./lib/api/khata')>()), ...khataApi }));
 
@@ -21,19 +21,8 @@ const helper = { id: 'h1', name: 'Sunil', role: 'helper' };
 const owner = { id: 'o1', name: 'Ramesh', role: 'owner' };
 const metrics = { due: '₹0', owing: 0, givenToday: '₹0', givenCount: 0, receivedToday: '₹0', receivedCount: 0, customers: 0, overLimit: 0 };
 
-function signedIn(m: typeof helper | null, needsSetup = false): void {
-  people.lockState.mockResolvedValue({
-    ok: true,
-    value: {
-      needsSetup,
-      people: [
-        { id: 'o1', name: 'Ramesh', role: 'owner' },
-        { id: 'h1', name: 'Sunil', role: 'helper' },
-      ],
-      me: m,
-      autoLock: 10,
-    },
-  });
+function signedIn(m: typeof helper | null, needsSetup = false, expired = false): void {
+  access.accessState.mockResolvedValue({ ok: true, value: { needsSetup, me: m, expired } });
 }
 
 beforeEach(() => {
@@ -43,7 +32,7 @@ beforeEach(() => {
   summary.mockResolvedValue({ ok: true, value: { products: 0, inactive: 0, stale: 0, staleDays: 30, changesWeek: 0 } });
   khataApi.overview.mockResolvedValue({ ok: true, value: { metrics, rows: [], counts: { all: 0, dues: 0, removed: 0 } } });
   khataApi.pick.mockResolvedValue({ ok: true, value: [] });
-  people.lock.mockResolvedValue({ ok: true, value: undefined });
+  access.signOut.mockResolvedValue({ ok: true, value: undefined });
   signedIn(helper);
   nav.show('prices');
 });
@@ -60,14 +49,17 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: /^Settings/ })).toBeNull();
   });
 
-  it('shows first-run setup, then the lock screen', async () => {
+  it('shows first-run setup, then the sign-in screen with the brand', async () => {
     signedIn(null, true);
     const { unmount } = render(App);
     expect(await screen.findByRole('heading', { name: 'Set up the shop' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Login ID')).toBeInTheDocument();
     unmount();
-    signedIn(null);
+    signedIn(null, false, true);
     render(App);
-    expect(await screen.findByRole('radio', { name: /Ramesh/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByText('Patel Kirana Stores')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('For safety, sign in again');
   });
 
   it('switches tabs with Alt+2 and Alt+1 and focuses search with /', async () => {
@@ -88,7 +80,7 @@ describe('App', () => {
     expect(screen.getByRole('searchbox', { name: 'Search products' })).toBeInTheDocument();
   });
 
-  it('opens quick entry with F2 and locks with Ctrl+L', async () => {
+  it('opens quick entry with F2 and signs out with Ctrl+L', async () => {
     render(App);
     await screen.findByRole('heading', { name: 'Products' });
     await fireEvent.keyDown(window, { key: 'F2' });
@@ -97,9 +89,9 @@ describe('App', () => {
     signedIn(null);
     await fireEvent.keyDown(window, { key: 'l', ctrlKey: true });
     await waitFor(() => {
-      expect(people.lock).toHaveBeenCalled();
+      expect(access.signOut).toHaveBeenCalled();
     });
-    expect(await screen.findByRole('radio', { name: /Ramesh/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('shows Settings to the owner', async () => {

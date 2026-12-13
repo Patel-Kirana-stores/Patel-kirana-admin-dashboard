@@ -107,8 +107,8 @@ export function addOpening(customerId: string, advance: boolean, amount: string,
   return call(async () => saved(await Khata.AddOpening({ customerId, advance, amount, note })));
 }
 
-export function reverse(customerId: string, entryId: string, reason: string, pin: string): Promise<Result<EntrySaved>> {
-  return call(async () => saved(await Khata.Reverse({ customerId, entryId, reason, pin })));
+export function reverse(customerId: string, entryId: string, reason: string): Promise<Result<EntrySaved>> {
+  return call(async () => saved(await Khata.Reverse({ customerId, entryId, reason })));
 }
 
 export function undo(customerId: string, entryId: string): Promise<Result<EntrySaved>> {

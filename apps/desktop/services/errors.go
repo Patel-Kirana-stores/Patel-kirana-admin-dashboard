@@ -29,10 +29,10 @@ const (
 	CodeForbidden          Code = "forbidden"
 	CodeNotFound           Code = "not_found"
 	CodeImport             Code = "import"
-	CodeLocked             Code = "locked"     // nobody is signed in: show the unlock screen
-	CodeWrongPIN           Code = "wrong_pin"  // a PIN typed to unlock or approve was wrong
-	CodePINLocked          Code = "pin_locked" // too many wrong PINs; Wait says for how long
-	CodeRule               Code = "rule"       // a business rule said no; Rule says which
+	CodeLocked             Code = "locked"         // nobody is signed in: show the sign-in screen
+	CodeBadSignIn          Code = "bad_sign_in"    // the login ID or password was wrong
+	CodeTooManyTries       Code = "too_many_tries" // too many wrong passwords; Wait says for how long
+	CodeRule               Code = "rule"           // a business rule said no; Rule says which
 )
 
 // Rules a person can run into; the UI explains each one.
@@ -44,11 +44,7 @@ const (
 	RuleAlreadyReversed = "already_reversed"
 	RuleReverseReversal = "reverse_reversal"
 	RuleOpeningExists   = "opening_exists"
-	RuleLastOwner       = "last_owner"
-	RuleSelf            = "self"
 	RuleSetupDone       = "setup_done"
-	RulePersonInactive  = "person_inactive"
-	RuleNoPIN           = "no_pin"
 	RuleNeedsConfirm    = "needs_confirm" // an entry with warnings was not confirmed
 	RuleSimilarName     = "similar_name"  // a customer with a similar name exists
 )
@@ -69,7 +65,7 @@ type Error struct {
 	Line   int          // CodeImport, when known
 	Column string       // CodeImport, when known
 	Rule   string       // CodeRule
-	Wait   int          // CodePINLocked: seconds until the next try
+	Wait   int          // CodeTooManyTries: seconds until the next try
 	err    error
 }
 
@@ -119,21 +115,21 @@ func domainError(err error, now time.Time) *Error {
 	case errors.Is(err, errLocked):
 		return &Error{Code: CodeLocked, err: err}
 	case errors.As(err, &le):
-		return &Error{Code: CodePINLocked, Wait: int(le.Wait(now) / time.Second), err: err}
+		return &Error{Code: CodeTooManyTries, Wait: int(le.Wait(now) / time.Second), err: err}
 	// Field errors come before the sentinels they may wrap: a wrong
-	// "current PIN" belongs under its field, not in a dialog.
+	// "current password" belongs under its field, not in a dialog.
 	case errors.As(err, &fe):
 		issues := make([]FieldIssue, len(fe))
 		for i, f := range fe {
 			issues[i] = FieldIssue{Field: f.Field, Code: fieldCode(f.Err)}
 		}
 		return &Error{Code: CodeValidation, Fields: issues, err: err}
-	case errors.Is(err, auth.ErrWrongPIN):
-		return &Error{Code: CodeWrongPIN, err: err}
+	case errors.Is(err, auth.ErrBadSignIn):
+		return &Error{Code: CodeBadSignIn, err: err}
 	case errors.Is(err, auth.ErrForbidden):
 		return &Error{Code: CodeForbidden, err: err}
 	case errors.Is(err, catalog.ErrNotFound), errors.Is(err, customers.ErrNotFound),
-		errors.Is(err, customers.ErrEntryNotFound), errors.Is(err, auth.ErrPersonNotFound):
+		errors.Is(err, customers.ErrEntryNotFound):
 		return &Error{Code: CodeNotFound, err: err}
 	case errors.As(err, &ie):
 		return &Error{Code: CodeImport, Import: string(ie.Code), Line: ie.Line, Column: ie.Column, err: err}
@@ -158,11 +154,7 @@ var rules = []struct {
 	{ledger.ErrAlreadyReversed, RuleAlreadyReversed},
 	{ledger.ErrReverseReversal, RuleReverseReversal},
 	{ledger.ErrOpeningExists, RuleOpeningExists},
-	{auth.ErrLastOwner, RuleLastOwner},
-	{auth.ErrSelf, RuleSelf},
 	{auth.ErrSetupDone, RuleSetupDone},
-	{auth.ErrInactive, RulePersonInactive},
-	{auth.ErrNoPIN, RuleNoPIN},
 	{customers.ErrNeedsConfirm, RuleNeedsConfirm},
 	{customers.ErrSimilarName, RuleSimilarName},
 }
@@ -185,18 +177,22 @@ var fieldCodes = []struct {
 	{money.ErrAboveEntryLimit, "above_limit"},
 	{money.ErrInvalid, "amount_invalid"},
 	{errDaysRange, "days_range"},
-	{errMinutesRange, "minutes_range"},
 	{customers.ErrPhoneInvalid, "phone_invalid"},
 	{customers.ErrPhoneTaken, "phone_taken"},
 	{customers.ErrAmountZero, "amount_zero"},
 	{customers.ErrNoteNeeded, "note_needed"},
-	{auth.ErrPINFormat, "pin_format"},
-	{auth.ErrPINWeak, "pin_weak"},
-	{auth.ErrPINMismatch, "pin_mismatch"},
-	{auth.ErrWrongPIN, "wrong_pin"},
-	{auth.ErrNameTaken, "name_taken"},
-	{auth.ErrLastOwner, "last_owner"},
-	{auth.ErrRoleInvalid, "role_invalid"},
+	{field.ErrRequired, "required"},
+	{field.ErrTooLong, "too_long"},
+	{field.ErrTextInvalid, "text_invalid"},
+	{auth.ErrLoginFormat, "login_format"},
+	{auth.ErrEmailInvalid, "email_invalid"},
+	{auth.ErrPasswordShort, "password_short"},
+	{auth.ErrPasswordLong, "password_long"},
+	{auth.ErrPasswordWeak, "password_weak"},
+	{auth.ErrPasswordIsLogin, "password_is_login"},
+	{auth.ErrPasswordMismatch, "password_mismatch"},
+	{auth.ErrPasswordSame, "password_same"},
+	{auth.ErrWrongPassword, "wrong_password"},
 }
 
 func fieldCode(err error) string {

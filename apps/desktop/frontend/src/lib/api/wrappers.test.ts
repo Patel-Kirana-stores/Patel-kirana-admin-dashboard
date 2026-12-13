@@ -1,19 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Role } from '../../../bindings/github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth';
 
 const fn = () => vi.fn();
 const Khata = {
   Overview: fn(), Pick: fn(), Customer: fn(), AddCustomer: fn(), UpdateCustomer: fn(), SetCustomerActive: fn(),
   Check: fn(), Similar: fn(), AddEntry: fn(), AddOpening: fn(), Reverse: fn(), Undo: fn(),
 };
-const People = {
-  State: fn(), Setup: fn(), Unlock: fn(), Lock: fn(), List: fn(), Add: fn(), Update: fn(), SetActive: fn(), ChangePIN: fn(), Audit: fn(),
+const Access = {
+  State: fn(), Setup: fn(), SignIn: fn(), SignOut: fn(), Account: fn(), UpdateAccount: fn(), ChangePassword: fn(), Audit: fn(),
 };
-const Settings = { Get: fn(), SetAutoLock: fn(), BackupNow: fn(), OpenBackupFolder: fn() };
-vi.mock('../../../bindings/github.com/designnectar03-cmyk/patel-kirana-stores/apps/desktop/services', () => ({ Khata, People, Settings }));
+const Settings = { Get: fn(), BackupNow: fn(), OpenBackupFolder: fn() };
+vi.mock('../../../bindings/github.com/designnectar03-cmyk/patel-kirana-stores/apps/desktop/services', () => ({ Khata, Access, Settings }));
 
 const khata = await import('./khata');
-const people = await import('./people');
+const access = await import('./access');
 const settings = await import('./settings');
 const { onLocked } = await import('./result');
 
@@ -53,13 +52,13 @@ describe('khata wrappers', () => {
     for (const [name, call] of [
       ['AddEntry', () => khata.addEntry({ customerId: 'c1', kind: 'received', amount: '20', note: 'cash', entryId: 'e1', confirmed: true })],
       ['AddOpening', () => khata.addOpening('c1', true, '100', '')],
-      ['Reverse', () => khata.reverse('c1', 'e1', 'wrong', '1357')],
+      ['Reverse', () => khata.reverse('c1', 'e1', 'wrong')],
       ['Undo', () => khata.undo('c1', 'e1')],
     ] as const) {
       Khata[name].mockResolvedValue(saved);
       await expect(call()).resolves.toMatchObject({ ok: true, value: { entryId: 'e1', customer: { lines: [] } } });
     }
-    expect(Khata.Reverse).toHaveBeenCalledWith({ customerId: 'c1', entryId: 'e1', reason: 'wrong', pin: '1357' });
+    expect(Khata.Reverse).toHaveBeenCalledWith({ customerId: 'c1', entryId: 'e1', reason: 'wrong' });
   });
 
   it('report a locked session to listeners', async () => {
@@ -74,40 +73,44 @@ describe('khata wrappers', () => {
   });
 });
 
-describe('people wrappers', () => {
-  it('map roles and nulls', async () => {
-    People.State.mockResolvedValue({ needsSetup: false, people: null, me: null, autoLock: 10 });
-    await expect(people.lockState()).resolves.toEqual({ ok: true, value: { needsSetup: false, people: [], me: null, autoLock: 10 } });
-    People.Add.mockResolvedValue(null);
-    await expect(people.addPerson('Sunil', 'helper', '1357', '1357')).resolves.toEqual({ ok: true, value: [] });
-    expect(People.Add).toHaveBeenCalledWith({ name: 'Sunil', role: Role.RoleHelper, pin: '1357', confirm: '1357' });
-    People.Update.mockResolvedValue([{ id: 'p1' }]);
-    await people.updatePerson('p1', 'Ramesh', 'owner');
-    expect(People.Update).toHaveBeenCalledWith('p1', 'Ramesh', Role.RoleOwner);
-    for (const name of ['List', 'SetActive', 'Audit'] as const) People[name].mockResolvedValue(null);
-    await expect(people.listPeople()).resolves.toEqual({ ok: true, value: [] });
-    await expect(people.setPersonActive('p1', false)).resolves.toEqual({ ok: true, value: [] });
-    await expect(people.auditLog()).resolves.toEqual({ ok: true, value: [] });
+describe('access wrappers', () => {
+  it('pass forms through and map nulls', async () => {
+    Access.State.mockResolvedValue({ needsSetup: false, me: null, expired: true });
+    await expect(access.accessState()).resolves.toEqual({ ok: true, value: { needsSetup: false, me: null, expired: true } });
+    const form = { name: 'Ramesh', login: 'ramesh', email: '', password: 'Counter@2580', confirm: 'Counter@2580' };
+    Access.Setup.mockResolvedValue({ id: 'o1', name: 'Ramesh', role: 'owner' });
+    await expect(access.setup(form)).resolves.toMatchObject({ ok: true });
+    expect(Access.Setup).toHaveBeenCalledWith(form);
+    Access.SignIn.mockResolvedValue({ id: 'o1' });
+    await access.signIn('ramesh', 'pw');
+    expect(Access.SignIn).toHaveBeenCalledWith('ramesh', 'pw');
+    Access.SignOut.mockResolvedValue(undefined);
+    await expect(access.signOut()).resolves.toMatchObject({ ok: true });
+    Access.Account.mockResolvedValue({ login: 'ramesh' });
+    await expect(access.account()).resolves.toMatchObject({ ok: true, value: { login: 'ramesh' } });
+    Access.UpdateAccount.mockResolvedValue({ login: 'r2' });
+    await access.updateAccount('Ramesh', 'r2', 'r@x.in', 'pw');
+    expect(Access.UpdateAccount).toHaveBeenCalledWith({ name: 'Ramesh', login: 'r2', email: 'r@x.in', current: 'pw' });
+    Access.ChangePassword.mockResolvedValue(undefined);
+    await access.changePassword('a', 'b', 'c');
+    expect(Access.ChangePassword).toHaveBeenCalledWith({ current: 'a', password: 'b', confirm: 'c' });
+    Access.Audit.mockResolvedValue(null);
+    await expect(access.auditLog()).resolves.toEqual({ ok: true, value: [] });
   });
 
-  it('pass PINs through and errors back', async () => {
-    People.Setup.mockResolvedValue({ id: 'o1', name: 'Ramesh', role: 'owner' });
-    await expect(people.setup('Ramesh', '1357', '1357')).resolves.toMatchObject({ ok: true });
-    People.Unlock.mockRejectedValue(goError({ code: 'pin_locked', wait: 30 }));
-    await expect(people.unlock('o1', '0000')).resolves.toMatchObject({ ok: false, code: 'pin_locked', wait: 30 });
-    People.Lock.mockResolvedValue(undefined);
-    await expect(people.lock()).resolves.toMatchObject({ ok: true });
-    People.ChangePIN.mockRejectedValue(goError({ code: 'validation', fields: [{ field: 'pin', code: 'pin_weak' }] }));
-    await expect(people.changePin('o1', '1357', '1111', '1111')).resolves.toMatchObject({ ok: false, fields: { pin: 'pin_weak' } });
+  it('bring the wait back from a lockout', async () => {
+    Access.SignIn.mockRejectedValue(goError({ code: 'too_many_tries', wait: 30 }));
+    await expect(access.signIn('ramesh', 'x')).resolves.toMatchObject({ ok: false, code: 'too_many_tries', wait: 30 });
+    Access.ChangePassword.mockRejectedValue(goError({ code: 'validation', fields: [{ field: 'password', code: 'password_weak' }] }));
+    await expect(access.changePassword('a', 'b', 'b')).resolves.toMatchObject({ ok: false, fields: { password: 'password_weak' } });
   });
 });
 
 describe('settings wrappers', () => {
   it('turn a null backup list into an array', async () => {
-    const v = { autoLock: 10, staleDays: 30, backupDir: 'D:\\b', backups: null };
+    const v = { staleDays: 30, backupDir: 'D:\\b', backups: null };
     for (const [name, call] of [
       ['Get', () => settings.getSettings()],
-      ['SetAutoLock', () => settings.setAutoLock(5)],
       ['BackupNow', () => settings.backupNow()],
     ] as const) {
       Settings[name].mockResolvedValue(v);

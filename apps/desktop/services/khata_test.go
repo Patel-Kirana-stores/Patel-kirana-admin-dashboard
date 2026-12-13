@@ -18,7 +18,7 @@ import (
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/testutil"
 )
 
-const ownerPIN = "2580"
+const ownerPassword = "Counter@2580"
 
 // shop is a whole desktop engine over a real SQLite file, with the owner
 // set up and signed in.
@@ -27,7 +27,7 @@ type shop struct {
 	now      *time.Time
 	session  *Session
 	khata    *Khata
-	people   *People
+	access   *Access
 	settings *Settings
 	app      *App
 	owner    auth.Person
@@ -54,9 +54,8 @@ func newShop(t testing.TB) *shop {
 	clock := func() time.Time { return now }
 	s := &shop{db: db, now: &now, logs: &bytes.Buffer{}}
 	log := slog.New(slog.NewJSONHandler(s.logs, nil))
-	// Tests move the clock by hours; idle locking has its own tests.
-	s.session = NewSession(clock, 1000*time.Hour)
-	people, err := auth.NewPeople(db, auth.PeopleConfig{
+	s.session = NewSession(db, clock)
+	access, err := auth.NewAccess(db, auth.Config{
 		Store: id.Store, Device: id.Device, Now: clock, NewID: ids.New[[16]byte], Rand: rand.Reader,
 		Hash: auth.HashParams{Time: 1, Memory: 64, Threads: 1},
 	})
@@ -68,11 +67,11 @@ func newShop(t testing.TB) *shop {
 		t.Fatal(err)
 	}
 	backups := backup.New(db, filepath.Join(t.TempDir(), "backups"), kolkata, clock)
-	s.people = NewPeople(people, db, id.Store, s.session, clock, log)
-	s.khata = NewKhata(k, db, people, id.Store, s.session, clock, log)
+	s.access = NewAccess(access, db, id.Store, s.session, clock, log)
+	s.khata = NewKhata(k, db, id.Store, s.session, clock, log)
 	s.settings = NewSettings(db, backups, func(dir string) error { s.opened = append(s.opened, dir); return nil }, s.session, clock, log)
 	s.app = NewApp(db, s.session, "0.2.0", log)
-	me, err := s.people.Setup(ctx, SetupForm{Name: "Suresh Patel", PIN: ownerPIN, Confirm: ownerPIN})
+	me, err := s.access.Setup(ctx, SetupForm{Name: "Suresh Patel", Login: "suresh", Password: ownerPassword, Confirm: ownerPassword})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,23 +79,35 @@ func newShop(t testing.TB) *shop {
 	return s
 }
 
-// signInHelper adds Raju (PIN 1357) and signs him in.
+// signInHelper records Raju, a helper from before December 2026, and
+// signs him in, to prove Go still refuses owner-only actions to that role.
 func (s *shop) signInHelper(t *testing.T) string {
 	t.Helper()
-	rows, err := s.people.Add(ctx, PersonForm{Name: "Raju", Role: auth.RoleHelper, PIN: "1357", Confirm: "1357"})
+	id := testutil.ID[ids.PersonID](77)
+	if err := s.db.CreatePerson(ctx, s.storeID(t), id, "Raju", auth.RoleHelper, nil, testutil.T0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.session.Start(ctx, auth.Person{ID: id, Name: "Raju", Role: auth.RoleHelper}); err != nil {
+		t.Fatal(err)
+	}
+	return id.String()
+}
+
+func (s *shop) storeID(t *testing.T) ids.StoreID {
+	t.Helper()
+	id, err := s.db.Bootstrap(ctx, testutil.T0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, r := range rows {
-		if r.Name == "Raju" {
-			if _, err := s.people.Unlock(ctx, r.ID, "1357"); err != nil {
-				t.Fatal(err)
-			}
-			return r.ID
-		}
+	return id.Store
+}
+
+// signOut ends the session.
+func (s *shop) signOut(t *testing.T) {
+	t.Helper()
+	if err := s.session.End(ctx); err != nil {
+		t.Fatal(err)
 	}
-	t.Fatal("Raju not listed")
-	return ""
 }
 
 func (s *shop) customer(t testing.TB, name string) CustomerDetail {
@@ -172,36 +183,32 @@ func TestKhata_CounterFlow(t *testing.T) {
 	}
 }
 
-func TestKhata_ReverseNeedsOwnerPINEvenForTheOwner(t *testing.T) {
+func TestKhata_ReverseNeedsAReasonAndKeepsTheOriginal(t *testing.T) {
 	t.Parallel()
 	s := newShop(t)
 	c := s.customer(t, "Ramesh")
 	sv := s.give(t, c.Row.ID, "udhaar", "110")
-	form := ReverseForm{CustomerID: c.Row.ID, EntryID: sv.EntryID, Reason: "wrong customer", PIN: "0000"}
-	if w := wireOf(t, func() error { _, err := s.khata.Reverse(ctx, form); return err }()); w.Code != CodeWrongPIN {
-		t.Fatalf("wrong PIN: %+v", w)
-	}
-	form.Reason = " "
+	form := ReverseForm{CustomerID: c.Row.ID, EntryID: sv.EntryID, Reason: " "}
 	if w := wireOf(t, func() error { _, err := s.khata.Reverse(ctx, form); return err }()); w.Code != CodeValidation || w.Fields[0].Field != "reason" {
 		t.Fatalf("no reason: %+v", w)
 	}
-	form.Reason, form.PIN = "wrong customer", ownerPIN
+	form.Reason = "wrong customer"
 	r, err := s.khata.Reverse(ctx, form)
 	if err != nil || r.Customer.Row.State != StateClear || !r.Customer.Lines[1].Reversed || r.Customer.Lines[0].Kind != "reversal" {
 		t.Fatalf("Reverse = %+v %v", r, err)
 	}
-	if r.Customer.Lines[0].CanReverse || r.Customer.Lines[0].Reverses != sv.EntryID {
+	if r.Customer.Lines[0].CanReverse || r.Customer.Lines[0].Reverses != sv.EntryID || r.Customer.Lines[0].By != "Suresh Patel" {
 		t.Fatalf("reversal line = %+v", r.Customer.Lines[0])
 	}
 	if w := wireOf(t, func() error { _, err := s.khata.Reverse(ctx, form); return err }()); w.Code != CodeRule || w.Rule != RuleAlreadyReversed {
 		t.Fatalf("again: %+v", w)
 	}
-	if !strings.Contains(s.logs.String(), "entry reversed") || strings.Contains(s.logs.String(), ownerPIN) {
-		t.Fatal("reversal not logged, or the PIN was")
+	if !strings.Contains(s.logs.String(), "entry reversed") {
+		t.Fatal("reversal not logged")
 	}
 }
 
-func TestKhata_HelperUndoesOwnAndReversesWithOwnerPIN(t *testing.T) {
+func TestKhata_OldHelperRoleIsStillRefusedOwnerActions(t *testing.T) {
 	t.Parallel()
 	s := newShop(t)
 	c := s.customer(t, "Ramesh")
@@ -210,23 +217,12 @@ func TestKhata_HelperUndoesOwnAndReversesWithOwnerPIN(t *testing.T) {
 	if w := wireOf(t, func() error { _, err := s.khata.Undo(ctx, c.Row.ID, byOwner.EntryID); return err }()); w.Rule != RuleUndoNotYours {
 		t.Fatalf("helper undoing the owner's entry: %+v", w)
 	}
-	slip := s.give(t, c.Row.ID, "udhaar", "1200")
-	if !slip.CanUndo || !slip.Customer.Lines[0].CanUndo || slip.Customer.Lines[1].CanUndo {
-		t.Fatalf("helper's undo offers = %+v", slip.Customer.Lines)
-	}
-	if u, err := s.khata.Undo(ctx, c.Row.ID, slip.EntryID); err != nil || u.Customer.Row.Balance != "₹40" {
-		t.Fatalf("helper undo = %+v %v", u, err)
-	}
-	sv := s.give(t, c.Row.ID, "received", "500")
+	sv := s.give(t, c.Row.ID, "received", "10")
 	if w := wireOf(t, func() error {
-		_, err := s.khata.Reverse(ctx, ReverseForm{CustomerID: c.Row.ID, EntryID: sv.EntryID, Reason: "x", PIN: "1357"})
+		_, err := s.khata.Reverse(ctx, ReverseForm{CustomerID: c.Row.ID, EntryID: sv.EntryID, Reason: "x"})
 		return err
-	}()); w.Code != CodeWrongPIN {
-		t.Fatalf("helper's own PIN: %+v", w)
-	}
-	r, err := s.khata.Reverse(ctx, ReverseForm{CustomerID: c.Row.ID, EntryID: sv.EntryID, Reason: "counted twice", PIN: ownerPIN})
-	if err != nil || r.Customer.Lines[0].By != "Suresh Patel" {
-		t.Fatalf("approved reversal = %+v %v", r.Customer.Lines, err)
+	}()); w.Code != CodeForbidden {
+		t.Fatalf("helper reversal: %+v", w)
 	}
 	if w := wireOf(t, func() error { _, err := s.khata.UpdateCustomer(ctx, c.Row.ID, CustomerForm{Name: "X"}); return err }()); w.Code != CodeForbidden {
 		t.Fatalf("helper edit: %+v", w)
@@ -371,7 +367,7 @@ func TestKhata_BadIDsAndLocked(t *testing.T) {
 			t.Errorf("%s: %+v", name, w)
 		}
 	}
-	s.session.Lock()
+	s.signOut(t)
 	for name, call := range map[string]func() error{
 		"overview": func() error { _, err := s.khata.Overview(ctx, CustomerQuery{}); return err },
 		"pick":     func() error { _, err := s.khata.Pick(ctx, ""); return err },

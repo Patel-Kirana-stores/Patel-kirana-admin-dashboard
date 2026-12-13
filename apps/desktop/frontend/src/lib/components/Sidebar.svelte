@@ -12,10 +12,10 @@
     person: string;
     role: string;
     onquick: () => void;
-    onlock: () => void;
+    onsignout: () => void;
   }
 
-  let { active, onselect, pendingUploads, person, role, onquick, onlock }: Props = $props();
+  let { active, onselect, pendingUploads, person, role, onquick, onsignout }: Props = $props();
 
   const ICONS: Record<Tab, IconName> = { prices: 'tag', khata: 'notebook', settings: 'settings' };
 </script>
@@ -75,8 +75,8 @@
           <p class="strong">{person}</p>
           <p class="hint">{en.shell.roles[role] ?? role}</p>
         </div>
-        <button type="button" class="lock" title="{en.nav.lock} ({en.nav.lockKey})" aria-label="{en.nav.lock} ({en.nav.lockKey})" onclick={onlock}>
-          <Icon name="lock" />
+        <button type="button" class="lock" title="{en.nav.signOut} ({en.nav.signOutKey})" aria-label="{en.nav.signOut} ({en.nav.signOutKey})" onclick={onsignout}>
+          <Icon name="logout" />
         </button>
       </div>
     {/if}

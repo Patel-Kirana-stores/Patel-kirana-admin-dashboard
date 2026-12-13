@@ -2,8 +2,6 @@
 import type { ListPage, ProductDetail, ProductForm, ProductRow } from '../api/catalog';
 import type { Failure } from '../api/result';
 import type { CustomerDetail, CustomerRow, EntryCheck, EntrySaved, EntryWarning, LedgerLine, Overview } from '../api/khata';
-import type { PersonRow } from '../api/people';
-import type { Role } from '../../../bindings/github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth';
 
 export function row(id: string, name: string, extra: Partial<ProductRow> = {}): ProductRow {
   return { id, name, brand: '', size: '1 kg', price: '₹28', mrp: '', checkedDays: 3, stale: false, active: true, shelf: '', ...extra };
@@ -37,7 +35,7 @@ export function ruleFail(rule: string): Failure {
   return { ...fail('rule'), rule };
 }
 
-// Khata and people builders.
+// Khata builders.
 
 export function customerRow(id: string, name: string, extra: Partial<CustomerRow> = {}): CustomerRow {
   return { id, name, phone: '', note: '', balance: '₹0', state: 'clear', dueDays: 0, overLimit: false, limit: '', active: true, ...extra };
@@ -84,8 +82,4 @@ export function overviewOf(rows: CustomerRow[]): Overview {
     rows,
     counts: { all: rows.length, dues: 1, removed: 0 },
   };
-}
-
-export function person(id: string, name: string, role: Role, extra: Partial<PersonRow> = {}): PersonRow {
-  return { id, name, role, active: true, hasPin: true, isMe: false, ...extra };
 }

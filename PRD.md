@@ -80,13 +80,13 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 - **Safe saves:** nothing saves without the check step, and `Enter` alone on the amount never saves. Go warns about the same entry within 10 minutes, five times the customer's usual amount (median of their last 20, once they have 3 entries and the amount is ₹500+), ₹10,000 or more, going over the credit limit, paying more than is owed (the rest becomes an advance) and paise; a warned entry needs `Ctrl+Enter`. Each check gives the entry an ID that saves once, so a double press or a retry can't add it twice.
 - **Namesakes:** adding a customer whose name matches an existing one (same letters, or one letter apart in names of 8+ letters) shows them first; adding anyway needs a note to tell them apart.
 - **Balance** is always the sum of entries, shown large. The ledger lists entries newest first, each with its sync state (on laptop / in cloud).
-- **Corrections:** owner-only **Reverse** adds an opposite entry linked to the original, with a required reason and the owner PIN. For a slip just made, whoever saved the entry (owner or helper) can **Undo** it within 2 minutes (toast button or `Ctrl+Z`, after a confirm; a reversal with the reason "Undone right after entry", no PIN). Entries are **never edited or deleted**. Every reversal and undo goes to the security log.
+- **Corrections:** **Reverse** adds an opposite entry linked to the original, with a required reason. For a slip just made, the owner can **Undo** it within 2 minutes (toast button or `Ctrl+Z`, after a confirm; a reversal with the reason "Undone right after entry"). Entries are **never edited or deleted**. Every reversal and undo goes to the security log.
 - **Removing a customer** hides them from lists (owner, after a confirm) and is allowed only when the balance is zero; their entries stay. The owner can bring them back.
 - **Opening balances:** on launch day, each customer's balance from the paper book is entered once as an *opening balance* entry, and the paper book is closed.
 - **Dues list:** all customers with a balance above zero, sortable by amount and by age of the oldest unpaid credit.
 - **Statement** (P1): date range, opening balance, entries, closing balance; print or PDF.
 
-**Acceptance:** an entry is saved locally in ≤ 20 ms and visible at once; it survives a forced kill and a power loss after it's shown as saved; a reversal needs the owner PIN and a reason.
+**Acceptance:** an entry is saved locally in ≤ 20 ms and visible at once; it survives a forced kill and a power loss after it's shown as saved; a reversal needs a reason.
 
 ### F4 Offline-first sync and backups (P0)
 - All data lives locally in SQLite. Every change also goes to an **outbox**.
@@ -100,8 +100,11 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 
 ### F5 Access control (P0)
 - **First run:** the owner creates the store's cloud account and registers this laptop.
-- **Local unlock** with a 4–6 digit PIN (weak PINs such as 1234 or 1111 refused), hashed with argon2id. Each PIN belongs to a person with a role (owner or helper). 5 wrong PINs → 30 s wait, doubling up to 1 hour, kept across restarts. Auto-lock after 10 idle minutes (configurable 1–120), `Ctrl+L` locks at once. The owner manages people and PINs in Settings; the shop always keeps at least one owner.
-- **Security log** of unlocks, wrong PINs, lockouts, people changes, reversals and undos, visible to the owner.
+- **One owner, login ID and password** (ADR 0007): no helpers, roles, PINs or auto-lock. First run asks the owner's name, a login ID, an optional email and a password (8+ characters; common passwords refused), hashed with argon2id. 5 wrong passwords → 30 s wait, doubling up to 1 hour, kept across restarts.
+- **Session:** stays signed in while the app is used, across restarts; ends 15 days after signing in, after 7 days without use, or on **Sign out** (`Ctrl+L`).
+- **Settings → Your login:** edit name, login ID and email (needs the current password), change password, sign out.
+- **Forgot password** (to do): a reset code by email once the owner adds SMTP settings.
+- **Security log** of sign-ins, wrong passwords, pauses, login changes, reversals and undos, visible to the owner.
 - **Devices** in Settings. The owner can see and revoke any device.
 
 ### F6 Reports (P1)
@@ -140,7 +143,7 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 |---|---|---|
 | M0 | Foundations | Repo, CI, lint, Wails shell with the Patel Kirana Stores top bar, SQLite + migrations, `money` and `ledger` packages with full tests |
 | M1 | Prices | Catalogue, search index, product editing, price history, CSV import, stale list |
-| M2 | Khata | Customers, entries, reversals, dues list, PIN roles, auto-lock |
+| M2 | Khata | Customers, entries, reversals, dues list; owner login and sessions (ADR 0007) |
 | M3 | Cloud and sync | Go API server, PostgreSQL, owner login, device tokens, outbox push/pull, backups, restore on a new laptop |
 | M4 | Launch | Windows installer, signed auto-update, opening-balance entry flow, launch-day checklist, paper book closed |
 | M5 | Growth | Invoice scan, WhatsApp, reports, statements |

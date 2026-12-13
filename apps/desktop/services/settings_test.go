@@ -6,22 +6,12 @@ import (
 	"testing"
 )
 
-func TestSettings_AutoLockAndBackups(t *testing.T) {
+func TestSettings_Backups(t *testing.T) {
 	t.Parallel()
 	s := newShop(t)
 	v, err := s.settings.Get(ctx)
-	if err != nil || v.AutoLock != 10 || v.StaleDays != 30 || len(v.Backups) != 0 || v.BackupDir == "" {
+	if err != nil || v.StaleDays != 30 || len(v.Backups) != 0 || v.BackupDir == "" {
 		t.Fatalf("Get = %+v %v", v, err)
-	}
-	for _, bad := range []int{0, 121} {
-		w := wireOf(t, func() error { _, err := s.settings.SetAutoLock(ctx, bad); return err }())
-		if w.Code != CodeValidation || w.Fields[0].Code != "minutes_range" {
-			t.Fatalf("%d: %+v", bad, w)
-		}
-	}
-	v, err = s.settings.SetAutoLock(ctx, 5)
-	if err != nil || v.AutoLock != 5 || s.session.Idle().Minutes() != 5 {
-		t.Fatalf("SetAutoLock = %+v %v", v, err)
 	}
 	v, err = s.settings.BackupNow(ctx)
 	if err != nil || len(v.Backups) != 1 || !strings.HasSuffix(v.Backups[0].Name, ".db") || v.Backups[0].Size == "" {
@@ -38,7 +28,6 @@ func TestSettings_OwnerOnly(t *testing.T) {
 	s.signInHelper(t)
 	for name, call := range map[string]func() error{
 		"get":    func() error { _, err := s.settings.Get(ctx); return err },
-		"lock":   func() error { _, err := s.settings.SetAutoLock(ctx, 5); return err },
 		"backup": func() error { _, err := s.settings.BackupNow(ctx); return err },
 		"open":   func() error { return s.settings.OpenBackupFolder(ctx) },
 	} {
@@ -46,7 +35,7 @@ func TestSettings_OwnerOnly(t *testing.T) {
 			t.Errorf("%s: %+v", name, w)
 		}
 	}
-	s.session.Lock()
+	s.signOut(t)
 	if w := wireOf(t, func() error { _, err := s.settings.Get(ctx); return err }()); w.Code != CodeLocked {
 		t.Fatalf("locked: %+v", w)
 	}

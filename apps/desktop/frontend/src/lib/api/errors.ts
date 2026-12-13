@@ -32,7 +32,7 @@ export function errorMessage(err: unknown): string {
  * a business rule said no. */
 export function failureMessage(f: Failure): string {
   if (f.code === 'rule') return en.rules[f.rule] ?? en.errors.rule;
-  if (f.code === 'pin_locked') return en.unlock.lockedFor(f.wait);
+  if (f.code === 'too_many_tries') return en.signIn.tooMany(f.wait);
   return en.errors[f.code];
 }
 

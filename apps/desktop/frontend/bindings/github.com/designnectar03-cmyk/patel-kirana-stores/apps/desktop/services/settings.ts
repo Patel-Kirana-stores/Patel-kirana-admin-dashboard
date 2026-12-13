@@ -34,10 +34,3 @@ export function Get(): $CancellablePromise<$models.SettingsView> {
 export function OpenBackupFolder(): $CancellablePromise<void> {
     return $Call.ByID(1034245122);
 }
-
-/**
- * SetAutoLock sets the idle minutes before the app locks. Owner only.
- */
-export function SetAutoLock(minutes: number): $CancellablePromise<$models.SettingsView> {
-    return $Call.ByID(4242108468, minutes);
-}

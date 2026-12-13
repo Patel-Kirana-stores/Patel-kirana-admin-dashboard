@@ -1,15 +1,14 @@
 <script lang="ts">
   import { getSettings, type SettingsView } from '../api/settings';
   import { failureMessage } from '../api/errors';
+  import AccountCard from '../components/AccountCard.svelte';
   import AuditCard from '../components/AuditCard.svelte';
   import BackupsCard from '../components/BackupsCard.svelte';
   import PageHeader from '../components/PageHeader.svelte';
-  import PeopleCard from '../components/PeopleCard.svelte';
-  import SecurityCard from '../components/SecurityCard.svelte';
   import { toasts } from '../feedback/toasts.svelte';
   import { en } from '../i18n/en';
 
-  // DESIGN.md §6.6, owner only (Go refuses helpers anyway).
+  // DESIGN.md §6.6: the owner's login, backups and the security log.
   let view = $state<SettingsView | null>(null);
 
   $effect(() => {
@@ -23,10 +22,9 @@
 <div class="page">
   <PageHeader title={en.settings.title} subtitle={en.settings.subtitle} />
   <div class="grid">
-    <PeopleCard />
+    <AccountCard />
     <div class="side">
       {#if view}
-        <SecurityCard autoLock={view.autoLock} staleDays={view.staleDays} />
         <BackupsCard backups={view.backups} dir={view.backupDir} onchange={(v: SettingsView) => { view = v; }} />
       {/if}
     </div>

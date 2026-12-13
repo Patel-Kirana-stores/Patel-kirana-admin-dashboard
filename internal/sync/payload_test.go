@@ -41,8 +41,8 @@ func TestPayloadFromCustomer(t *testing.T) {
 func TestPayloadFromPerson_NeverCarriesThePIN(t *testing.T) {
 	t.Parallel()
 	c := auth.PersonChange{
-		Person:  auth.Person{ID: testutil.ID[ids.PersonID](1), StoreID: testutil.ID[ids.StoreID](1), Name: "Raju", Role: auth.RoleHelper, Active: true, HasPIN: true, CreatedAt: testutil.T0, UpdatedAt: testutil.T0},
-		PINHash: []byte("argon2id$secret"), Device: testutil.ID[ids.DeviceID](3),
+		Person: auth.Person{ID: testutil.ID[ids.PersonID](1), StoreID: testutil.ID[ids.StoreID](1), Name: "Raju", Role: auth.RoleHelper, Active: true, CreatedAt: testutil.T0, UpdatedAt: testutil.T0},
+		Device: testutil.ID[ids.DeviceID](3),
 	}
 	b, err := json.Marshal(PayloadFromPerson(&c))
 	if err != nil {

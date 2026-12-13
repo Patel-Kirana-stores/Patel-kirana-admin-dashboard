@@ -6,6 +6,50 @@
 import * as auth$0 from "../../../internal/auth/models.js";
 
 /**
+ * AccessState is what the app needs before showing anything: the first
+ * run, the sign-in screen, or the signed-in owner.
+ */
+export interface AccessState {
+    "needsSetup": boolean;
+    "me": Me | null;
+
+    /**
+     * Expired is true when the last session ended by age (15 days, or 7
+     * days unused), so the sign-in screen can say why.
+     */
+    "expired": boolean;
+}
+
+/**
+ * AccountForm changes the owner's name, login ID or email.
+ */
+export interface AccountForm {
+    "name": string;
+    "login": string;
+    "email": string;
+    "current": string;
+}
+
+/**
+ * AccountView is the owner's login as Settings shows it.
+ */
+export interface AccountView {
+    "name": string;
+    "login": string;
+    "email": string;
+
+    /**
+     * RFC 3339, UTC
+     */
+    "sessionStarted": string;
+
+    /**
+     * the 15-day limit
+     */
+    "sessionEnds": string;
+}
+
+/**
  * AppInfo is what the shell shows about the app.
  */
 export interface AppInfo {
@@ -366,21 +410,6 @@ export interface ListQuery {
 }
 
 /**
- * LockState is what the unlock screen needs: whether this is the first
- * run, who can unlock, and who is signed in (if anyone).
- */
-export interface LockState {
-    "needsSetup": boolean;
-    "people": PersonPick[] | null;
-    "me": Me | null;
-
-    /**
-     * minutes
-     */
-    "autoLock": number;
-}
-
-/**
  * Me is the signed-in person as the UI needs them: the UI shows owner-only
  * controls by role, but Go enforces the role on every call.
  */
@@ -415,45 +444,12 @@ export interface Overview {
 }
 
 /**
- * PINForm changes a PIN. Current is needed only for your own PIN.
+ * PasswordForm changes the password.
  */
-export interface PINForm {
-    "personId": string;
+export interface PasswordForm {
     "current": string;
-    "pin": string;
+    "password": string;
     "confirm": string;
-}
-
-/**
- * PersonForm adds a person.
- */
-export interface PersonForm {
-    "name": string;
-    "role": auth$0.Role;
-    "pin": string;
-    "confirm": string;
-}
-
-/**
- * PersonPick is someone on the unlock screen's picker.
- */
-export interface PersonPick {
-    "id": string;
-    "name": string;
-    "role": auth$0.Role;
-    "hasPin": boolean;
-}
-
-/**
- * PersonRow is one person in Settings.
- */
-export interface PersonRow {
-    "id": string;
-    "name": string;
-    "role": auth$0.Role;
-    "active": boolean;
-    "hasPin": boolean;
-    "isMe": boolean;
 }
 
 /**
@@ -520,31 +516,31 @@ export interface ProductRow {
 }
 
 /**
- * ReverseForm cancels an entry; it always needs an owner's PIN (PRD F3).
+ * ReverseForm cancels an entry; it always needs a reason (PRD F3).
  */
 export interface ReverseForm {
     "customerId": string;
     "entryId": string;
     "reason": string;
-    "pin": string;
 }
 
 /**
  * SettingsView is everything Settings shows.
  */
 export interface SettingsView {
-    "autoLock": number;
     "staleDays": number;
     "backupDir": string;
     "backups": BackupRow[] | null;
 }
 
 /**
- * SetupForm is the first run's owner name and PIN.
+ * SetupForm is the first run's form.
  */
 export interface SetupForm {
     "name": string;
-    "pin": string;
+    "login": string;
+    "email": string;
+    "password": string;
     "confirm": string;
 }
 

@@ -13,11 +13,11 @@ import (
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/sqlite"
 )
 
-// Demo-only PINs for seeded data folders. They unlock nothing but a
-// throwaway dev database; never reuse them anywhere real.
+// Demo-only sign-in for seeded data folders. It opens nothing but a
+// throwaway dev database; never reuse it anywhere real.
 const (
-	demoOwnerPIN  = "2580"
-	demoHelperPIN = "1357"
+	demoOwnerLogin    = "owner"
+	demoOwnerPassword = "Counter@2580"
 )
 
 // demoCustomer is an invented customer and their khata, as entries made
@@ -69,26 +69,25 @@ var demoCustomers = []demoCustomer{
 		entries: []demoEntry{u(2, "230", "tea, sugar"), r(0, "230", "cash")}},
 }
 
-// seedKhata sets up the owner and a helper with demo PINs, then the demo
-// customers with their entries back-dated over the last month.
+// seedKhata sets up the owner's demo login, then the demo customers with
+// their entries back-dated over the last month.
 func seedKhata(ctx context.Context, db *sqlite.DB, id sqlite.Identity) error {
 	real := time.Now()
 	now := real
 	clock := func() time.Time { return now }
-	people, err := auth.NewPeople(db, auth.PeopleConfig{
+	access, err := auth.NewAccess(db, auth.Config{
 		Store: id.Store, Device: id.Device, Now: clock, NewID: ids.New[[16]byte], Rand: rand.Reader, Hash: auth.DefaultHashParams,
 	})
 	if err != nil {
-		return fmt.Errorf("people: %w", err)
+		return fmt.Errorf("access: %w", err)
 	}
-	owner, err := people.SetupOwner(ctx, "Suresh Patel", demoOwnerPIN, demoOwnerPIN)
+	owner, err := access.Setup(ctx, auth.SetupInput{
+		Name: "Suresh Patel", Login: demoOwnerLogin, Password: demoOwnerPassword, Confirm: demoOwnerPassword,
+	})
 	if err != nil {
 		return fmt.Errorf("owner: %w", err)
 	}
 	actor := auth.Actor{Person: owner.ID, Role: auth.RoleOwner}
-	if _, err := people.Add(ctx, actor, auth.PersonInput{Name: "Raju", Role: auth.RoleHelper, PIN: demoHelperPIN, Confirm: demoHelperPIN}); err != nil {
-		return fmt.Errorf("helper: %w", err)
-	}
 	k, err := customers.Open(ctx, db, customers.Config{Store: id.Store, Device: id.Device, Now: clock, NewID: ids.New[[16]byte]})
 	if err != nil {
 		return fmt.Errorf("khata: %w", err)
@@ -119,6 +118,6 @@ func seedKhata(ctx context.Context, db *sqlite.DB, id sqlite.Identity) error {
 			}
 		}
 	}
-	fmt.Printf("khata: owner Suresh Patel (PIN %s), helper Raju (PIN %s), %d customers\n", demoOwnerPIN, demoHelperPIN, len(demoCustomers))
+	fmt.Printf("khata: owner Suresh Patel (login %q, demo password %q), %d customers\n", demoOwnerLogin, demoOwnerPassword, len(demoCustomers))
 	return nil
 }

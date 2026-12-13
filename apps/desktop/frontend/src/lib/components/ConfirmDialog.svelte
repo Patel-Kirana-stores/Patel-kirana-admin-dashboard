@@ -12,26 +12,21 @@
   let { req }: Props = $props();
   const id = $props.id();
   let reason = $state('');
-  let pin = $state('');
   let touched = $state(false);
   let busy = $state(false);
   let problem = $state('');
   const missingReason = $derived(req.reason !== undefined && reason.trim() === '');
-  const missingPin = $derived(req.pin !== undefined && pin.trim() === '');
 
   async function confirm(e: SubmitEvent): Promise<void> {
     e.preventDefault();
     touched = true;
-    if (missingReason || missingPin || busy) return;
-    const answer = { ok: true, reason: reason.trim(), pin: pin.trim() };
+    if (missingReason || busy) return;
+    const answer = { ok: true, reason: reason.trim() };
     if (req.check) {
       busy = true;
       problem = (await req.check(answer)) ?? '';
       busy = false;
-      if (problem) {
-        pin = '';
-        return;
-      }
+      if (problem) return;
     }
     dialogs.answer(answer);
   }
@@ -62,30 +57,12 @@
         {#if touched && missingReason}<span id="{id}-reason-error" class="error">{en.feedback.reasonRequired}</span>{/if}
       </div>
     {/if}
-    {#if req.pin}
-      <div class="field">
-        <label for="{id}-pin">{req.pin.label}</label>
-        <!-- svelte-ignore a11y_autofocus -->
-        <input
-          id="{id}-pin"
-          aria-describedby={touched && missingPin ? `${id}-pin-error` : undefined}
-          bind:value={pin}
-          autofocus={!req.reason}
-          type="password"
-          inputmode="numeric"
-          maxlength="6"
-          autocomplete="off"
-          aria-invalid={touched && missingPin}
-        />
-        {#if touched && missingPin}<span id="{id}-pin-error" class="error">{en.feedback.pinRequired}</span>{/if}
-      </div>
-    {/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <div class="buttons">
       {#if !req.alert}
         <Button type="button" onclick={() => { dialogs.cancel(); }}>{req.cancel ?? en.feedback.cancel}</Button>
       {/if}
-      <Button type="submit" variant={req.tone === 'danger' ? 'danger' : 'primary'} autofocus={!req.reason && !req.pin} disabled={busy}>
+      <Button type="submit" variant={req.tone === 'danger' ? 'danger' : 'primary'} autofocus={!req.reason} disabled={busy}>
         {req.confirm}
       </Button>
     </div>

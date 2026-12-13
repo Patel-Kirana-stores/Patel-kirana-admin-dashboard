@@ -85,6 +85,7 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 		return err
 	}
 	wg.Go(func() { w.backups.Run(ctx, time.Hour, log) })
+	wg.Go(func() { w.session.Run(ctx, services.FlushEvery, log) })
 	log.Info("started", "version", version, "products", w.products, "customers", w.customers,
 		"startup_ms", time.Since(start).Milliseconds())
 
@@ -119,22 +120,20 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 type wiring struct {
 	services  []application.Service
 	backups   *backup.Backups
+	session   *services.Session
 	products  int
 	customers int
 }
 
 // newServices loads this laptop's identity, the catalogue and the khata,
-// and returns the Wails services. The app starts locked.
+// and returns the Wails services. A session still within its limits
+// carries on; otherwise the app starts at the sign-in screen.
 func newServices(ctx context.Context, db *sqlite.DB, cfg Config, openFolder services.FolderOpener, log *slog.Logger) (wiring, error) {
 	id, err := db.Bootstrap(ctx, time.Now())
 	if err != nil {
 		return wiring{}, fmt.Errorf("load identity: %w", err)
 	}
-	idle, err := db.AutoLockMinutes(ctx)
-	if err != nil {
-		return wiring{}, fmt.Errorf("read auto-lock: %w", err)
-	}
-	session := services.NewSession(time.Now, time.Duration(idle)*time.Minute)
+	session := services.NewSession(db, time.Now)
 	cat, err := catalog.Open(ctx, db, catalog.Config{
 		Store: id.Store, Device: id.Device, Now: time.Now, NewID: ids.New[[16]byte],
 	})
@@ -147,26 +146,44 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, openFolder serv
 	if err != nil {
 		return wiring{}, fmt.Errorf("load khata: %w", err)
 	}
-	people, err := auth.NewPeople(db, auth.PeopleConfig{
+	access, err := auth.NewAccess(db, auth.Config{
 		Store: id.Store, Device: id.Device, Now: time.Now, NewID: ids.New[[16]byte],
 		Rand: rand.Reader, Hash: auth.DefaultHashParams,
 	})
 	if err != nil {
-		return wiring{}, fmt.Errorf("set up people: %w", err)
+		return wiring{}, fmt.Errorf("set up owner login: %w", err)
+	}
+	if err := resume(ctx, db, session, id.Store, log); err != nil {
+		return wiring{}, err
 	}
 	backups := backup.New(db, cfg.BackupDir, india, time.Now)
 	return wiring{
 		services: []application.Service{
 			application.NewService(services.NewApp(db, session, version, log)),
-			application.NewService(services.NewPeople(people, db, id.Store, session, time.Now, log)),
+			application.NewService(services.NewAccess(access, db, id.Store, session, time.Now, log)),
 			application.NewService(services.NewCatalog(cat, db, id.Store, session, time.Now, log)),
-			application.NewService(services.NewKhata(khata, db, people, id.Store, session, time.Now, log)),
+			application.NewService(services.NewKhata(khata, db, id.Store, session, time.Now, log)),
 			application.NewService(services.NewSettings(db, backups, openFolder, session, time.Now, log)),
 		},
 		backups:   backups,
+		session:   session,
 		products:  cat.Count(),
 		customers: khata.Totals().Active,
 	}, nil
+}
+
+// resume picks up the owner's saved session, if it is still live.
+func resume(ctx context.Context, db *sqlite.DB, session *services.Session, store ids.StoreID, log *slog.Logger) error {
+	owner, err := db.Owner(ctx, store)
+	if err != nil {
+		return fmt.Errorf("read owner: %w", err)
+	}
+	ok, err := session.Resume(ctx, owner)
+	if err != nil {
+		return fmt.Errorf("resume session: %w", err)
+	}
+	log.Info("session", "resumed", ok, "expired", session.Expired())
+	return nil
 }
 
 // india names backup files by the shop's calendar day. India has no

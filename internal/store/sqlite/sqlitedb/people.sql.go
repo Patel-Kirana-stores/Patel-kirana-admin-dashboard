@@ -10,39 +10,112 @@ import (
 	"database/sql"
 )
 
-const clearPinFailures = `-- name: ClearPinFailures :exec
+const clearFailures = `-- name: ClearFailures :exec
 DELETE FROM pin_failures WHERE person_id = ?
 `
 
-func (q *Queries) ClearPinFailures(ctx context.Context, personID string) error {
-	_, err := q.db.ExecContext(ctx, clearPinFailures, personID)
+func (q *Queries) ClearFailures(ctx context.Context, personID string) error {
+	_, err := q.db.ExecContext(ctx, clearFailures, personID)
 	return err
 }
 
-const getAutoLock = `-- name: GetAutoLock :one
-SELECT auto_lock_minutes FROM local_settings WHERE id = 1
+const clearOwnerSession = `-- name: ClearOwnerSession :exec
+DELETE FROM owner_session WHERE id = 1
 `
 
-func (q *Queries) GetAutoLock(ctx context.Context) (int64, error) {
-	row := q.db.QueryRowContext(ctx, getAutoLock)
-	var auto_lock_minutes int64
-	err := row.Scan(&auto_lock_minutes)
-	return auto_lock_minutes, err
+func (q *Queries) ClearOwnerSession(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, clearOwnerSession)
+	return err
 }
 
-const getPinFailures = `-- name: GetPinFailures :one
+const getFailures = `-- name: GetFailures :one
 SELECT failures, locked_until FROM pin_failures WHERE person_id = ?
 `
 
-type GetPinFailuresRow struct {
+type GetFailuresRow struct {
 	Failures    int64
 	LockedUntil sql.NullString
 }
 
-func (q *Queries) GetPinFailures(ctx context.Context, personID string) (GetPinFailuresRow, error) {
-	row := q.db.QueryRowContext(ctx, getPinFailures, personID)
-	var i GetPinFailuresRow
+func (q *Queries) GetFailures(ctx context.Context, personID string) (GetFailuresRow, error) {
+	row := q.db.QueryRowContext(ctx, getFailures, personID)
+	var i GetFailuresRow
 	err := row.Scan(&i.Failures, &i.LockedUntil)
+	return i, err
+}
+
+const getOwner = `-- name: GetOwner :one
+SELECT id, name, role, active, created_at, updated_at
+FROM people
+WHERE store_id = ? AND role = 'owner' AND active = 1
+ORDER BY created_at, id
+LIMIT 1
+`
+
+type GetOwnerRow struct {
+	ID        string
+	Name      string
+	Role      string
+	Active    int64
+	CreatedAt string
+	UpdatedAt string
+}
+
+func (q *Queries) GetOwner(ctx context.Context, storeID string) (GetOwnerRow, error) {
+	row := q.db.QueryRowContext(ctx, getOwner, storeID)
+	var i GetOwnerRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Role,
+		&i.Active,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getOwnerLogin = `-- name: GetOwnerLogin :one
+SELECT person_id, login, email, password_hash, created_at, updated_at FROM owner_login WHERE id = 1
+`
+
+type GetOwnerLoginRow struct {
+	PersonID     string
+	Login        string
+	Email        string
+	PasswordHash []byte
+	CreatedAt    string
+	UpdatedAt    string
+}
+
+func (q *Queries) GetOwnerLogin(ctx context.Context) (GetOwnerLoginRow, error) {
+	row := q.db.QueryRowContext(ctx, getOwnerLogin)
+	var i GetOwnerLoginRow
+	err := row.Scan(
+		&i.PersonID,
+		&i.Login,
+		&i.Email,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getOwnerSession = `-- name: GetOwnerSession :one
+SELECT person_id, started_at, last_used_at FROM owner_session WHERE id = 1
+`
+
+type GetOwnerSessionRow struct {
+	PersonID   string
+	StartedAt  string
+	LastUsedAt string
+}
+
+func (q *Queries) GetOwnerSession(ctx context.Context) (GetOwnerSessionRow, error) {
+	row := q.db.QueryRowContext(ctx, getOwnerSession)
+	var i GetOwnerSessionRow
+	err := row.Scan(&i.PersonID, &i.StartedAt, &i.LastUsedAt)
 	return i, err
 }
 
@@ -120,98 +193,65 @@ func (q *Queries) ListAudit(ctx context.Context, arg ListAuditParams) ([]ListAud
 	return items, nil
 }
 
-const listPeopleFull = `-- name: ListPeopleFull :many
-SELECT id, name, role, pin_hash, active, created_at, updated_at
-FROM people
-WHERE store_id = ?
-ORDER BY created_at, id
+const saveOwnerLogin = `-- name: SaveOwnerLogin :exec
+INSERT INTO owner_login (id, person_id, login, email, password_hash, created_at, updated_at)
+VALUES (1, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET
+    person_id = excluded.person_id, login = excluded.login, email = excluded.email,
+    password_hash = excluded.password_hash, updated_at = excluded.updated_at
 `
 
-type ListPeopleFullRow struct {
-	ID        string
-	Name      string
-	Role      string
-	PinHash   []byte
-	Active    int64
-	CreatedAt string
-	UpdatedAt string
+type SaveOwnerLoginParams struct {
+	PersonID     string
+	Login        string
+	Email        string
+	PasswordHash []byte
+	CreatedAt    string
+	UpdatedAt    string
 }
 
-func (q *Queries) ListPeopleFull(ctx context.Context, storeID string) ([]ListPeopleFullRow, error) {
-	rows, err := q.db.QueryContext(ctx, listPeopleFull, storeID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListPeopleFullRow{}
-	for rows.Next() {
-		var i ListPeopleFullRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Role,
-			&i.PinHash,
-			&i.Active,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const setAutoLock = `-- name: SetAutoLock :exec
-UPDATE local_settings SET auto_lock_minutes = ? WHERE id = 1
-`
-
-func (q *Queries) SetAutoLock(ctx context.Context, autoLockMinutes int64) error {
-	_, err := q.db.ExecContext(ctx, setAutoLock, autoLockMinutes)
-	return err
-}
-
-const setPersonPIN = `-- name: SetPersonPIN :exec
-UPDATE people SET pin_hash = ?, updated_at = ?
-WHERE id = ? AND store_id = ?
-`
-
-type SetPersonPINParams struct {
-	PinHash   []byte
-	UpdatedAt string
-	ID        string
-	StoreID   string
-}
-
-func (q *Queries) SetPersonPIN(ctx context.Context, arg SetPersonPINParams) error {
-	_, err := q.db.ExecContext(ctx, setPersonPIN,
-		arg.PinHash,
+func (q *Queries) SaveOwnerLogin(ctx context.Context, arg SaveOwnerLoginParams) error {
+	_, err := q.db.ExecContext(ctx, saveOwnerLogin,
+		arg.PersonID,
+		arg.Login,
+		arg.Email,
+		arg.PasswordHash,
+		arg.CreatedAt,
 		arg.UpdatedAt,
-		arg.ID,
-		arg.StoreID,
 	)
 	return err
 }
 
-const setPinFailures = `-- name: SetPinFailures :exec
+const saveOwnerSession = `-- name: SaveOwnerSession :exec
+INSERT INTO owner_session (id, person_id, started_at, last_used_at) VALUES (1, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET
+    person_id = excluded.person_id, started_at = excluded.started_at, last_used_at = excluded.last_used_at
+`
+
+type SaveOwnerSessionParams struct {
+	PersonID   string
+	StartedAt  string
+	LastUsedAt string
+}
+
+func (q *Queries) SaveOwnerSession(ctx context.Context, arg SaveOwnerSessionParams) error {
+	_, err := q.db.ExecContext(ctx, saveOwnerSession, arg.PersonID, arg.StartedAt, arg.LastUsedAt)
+	return err
+}
+
+const setFailures = `-- name: SetFailures :exec
 INSERT INTO pin_failures (person_id, failures, locked_until) VALUES (?, ?, ?)
 ON CONFLICT (person_id) DO UPDATE SET failures = excluded.failures, locked_until = excluded.locked_until
 `
 
-type SetPinFailuresParams struct {
+type SetFailuresParams struct {
 	PersonID    string
 	Failures    int64
 	LockedUntil sql.NullString
 }
 
-func (q *Queries) SetPinFailures(ctx context.Context, arg SetPinFailuresParams) error {
-	_, err := q.db.ExecContext(ctx, setPinFailures, arg.PersonID, arg.Failures, arg.LockedUntil)
+func (q *Queries) SetFailures(ctx context.Context, arg SetFailuresParams) error {
+	_, err := q.db.ExecContext(ctx, setFailures, arg.PersonID, arg.Failures, arg.LockedUntil)
 	return err
 }
 

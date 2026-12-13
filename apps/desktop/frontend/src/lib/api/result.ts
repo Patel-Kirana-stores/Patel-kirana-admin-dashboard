@@ -18,7 +18,7 @@ export interface Failure {
   importError: ImportFailure | null;
   /** for code "rule": which business rule said no */
   rule: string;
-  /** for code "pin_locked": seconds until the next try */
+  /** for code "too_many_tries": seconds until the next try */
   wait: number;
 }
 

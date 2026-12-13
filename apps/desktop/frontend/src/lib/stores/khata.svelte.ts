@@ -168,7 +168,7 @@ export class KhataStore {
     toasts.show({ tone: 'info', text: en.khata.toasts.undone, detail: en.khata.toasts.balance(r.value.customer.row.balance, r.value.customer.row.state) });
   }
 
-  /** reverse asks for a reason and an owner PIN, then reverses the line. */
+  /** reverse asks for a reason, then reverses the line. */
   async reverse(line: LedgerLine): Promise<void> {
     const d = this.detail;
     if (!d) return;
@@ -185,9 +185,8 @@ export class KhataStore {
       confirm: t.confirm(line.amount),
       tone: 'danger',
       reason: { label: t.reason, placeholder: t.reasonPlaceholder },
-      pin: { label: t.pin },
       check: async (ans) => {
-        const r = await api.reverse(d.row.id, line.id, ans.reason, ans.pin);
+        const r = await api.reverse(d.row.id, line.id, ans.reason);
         if (r.ok) {
           result.saved = r.value;
           return null;

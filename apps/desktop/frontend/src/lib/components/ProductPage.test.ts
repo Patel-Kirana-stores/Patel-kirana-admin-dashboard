@@ -125,7 +125,7 @@ describe('ProductPage', () => {
     await waitFor(() => {
       expect(dialogs.current).not.toBeNull();
     });
-    dialogs.answer({ ok: true, reason: '', pin: '' });
+    dialogs.answer({ ok: true, reason: '' });
     await waitFor(() => {
       expect(onclose).toHaveBeenCalledOnce();
     });
