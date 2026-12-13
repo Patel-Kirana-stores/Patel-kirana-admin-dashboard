@@ -38,7 +38,7 @@
 
 <div class="field">
   <label for={id}>
-    {label}{#if optional}<span class="optional"> · {en.product.optional}</span>{/if}
+    {label}{#if optional}<span class="optional">&nbsp;· {en.product.optional}</span>{/if}
   </label>
   <div class="control">
     {#if prefix}<span class="prefix" aria-hidden="true">{prefix}</span>{/if}

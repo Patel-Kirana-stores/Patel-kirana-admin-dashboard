@@ -137,7 +137,8 @@ func (a *Access) Setup(ctx context.Context, in SetupInput) (Person, error) {
 	}
 	now := a.cfg.Now().UTC()
 	owner.Name, owner.UpdatedAt = name, now
-	rename, err := a.personChange(owner, now)
+	// The setup event below covers the name; no separate rename row.
+	rename, err := a.personChange(owner, now, false)
 	if err != nil {
 		return Person{}, err
 	}
@@ -248,7 +249,7 @@ func (a *Access) UpdateAccount(ctx context.Context, actor Actor, in AccountInput
 	c.Login.Login, c.Login.Email, c.Login.UpdatedAt = login, email, now
 	if name != owner.Name {
 		owner.Name, owner.UpdatedAt = name, now
-		if c.Person, err = a.personChange(owner, now); err != nil {
+		if c.Person, err = a.personChange(owner, now, true); err != nil {
 			return Person{}, err
 		}
 	}
@@ -371,17 +372,21 @@ func (a *Access) fail(ctx context.Context, id ids.PersonID) error {
 	return ErrBadSignIn
 }
 
-func (a *Access) personChange(p Person, now time.Time) (*PersonChange, error) {
+// personChange syncs the owner's new name. With audited false its Audit is
+// empty and the store writes no audit row for it.
+func (a *Access) personChange(p Person, now time.Time, audited bool) (*PersonChange, error) {
 	op, err := a.cfg.NewID()
 	if err != nil {
 		return nil, fmt.Errorf("new op id: %w", err)
 	}
-	ev, err := a.event(p.ID, EventAccountChanged, "name")
-	if err != nil {
-		return nil, err
+	c := &PersonChange{Person: p, Op: ids.OpID(op), Device: a.cfg.Device}
+	c.Person.UpdatedAt = now
+	if audited {
+		if c.Audit, err = a.event(p.ID, EventAccountChanged, "name"); err != nil {
+			return nil, err
+		}
 	}
-	p.UpdatedAt = now
-	return &PersonChange{Person: p, Op: ids.OpID(op), Device: a.cfg.Device, Audit: ev}, nil
+	return c, nil
 }
 
 func (a *Access) event(person ids.PersonID, event, detail string) (AuditEvent, error) {

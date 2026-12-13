@@ -70,6 +70,14 @@ func TestSaveLogin_RoundTripRenameAndNoHashInOutbox(t *testing.T) {
 	if count(t, db, "outbox") != 1 || count(t, db, "audit_log") != 3 {
 		t.Fatal("outbox or audit rows")
 	}
+	quiet := renamed
+	quiet.Name = "Suresh P"
+	if err := db.SaveLogin(ctx, auth.LoginChange{Login: l, Person: &auth.PersonChange{Person: quiet, Op: opID(5), Device: devA}, Audit: auditEvent(5, auth.EventAccountChanged)}); err != nil {
+		t.Fatal(err)
+	}
+	if count(t, db, "outbox") != 2 || count(t, db, "audit_log") != 4 {
+		t.Fatal("an unaudited rename still wrote an audit row, or no outbox op")
+	}
 	bad := l
 	bad.Login = "UPPER"
 	if err := db.SaveLogin(ctx, auth.LoginChange{Login: bad, Audit: auditEvent(4, "x")}); err == nil {

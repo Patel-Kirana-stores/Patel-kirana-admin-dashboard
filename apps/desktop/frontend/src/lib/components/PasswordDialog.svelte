@@ -19,6 +19,7 @@
   let errors = $state<Record<string, string>>({});
   let problem = $state('');
   let busy = $state(false);
+  let currentInput: HTMLInputElement | undefined = $state();
 
   async function save(e: SubmitEvent): Promise<void> {
     e.preventDefault();
@@ -32,7 +33,10 @@
     }
     if (r.code === 'locked') return;
     errors = r.fields;
-    if (errors.current) current = '';
+    if (errors.current) {
+      current = '';
+      currentInput?.focus();
+    }
     problem = r.code === 'validation' ? '' : failureMessage(r);
   }
 
@@ -41,7 +45,7 @@
 
 <Dialog title={t.title} size="small" {onclose}>
   <form onsubmit={(e) => void save(e)}>
-    <PasswordField label={t.current} bind:value={current} error={err('current')} autofocus />
+    <PasswordField label={t.current} bind:value={current} bind:input={currentInput} error={err('current')} autofocus />
     <PasswordField label={t.password} bind:value={password} error={err('password')} hint={t.passwordHint} autocomplete="new-password" />
     <PasswordField label={t.confirm} bind:value={confirm} error={err('confirm')} autocomplete="new-password" />
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}

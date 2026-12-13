@@ -60,8 +60,8 @@ func TestSetup_CreatesLoginOnceAndRenamesOwner(t *testing.T) {
 	if need, _ := a.NeedsSetup(ctx); need {
 		t.Fatal("still needs setup")
 	}
-	if !slices.Contains(st.events(), EventSetUp) {
-		t.Fatalf("events = %v", st.events())
+	if ev := st.events(); len(ev) != 1 || ev[0] != EventSetUp {
+		t.Fatalf("setup should write one audit row, got %v", ev)
 	}
 	_, err := a.Setup(ctx, SetupInput{Name: "X", Login: "xyz", Password: goodPassword, Confirm: goodPassword})
 	if !errors.Is(err, ErrSetupDone) {

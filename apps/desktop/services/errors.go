@@ -74,6 +74,15 @@ func (e *Error) Error() string { return string(e.Code) }
 // Unwrap exposes the cause to errors.Is/As in Go.
 func (e *Error) Unwrap() error { return e.err }
 
+// MarshalJSON writes the same wire shape as MarshalError. Wails' server
+// mode encodes a returned error itself instead of calling MarshalError, so
+// the error must know its own shape.
+func (e *Error) MarshalJSON() ([]byte, error) { return json.Marshal(e.wire()) }
+
+func (e *Error) wire() wire {
+	return wire{Code: e.Code, Fields: e.Fields, Import: e.Import, Line: e.Line, Column: e.Column, Rule: e.Rule, Wait: e.Wait}
+}
+
 func fail(code Code, cause error) error { return &Error{Code: code, err: cause} }
 
 // wire is the JSON shape of an Error.
@@ -95,7 +104,7 @@ func MarshalError(err error) []byte {
 	w := wire{Code: CodeInternal}
 	var e *Error
 	if errors.As(err, &e) {
-		w = wire{Code: e.Code, Fields: e.Fields, Import: e.Import, Line: e.Line, Column: e.Column, Rule: e.Rule, Wait: e.Wait}
+		w = e.wire()
 	}
 	b, mErr := json.Marshal(w)
 	if mErr != nil {

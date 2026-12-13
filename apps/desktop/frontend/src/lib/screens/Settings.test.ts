@@ -99,12 +99,23 @@ describe('Settings', () => {
     access.changePassword.mockResolvedValueOnce(fail('storage_unavailable'));
     await fireEvent.click(within(d).getByRole('button', { name: s.passwordDialog.save }));
     expect(await within(d).findByRole('alert')).toHaveTextContent(en.errors.storage_unavailable);
+    access.changePassword.mockResolvedValueOnce(fail('validation', { current: 'wrong_password' }));
+    await fireEvent.click(within(d).getByRole('button', { name: s.passwordDialog.save }));
+    await waitFor(() => {
+      expect(within(d).getByLabelText(s.passwordDialog.current)).toHaveFocus();
+    });
+    expect(within(d).getByLabelText(s.passwordDialog.current)).toHaveValue('');
+    await fireEvent.input(within(d).getByLabelText(s.passwordDialog.current), { target: { value: 'Counter@2580' } });
+    const loads = access.auditLog.mock.calls.length;
     access.changePassword.mockResolvedValueOnce({ ok: true, value: undefined });
     await fireEvent.click(within(d).getByRole('button', { name: s.passwordDialog.save }));
     await waitFor(() => {
       expect(last()?.text).toBe(s.toasts.passwordChanged);
     });
     expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => {
+      expect(access.auditLog.mock.calls.length).toBe(loads + 1);
+    });
   });
 
   it('shows and hides the password with the eye button', async () => {

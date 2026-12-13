@@ -28,7 +28,7 @@
       {#each shown as l (l.id)}
         <li class:reversed={l.reversed}>
           <span class="when">{formatWhen(l.at)}</span>
-          <span class="kind">{en.khata.ledger.kinds[l.kind] ?? l.kind}{#if l.note}<span class="note"> · {l.note}</span>{/if}</span>
+          <span class="kind">{en.khata.ledger.kinds[l.kind] ?? l.kind}{#if l.note}<span class="note">&nbsp;· {l.note}</span>{/if}</span>
           <span class="amount" class:up={l.increase}>{l.increase ? '+' : '−'}{l.amount}</span>
         </li>
       {/each}

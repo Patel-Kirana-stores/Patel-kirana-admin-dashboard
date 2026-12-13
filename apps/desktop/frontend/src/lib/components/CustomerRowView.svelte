@@ -28,7 +28,7 @@
     <span class="amount">{row.state === 'clear' ? '—' : row.balance}</span>
     <span class="sub">
       {#if row.state === 'due'}{en.khata.dueFor(row.dueDays)}{:else if row.state === 'advance'}{en.khata.advance}{:else}{en.khata.settled}{/if}
-      {#if row.overLimit}<span class="limit"> · {en.khata.overLimit}</span>{/if}
+      {#if row.overLimit}<span class="limit">&nbsp;· {en.khata.overLimit}</span>{/if}
     </span>
   </span>
 </li>

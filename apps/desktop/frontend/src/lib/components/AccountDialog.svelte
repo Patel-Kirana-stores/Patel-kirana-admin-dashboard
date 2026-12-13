@@ -26,6 +26,7 @@
   let errors = $state<Record<string, string>>({});
   let problem = $state('');
   let busy = $state(false);
+  let currentInput: HTMLInputElement | undefined = $state();
 
   async function save(e: SubmitEvent): Promise<void> {
     e.preventDefault();
@@ -41,6 +42,7 @@
     if (r.code === 'locked') return; // the session store shows sign in
     current = '';
     errors = r.fields;
+    if (errors.current) currentInput?.focus();
     problem = r.code === 'validation' ? '' : failureMessage(r);
   }
 
@@ -52,7 +54,7 @@
     <TextField label={t.name} bind:value={name} error={err('name')} autofocus maxlength={40} />
     <TextField label={t.login} bind:value={login} error={err('login')} hint={t.loginHint} maxlength={40} />
     <TextField label={t.email} bind:value={email} error={err('email')} hint={t.emailHint} optional maxlength={254} />
-    <PasswordField label={t.current} bind:value={current} error={err('current')} hint={t.currentHint} />
+    <PasswordField label={t.current} bind:value={current} bind:input={currentInput} error={err('current')} hint={t.currentHint} />
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <div class="buttons">
       <Button onclick={onclose}>{t.cancel}</Button>

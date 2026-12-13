@@ -22,7 +22,7 @@
     {#if row.note || row.phone}<p class="sub">{[row.note, row.phone].filter(Boolean).join(' · ')}</p>{/if}
   </div>
   <div class="balance {row.state}">
-    <span class="label">{stateLabel}{#if row.state === 'due'} · {en.khata.dueFor(row.dueDays)}{/if}</span>
+    <span class="label">{stateLabel}{#if row.state === 'due'}&nbsp;· {en.khata.dueFor(row.dueDays)}{/if}</span>
     <span class="value">{row.state === 'clear' ? '₹0' : row.balance}</span>
     {#if row.limit}<span class="label" class:warn={row.overLimit}>{row.overLimit ? en.khata.overLimit : en.khata.limit(row.limit)}</span>{/if}
   </div>

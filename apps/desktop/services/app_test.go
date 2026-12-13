@@ -3,6 +3,7 @@ package services
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -97,5 +98,19 @@ func TestMarshalError(t *testing.T) {
 	}
 	if e := fail(CodeInternal, errors.ErrUnsupported); !errors.Is(e, errors.ErrUnsupported) || e.Error() != "internal" {
 		t.Fatalf("Error/Unwrap wrong: %v", e)
+	}
+}
+
+// Wails' server mode encodes a returned error with encoding/json instead of
+// MarshalError; the shape must be the same and the cause must not leak.
+func TestError_MarshalJSONMatchesMarshalError(t *testing.T) {
+	t.Parallel()
+	e := &Error{Code: CodeValidation, Fields: []FieldIssue{{Field: "login", Code: "login_format"}}, Wait: 3, err: errors.New("SELECT secret")}
+	got, err := json.Marshal(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(MarshalError(e)) || strings.Contains(string(got), "secret") || !strings.Contains(string(got), `"code":"validation"`) {
+		t.Fatalf("json = %s, MarshalError = %s", got, MarshalError(e))
 	}
 }

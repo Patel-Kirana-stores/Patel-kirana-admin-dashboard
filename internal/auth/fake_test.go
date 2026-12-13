@@ -65,7 +65,9 @@ func (m *memStore) SaveLogin(_ context.Context, c LoginChange) error {
 	m.login = &l
 	if c.Person != nil {
 		m.owner = c.Person.Person
-		m.audits = append(m.audits, c.Person.Audit)
+		if c.Person.Audit.Event != "" {
+			m.audits = append(m.audits, c.Person.Audit)
+		}
 	}
 	m.changes = append(m.changes, c)
 	m.audits = append(m.audits, c.Audit)

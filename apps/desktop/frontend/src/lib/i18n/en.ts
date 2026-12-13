@@ -340,7 +340,7 @@ export const en = {
       note: 'Note',
       noteHint: 'Nickname, locality or family',
       limit: 'Credit limit',
-      limitHint: 'A warning only; never blocks udhaar. Owner only.',
+      limitHint: 'A warning only; never blocks udhaar.',
       save: 'Save customer',
       add: 'Add customer',
       addDifferent: 'Add as a different customer',

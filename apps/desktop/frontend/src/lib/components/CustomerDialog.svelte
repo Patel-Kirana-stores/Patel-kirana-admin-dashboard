@@ -85,7 +85,7 @@
         <ul>
           {#each matches as m (m.id)}
             <li>
-              <span>{m.name}{#if m.note || m.phone}<span class="muted"> · {[m.note, m.phone].filter(Boolean).join(' · ')}</span>{/if}</span>
+              <span>{m.name}{#if m.note || m.phone}<span class="muted">&nbsp;· {[m.note, m.phone].filter(Boolean).join(' · ')}</span>{/if}</span>
               {#if onopen}<Button small onclick={() => { onopen(m.id); onclose(); }}>{t.open}</Button>{/if}
             </li>
           {/each}

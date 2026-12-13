@@ -104,6 +104,9 @@ func writePerson(ctx context.Context, q *sqlitedb.Queries, c *auth.PersonChange,
 	}); err != nil {
 		return fmt.Errorf("insert outbox: %w", err)
 	}
+	if c.Audit.Event == "" {
+		return nil // covered by the login change's own audit row
+	}
 	return insertAudit(ctx, q, &c.Audit)
 }
 

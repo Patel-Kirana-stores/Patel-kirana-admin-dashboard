@@ -10,6 +10,12 @@
   import Card from './Card.svelte';
   import PasswordDialog from './PasswordDialog.svelte';
 
+  interface Props {
+    /** after a change that writes to the security log */
+    onchange?: () => void;
+  }
+
+  let { onchange }: Props = $props();
   const t = en.settings;
   let view = $state<AccountView | null>(null);
   let open = $state<'details' | 'password' | null>(null);
@@ -43,10 +49,10 @@
   <AccountDialog
     {view}
     onclose={() => { open = null; }}
-    onsaved={(v: AccountView) => { view = v; open = null; toasts.success(t.toasts.accountSaved); }}
+    onsaved={(v: AccountView) => { view = v; open = null; toasts.success(t.toasts.accountSaved); onchange?.(); }}
   />
 {:else if open === 'password'}
-  <PasswordDialog onclose={() => { open = null; }} onsaved={() => { open = null; toasts.success(t.toasts.passwordChanged); }} />
+  <PasswordDialog onclose={() => { open = null; }} onsaved={() => { open = null; toasts.success(t.toasts.passwordChanged); onchange?.(); }} />
 {/if}
 
 <style>

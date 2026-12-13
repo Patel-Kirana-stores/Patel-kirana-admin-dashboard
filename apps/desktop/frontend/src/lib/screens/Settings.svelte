@@ -10,6 +10,8 @@
 
   // DESIGN.md §6.6: the owner's login, backups and the security log.
   let view = $state<SettingsView | null>(null);
+  /** bumped after a login change, so the security log reloads */
+  let logVersion = $state(0);
 
   $effect(() => {
     void getSettings().then((r) => {
@@ -22,13 +24,13 @@
 <div class="page">
   <PageHeader title={en.settings.title} subtitle={en.settings.subtitle} />
   <div class="grid">
-    <AccountCard />
+    <AccountCard onchange={() => { logVersion += 1; }} />
     <div class="side">
       {#if view}
         <BackupsCard backups={view.backups} dir={view.backupDir} onchange={(v: SettingsView) => { view = v; }} />
       {/if}
     </div>
-    <AuditCard />
+    <div class="full">{#key logVersion}<AuditCard />{/key}</div>
   </div>
 </div>
 
@@ -48,5 +50,10 @@
   .side {
     display: grid;
     gap: var(--space-6);
+  }
+
+  /* the security log reads as a table: give it the whole width */
+  .full {
+    grid-column: 1 / -1;
   }
 </style>
