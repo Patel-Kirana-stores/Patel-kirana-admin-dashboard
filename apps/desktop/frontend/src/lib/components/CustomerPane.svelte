@@ -49,7 +49,7 @@
     </div>
   {/if}
 
-  <LedgerList lines={detail.lines} total={detail.totalLines} customerId={row.id} />
+  <LedgerList lines={detail.lines} total={detail.totalLines} customerId={row.id} hasPhone={row.phone !== ''} />
 </article>
 
 <style>

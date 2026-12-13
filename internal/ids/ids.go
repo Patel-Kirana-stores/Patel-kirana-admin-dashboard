@@ -24,6 +24,7 @@ type (
 	op       struct{}
 	audit    struct{}
 	category struct{}
+	opened   struct{}
 )
 
 // Identifier types used across the app.
@@ -48,6 +49,8 @@ type (
 	AuditID = ID[audit]
 	// CategoryID identifies one of the owner's product categories.
 	CategoryID = ID[category]
+	// OpenedID identifies one WhatsApp message opened from this laptop.
+	OpenedID = ID[opened]
 )
 
 // ErrInvalid is returned when a string isn't a canonical UUID.

@@ -3,7 +3,7 @@
   import { failureMessage } from '../api/errors';
   import { toasts } from '../feedback/toasts.svelte';
   import { en, fieldMessage } from '../i18n/en';
-  import { khata } from '../stores/khata.svelte';
+  import { khata, messageAction } from '../stores/khata.svelte';
   import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
   import TextField from './TextField.svelte';
@@ -35,7 +35,12 @@
       return;
     }
     await khata.show(r.value.customer);
-    toasts.success(en.khata.toasts.opening(name), en.khata.toasts.balance(r.value.customer.row.balance, r.value.customer.row.state));
+    toasts.show({
+      tone: 'success',
+      text: en.khata.toasts.opening(name),
+      detail: en.khata.toasts.balance(r.value.customer.row.balance, r.value.customer.row.state),
+      ...messageAction(r.value, 'action'),
+    });
     onclose();
   }
 </script>

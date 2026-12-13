@@ -116,7 +116,10 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 - The app matches lines to products. The owner reviews a diff (old → new price, suggested selling price from a margin rule) and approves the rows they want. **Nothing changes without approval.**
 - Invoice images are stored in cloud storage and linked to the price history rows they caused.
 
-### F8 WhatsApp notifications (P1)
+### F8 WhatsApp notifications
+**Now (ADR 0009):** after every udhaar, payment, opening balance or correction, the toast and the ledger line offer **WhatsApp**: a preview of the message in English or मराठी, then "Open WhatsApp" opens the owner's WhatsApp with it typed in, to send with one press. Khata > **Reminders** lists customers owing 30 days or more, longest first, with when each was last reminded, and a **Remind** button. Customers without a mobile number get no button. Nothing is ever sent by the app itself.
+
+**Later (P1):**
 - Meta WhatsApp Business Cloud API, using the store's dedicated number (one that has never been registered on WhatsApp).
 - Utility templates: entry added, payment received, monthly statement, reminder (owner-triggered only, never automatic).
 - Sent **only** to customers with a recorded opt-in. All sends go through the cloud server, are queued and retried, and their status (sent, delivered, read, failed) is tracked via webhook.

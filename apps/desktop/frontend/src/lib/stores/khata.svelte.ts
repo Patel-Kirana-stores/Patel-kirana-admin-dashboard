@@ -5,7 +5,8 @@ import type { CustomerDetail, CustomerQuery, EntryForm, EntryKind, EntrySaved, L
 import { failureMessage } from '../api/errors';
 import type { Failure, Result } from '../api/result';
 import { dialogs } from '../feedback/dialogs.svelte';
-import { toasts } from '../feedback/toasts.svelte';
+import { toasts, type ToastAction } from '../feedback/toasts.svelte';
+import { whatsapp } from './whatsapp.svelte';
 import { formatWhen } from '../format';
 import { en } from '../i18n/en';
 import { me } from './me.svelte';
@@ -134,6 +135,7 @@ export class KhataStore {
       detail: [balance, s.overLimit ? t.overLimit : '', s.canUndo ? t.undoKey : ''].filter(Boolean).join(' · '),
       duration: UNDO_TOAST_MS,
       ...(s.canUndo ? { action: { label: en.feedback.undo, run: () => void this.undo(f.customerId, s.entryId) } } : {}),
+      ...messageAction(s, 'second'),
     });
     return r;
   }
@@ -204,7 +206,12 @@ export class KhataStore {
     const saved = result.saved;
     if (!a.ok || !saved) return;
     await this.applied(saved);
-    toasts.show({ tone: 'success', text: en.khata.toasts.reversed(line.amount), detail: en.khata.toasts.balance(saved.customer.row.balance, saved.customer.row.state) });
+    toasts.show({
+      tone: 'success',
+      text: en.khata.toasts.reversed(line.amount),
+      detail: en.khata.toasts.balance(saved.customer.row.balance, saved.customer.row.state),
+      ...messageAction(saved, 'action'),
+    });
   }
 
   async setActive(active: boolean): Promise<void> {
@@ -256,3 +263,13 @@ export class KhataStore {
 }
 
 export const khata = new KhataStore();
+
+/**
+ * messageAction is the toast button that previews the entry's WhatsApp
+ * message, offered only when the customer has a mobile number.
+ */
+export function messageAction(s: EntrySaved, slot: 'action' | 'second'): { action?: ToastAction; second?: ToastAction } {
+  if (!s.customer.row.phone) return {};
+  const a: ToastAction = { label: en.whatsapp.button, run: () => { whatsapp.preview(s.customer.row.id, s.entryId); } };
+  return slot === 'action' ? { action: a } : { second: a };
+}

@@ -44,7 +44,7 @@ export function customerRow(id: string, name: string, extra: Partial<CustomerRow
 export function line(id: string, extra: Partial<LedgerLine> = {}): LedgerLine {
   return {
     id, kind: 'udhaar', method: '', at: '2026-12-11T05:12:00Z', amount: '₹50', increase: true, note: '', by: 'Ramesh',
-    inCloud: false, reversed: false, reverses: '', balance: '₹50', state: 'due', canUndo: false, canReverse: true, ...extra,
+    inCloud: false, messaged: false, reversed: false, reverses: '', balance: '₹50', state: 'due', canUndo: false, canReverse: true, ...extra,
   };
 }
 

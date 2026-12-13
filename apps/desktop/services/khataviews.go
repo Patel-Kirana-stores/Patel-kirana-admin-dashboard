@@ -108,6 +108,7 @@ type LedgerLine struct {
 	Note       string `json:"note"`
 	By         string `json:"by"`
 	InCloud    bool   `json:"inCloud"`
+	Messaged   bool   `json:"messaged"` // opened in WhatsApp from this laptop
 	Reversed   bool   `json:"reversed"`
 	Reverses   string `json:"reverses"` // for a reversal: the entry it cancels
 	Balance    string `json:"balance"`  // running balance after this entry

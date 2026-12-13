@@ -35,3 +35,8 @@ export function checkedLabel(days: number, stale: boolean): string {
   if (stale) return en.prices.checkPrice(days);
   return days === 0 ? en.prices.checkedToday : en.prices.checkedAgo(days);
 }
+
+/** formatPhone spaces a 10-digit mobile number the way it is read: 90000 00101. */
+export function formatPhone(digits: string): string {
+  return /^\d{10}$/.test(digits) ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits;
+}

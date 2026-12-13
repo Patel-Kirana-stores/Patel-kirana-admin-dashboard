@@ -3,6 +3,7 @@
   import { formatWhen } from '../format';
   import { en } from '../i18n/en';
   import { khata } from '../stores/khata.svelte';
+  import { whatsapp } from '../stores/whatsapp.svelte';
   import Button from './Button.svelte';
   import Icon from './Icon.svelte';
 
@@ -12,9 +13,12 @@
     lines: LedgerLine[];
     total: number;
     customerId: string;
+    /** the customer has a mobile number, so lines offer WhatsApp */
+    hasPhone: boolean;
   }
 
-  let { lines, total, customerId }: Props = $props();
+  let { lines, total, customerId, hasPhone }: Props = $props();
+  const w = en.whatsapp;
 
   function meta(l: LedgerLine): string {
     const note = l.note || (l.kind === 'reversal' ? en.khata.ledger.reverses : '');
@@ -40,6 +44,18 @@
           <span class="bal">{en.khata.ledger.balanceAfter(l.state === 'advance' ? `−${l.balance}` : l.balance)}</span>
           <span class="sync" title={l.inCloud ? en.khata.ledger.inCloud : en.khata.ledger.onLaptop}>
             <Icon name={l.inCloud ? 'cloudCheck' : 'laptop'} label={l.inCloud ? en.khata.ledger.inCloud : en.khata.ledger.onLaptop} />
+          </span>
+          <span class="wa">
+            {#if hasPhone}
+              {@const what = `${en.khata.ledger.kinds[l.kind] ?? l.kind} ${l.amount}`}
+              <button
+                type="button"
+                class:sent={l.messaged}
+                title={l.messaged ? `${w.sent} · ${w.sendLine(what)}` : w.sendLine(what)}
+                aria-label={l.messaged ? `${w.sent}. ${w.sendLine(what)}` : w.sendLine(what)}
+                onclick={() => { whatsapp.preview(customerId, l.id); }}
+              ><Icon name="message" /></button>
+            {/if}
           </span>
           <span class="acts">
             {#if l.canUndo}
@@ -82,7 +98,7 @@
 
   li {
     display: grid;
-    grid-template-columns: 84px minmax(0, 1fr) 96px 96px 24px 84px;
+    grid-template-columns: 84px minmax(0, 1fr) 96px 96px 24px var(--icon-button) 84px;
     align-items: center;
     gap: var(--space-3);
     min-height: var(--row-min-height);
@@ -147,6 +163,33 @@
   .acts {
     display: flex;
     justify-content: flex-end;
+  }
+
+  .wa button {
+    display: grid;
+    place-items: center;
+    width: var(--icon-button);
+    height: var(--icon-button);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .wa button:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+  }
+
+  .wa button:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  .wa button.sent {
+    color: var(--success);
   }
 
   .reversed .amount,

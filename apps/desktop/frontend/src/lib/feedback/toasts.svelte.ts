@@ -15,6 +15,8 @@ export interface Toast {
   /** a second, quieter line */
   detail: string;
   action: ToastAction | null;
+  /** a second button, e.g. WhatsApp beside Undo */
+  second: ToastAction | null;
 }
 
 export interface ToastInput {
@@ -22,6 +24,7 @@ export interface ToastInput {
   text: string;
   detail?: string;
   action?: ToastAction;
+  second?: ToastAction;
   /** ms before it hides itself; errors stay longer */
   duration?: number;
 }
@@ -41,7 +44,7 @@ export class Toasts {
   show(input: ToastInput): number {
     const tone = input.tone ?? 'success';
     const id = this.next++;
-    const toast: Toast = { id, tone, text: input.text, detail: input.detail ?? '', action: input.action ?? null };
+    const toast: Toast = { id, tone, text: input.text, detail: input.detail ?? '', action: input.action ?? null, second: input.second ?? null };
     this.items = [...this.items, toast];
     while (this.items.length > MAX_TOASTS) {
       const oldest = this.items[0];
@@ -75,11 +78,11 @@ export class Toasts {
     this.items = this.items.filter((x) => x.id !== id);
   }
 
-  /** act runs a toast's action once and hides the toast. */
-  act(id: number): void {
+  /** act runs a toast's action (or its second one) once and hides the toast. */
+  act(id: number, second = false): void {
     const toast = this.items.find((x) => x.id === id);
     this.dismiss(id);
-    toast?.action?.run();
+    (second ? toast?.second : toast?.action)?.run();
   }
 
   clear(): void {

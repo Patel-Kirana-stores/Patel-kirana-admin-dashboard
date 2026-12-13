@@ -102,6 +102,8 @@
   /* §6.4 Khata: one column, one step at a time */
   --counter-width: 560px; /* name box, amount step */
   --khata-wide: 760px; /* full khata, all customers */
+  --icon-button: 32px; /* an icon-only button in a row, e.g. WhatsApp */
+  --due-action-width: 120px; /* the Remind column in the reminders list */
   --counter-amount-height: 56px;
   --counter-button-height: 52px;
   /* §6.1 Sign in: a brown brand panel beside a white form */

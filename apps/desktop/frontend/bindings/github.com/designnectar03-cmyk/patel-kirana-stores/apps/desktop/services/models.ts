@@ -178,6 +178,18 @@ export interface DayClose {
 }
 
 /**
+ * DueRow is one customer in the reminder list.
+ */
+export interface DueRow {
+    "customer": CustomerRow;
+
+    /**
+     * UTC RFC 3339, "" when never
+     */
+    "lastReminded": string;
+}
+
+/**
  * EntryCheck is an entry as Go read it, before saving: who, what, the
  * balance before and after, and the warnings to confirm.
  */
@@ -390,6 +402,11 @@ export interface LedgerLine {
     "note": string;
     "by": string;
     "inCloud": boolean;
+
+    /**
+     * opened in WhatsApp from this laptop
+     */
+    "messaged": boolean;
     "reversed": boolean;
 
     /**
@@ -453,6 +470,36 @@ export interface Me {
     "id": string;
     "name": string;
     "role": auth$0.Role;
+}
+
+/**
+ * MessageForm picks a message: an entry's, or a reminder when EntryID is
+ * empty. Lang "" means the language used last time.
+ */
+export interface MessageForm {
+    "customerId": string;
+    "entryId": string;
+    "lang": string;
+}
+
+/**
+ * MessageView is the preview the owner reads before opening WhatsApp.
+ */
+export interface MessageView {
+    "kind": string;
+    "lang": string;
+    "customer": string;
+
+    /**
+     * 10 digits, "" when none
+     */
+    "phone": string;
+    "text": string;
+
+    /**
+     * false without a phone number
+     */
+    "canOpen": boolean;
 }
 
 /**

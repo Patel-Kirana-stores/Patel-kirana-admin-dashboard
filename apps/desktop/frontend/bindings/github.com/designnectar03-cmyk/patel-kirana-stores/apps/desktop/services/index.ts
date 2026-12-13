@@ -5,12 +5,14 @@ import * as Access from "./access.js";
 import * as App from "./app.js";
 import * as Catalog from "./catalog.js";
 import * as Khata from "./khata.js";
+import * as Messages from "./messages.js";
 import * as Settings from "./settings.js";
 export {
     Access,
     App,
     Catalog,
     Khata,
+    Messages,
     Settings
 };
 
@@ -26,6 +28,7 @@ export type {
     CustomerQuery,
     CustomerRow,
     DayClose,
+    DueRow,
     EntryCheck,
     EntryForm,
     EntrySaved,
@@ -40,6 +43,8 @@ export type {
     ListPage,
     ListQuery,
     Me,
+    MessageForm,
+    MessageView,
     OpeningForm,
     Overview,
     PasswordForm,

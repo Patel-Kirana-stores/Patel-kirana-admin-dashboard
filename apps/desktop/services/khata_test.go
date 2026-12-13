@@ -34,6 +34,9 @@ type shop struct {
 	owner    auth.Person
 	logs     *bytes.Buffer
 	opened   []string
+	messages *Messages
+	links    []string // WhatsApp links "opened"; tests never open anything
+	linkErr  error
 }
 
 func newShop(t testing.TB) *shop {
@@ -72,6 +75,13 @@ func newShop(t testing.TB) *shop {
 	s.khata = NewKhata(k, db, id.Store, s.session, clock, log)
 	s.settings = NewSettings(db, backups, func(dir string) error { s.opened = append(s.opened, dir); return nil }, s.session, clock, log)
 	s.app = NewApp(db, s.session, "0.2.0", log)
+	s.messages = NewMessages(k, db, func(u string) error {
+		if s.linkErr != nil {
+			return s.linkErr
+		}
+		s.links = append(s.links, u)
+		return nil
+	}, s.session, clock, log)
 	me, err := s.access.Setup(ctx, SetupForm{Name: "Suresh Patel", Login: "suresh", Password: ownerPassword, Confirm: ownerPassword})
 	if err != nil {
 		t.Fatal(err)

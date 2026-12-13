@@ -74,6 +74,7 @@ type LocalSetting struct {
 	ID              int64
 	StaleDays       int64
 	AutoLockMinutes int64
+	MessageLang     string
 }
 
 type Outbox struct {
@@ -171,4 +172,13 @@ type Store struct {
 type SyncState struct {
 	ID            int64
 	LastPulledSeq int64
+}
+
+type WhatsappOpened struct {
+	ID         string
+	CustomerID string
+	EntryID    sql.NullString
+	Kind       string
+	Lang       string
+	OpenedAt   string
 }

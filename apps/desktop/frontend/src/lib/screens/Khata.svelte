@@ -17,6 +17,7 @@
   import { khata } from '../stores/khata.svelte';
   import { nav } from '../stores/nav.svelte';
   import { session } from '../stores/session.svelte';
+  import { whatsapp } from '../stores/whatsapp.svelte';
 
   // DESIGN.md §6.4: one column, one step at a time. Type a name → the
   // customer's amount step → check → saved, back to the name box. The full
@@ -39,6 +40,15 @@
       void khata.refresh();
       void khata.reload();
     });
+  });
+
+  // A message opened in WhatsApp marks its line as sent.
+  let sentSeen = whatsapp.sent;
+  $effect(() => {
+    const n = whatsapp.sent;
+    if (n === sentSeen) return;
+    sentSeen = n;
+    untrack(() => void khata.reload());
   });
 
   // Ctrl+N from any screen lands here and opens Add customer.
@@ -81,6 +91,7 @@
 <div class="page">
   <PageHeader title={en.khata.title} subtitle={en.khata.subtitle}>
     {#snippet actions()}
+      <Button icon="bell" onclick={() => { whatsapp.dueOpen = true; }}>{en.whatsapp.due.open}</Button>
       <Button icon="notebook" onclick={() => { open = { kind: 'day' }; }}>{en.day.open}</Button>
       <Button icon="userPlus" onclick={() => { open = { kind: 'add', name: '' }; }}>{en.khata.addCustomer}</Button>
     {/snippet}

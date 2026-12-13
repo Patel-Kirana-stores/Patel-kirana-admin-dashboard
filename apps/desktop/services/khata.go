@@ -20,9 +20,11 @@ const (
 	pickLimit    = 8
 )
 
-// KhataPeople names the people who made entries.
+// KhataPeople names the people who made entries, and says which entries
+// were already opened in WhatsApp.
 type KhataPeople interface {
 	PeopleNames(ctx context.Context, store ids.StoreID) (map[ids.PersonID]string, error)
+	MessagedEntries(ctx context.Context, customer ids.CustomerID) (map[ids.EntryID]bool, error)
 }
 
 // Khata is the Khata screen's service: customers, entries, corrections.
@@ -173,6 +175,10 @@ func (s *Khata) detail(ctx context.Context, actor auth.Actor, id ids.CustomerID,
 	if err != nil {
 		return CustomerDetail{}, s.internal(ctx, "read people", err)
 	}
+	messaged, err := s.people.MessagedEntries(ctx, id)
+	if err != nil {
+		return CustomerDetail{}, s.internal(ctx, "read messaged entries", err)
+	}
 	if lines <= 0 {
 		lines = defaultLines
 	}
@@ -186,6 +192,7 @@ func (s *Khata) detail(ctx context.Context, actor auth.Actor, id ids.CustomerID,
 	for i := range hist {
 		if i < lines {
 			d.Lines[i] = lineOf(&hist[i], people, actor, now)
+			d.Lines[i].Messaged = messaged[hist[i].ID]
 		}
 		if hist[i].Kind == ledger.KindOpening && hist[i].ReversedBy.IsZero() {
 			d.HasOpening = true

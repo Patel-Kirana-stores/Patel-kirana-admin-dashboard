@@ -13,6 +13,7 @@
   import { nav } from './lib/stores/nav.svelte';
   import { session } from './lib/stores/session.svelte';
   import { shop } from './lib/stores/shop.svelte';
+  import { whatsapp } from './lib/stores/whatsapp.svelte';
 
   let quickOpen = $state(false);
 
@@ -21,6 +22,8 @@
   const loadKhata = () => import('./lib/screens/Khata.svelte');
   const loadSettings = () => import('./lib/screens/Settings.svelte');
   const loadQuick = () => import('./lib/components/QuickEntryDialog.svelte');
+  const loadWhatsApp = () => import('./lib/components/WhatsAppDialog.svelte');
+  const loadDue = () => import('./lib/components/DueDialog.svelte');
   const loadKhataStore = () => import('./lib/stores/khata.svelte');
 
   onMount(() => {
@@ -93,6 +96,16 @@
   </div>
   {#if quickOpen}
     {#await loadQuick() then m}<m.default onclose={() => { quickOpen = false; }} />{/await}
+  {/if}
+  {#if whatsapp.dueOpen}
+    {#await loadDue() then m}<m.default onclose={() => { whatsapp.dueOpen = false; }} />{/await}
+  {/if}
+  {#if whatsapp.target}
+    {#key whatsapp.target}
+      {#await loadWhatsApp() then m}
+        <m.default target={whatsapp.target} onclose={() => { whatsapp.close(); }} onopened={() => { whatsapp.opened(); }} />
+      {/await}
+    {/key}
   {/if}
 {:else if session.failure}
   <ErrorBanner message={en.errors[session.failure]} />

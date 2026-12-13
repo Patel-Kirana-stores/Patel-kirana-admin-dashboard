@@ -79,8 +79,11 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 		err = errors.Join(err, db.Close(closeCtx))
 	}()
 	var app *application.App
-	openFolder := func(dir string) error { return app.Env.OpenFileManager(dir, false) }
-	w, err := newServices(ctx, db, cfg, openFolder, log)
+	open := openers{
+		folder: func(dir string) error { return app.Env.OpenFileManager(dir, false) },
+		url:    urlOpener(func() *application.App { return app }, log),
+	}
+	w, err := newServices(ctx, db, cfg, open, log)
 	if err != nil {
 		return err
 	}
@@ -116,6 +119,12 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 	return nil
 }
 
+// openers show things outside the app: a folder in Explorer, a WhatsApp link.
+type openers struct {
+	folder services.FolderOpener
+	url    services.URLOpener
+}
+
 // wiring is what newServices builds.
 type wiring struct {
 	services  []application.Service
@@ -128,7 +137,7 @@ type wiring struct {
 // newServices loads this laptop's identity, the catalogue and the khata,
 // and returns the Wails services. A session still within its limits
 // carries on; otherwise the app starts at the sign-in screen.
-func newServices(ctx context.Context, db *sqlite.DB, cfg Config, openFolder services.FolderOpener, log *slog.Logger) (wiring, error) {
+func newServices(ctx context.Context, db *sqlite.DB, cfg Config, open openers, log *slog.Logger) (wiring, error) {
 	id, err := db.Bootstrap(ctx, time.Now())
 	if err != nil {
 		return wiring{}, fmt.Errorf("load identity: %w", err)
@@ -163,7 +172,8 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, openFolder serv
 			application.NewService(services.NewAccess(access, db, id.Store, session, time.Now, log)),
 			application.NewService(services.NewCatalog(cat, db, id.Store, session, time.Now, log)),
 			application.NewService(services.NewKhata(khata, db, id.Store, session, time.Now, log)),
-			application.NewService(services.NewSettings(db, backups, openFolder, session, time.Now, log)),
+			application.NewService(services.NewMessages(khata, db, open.url, session, time.Now, log)),
+			application.NewService(services.NewSettings(db, backups, open.folder, session, time.Now, log)),
 		},
 		backups:   backups,
 		session:   session,

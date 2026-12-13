@@ -12,8 +12,17 @@
       <div class="text">
         <p class="main">{t.text}</p>
         {#if t.detail}<p class="detail">{t.detail}</p>{/if}
+        {#if t.second}
+          <!-- Two buttons go under the text, so the message keeps its width. -->
+          <div class="actions">
+            {#if t.action}
+              <button type="button" class="action" onclick={() => { toasts.act(t.id); }}>{t.action.label}</button>
+            {/if}
+            <button type="button" class="action" onclick={() => { toasts.act(t.id, true); }}>{t.second.label}</button>
+          </div>
+        {/if}
       </div>
-      {#if t.action}
+      {#if t.action && !t.second}
         <button type="button" class="action" onclick={() => { toasts.act(t.id); }}>{t.action.label}</button>
       {/if}
       <button type="button" class="close" aria-label={en.feedback.dismiss} onclick={() => { toasts.dismiss(t.id); }}>
@@ -105,6 +114,12 @@
     font-weight: var(--weight-strong);
     color: var(--toast-action);
     white-space: nowrap;
+  }
+
+  .actions {
+    display: flex;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0 calc(-1 * var(--space-2));
   }
 
   .close {

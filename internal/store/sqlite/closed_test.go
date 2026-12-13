@@ -9,6 +9,7 @@ import (
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/customers"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/testutil"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/whatsapp"
 )
 
 // TestClosedDB_EveryCallReportsAnError proves no method swallows a storage
@@ -49,6 +50,12 @@ func TestClosedDB_EveryCallReportsAnError(t *testing.T) {
 		"Integrity":    func() error { return db.IntegrityCheck(ctx) },
 		"Lookups":      func() error { _, err := db.Lookups(ctx, storeA); return err },
 		"Changes":      func() error { _, err := db.PriceChangesSince(ctx, storeA, testutil.T0); return err },
+		"RecordOpened": func() error {
+			return db.RecordOpened(ctx, whatsapp.Opened{Customer: custA, Kind: whatsapp.KindReminder, Lang: whatsapp.English})
+		},
+		"MessageLang":   func() error { _, err := db.MessageLang(ctx); return err },
+		"Messaged":      func() error { _, err := db.MessagedEntries(ctx, custA); return err },
+		"LastReminders": func() error { _, err := db.LastReminders(ctx); return err },
 	}
 	for name, call := range calls {
 		if err := call(); err == nil {
