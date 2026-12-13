@@ -398,8 +398,8 @@ export interface ListPage {
 }
 
 /**
- * ListQuery is what the Prices list asks for: the search text, a shelf
- * (group key, catalog.Unsorted, or "" for all), a subcategory key in it
+ * ListQuery is what the Prices list asks for: the search text, a category
+ * (its ID, catalog.Unsorted, or "" for all), a subcategory ID in it
  * ("" for all) and a page number from 1.
  */
 export interface ListQuery {
@@ -453,11 +453,13 @@ export interface PasswordForm {
 }
 
 /**
- * Placement is where a product goes: the stored key ("staples/rice") and
- * its label ("Staples › Rice and poha"); both empty when not sorted.
+ * Placement is where a product goes: the stored ID and its label
+ * ("Staples › Rice"), plus the ID of the top category; all empty when not
+ * sorted.
  */
 export interface Placement {
     "key": string;
+    "group": string;
     "label": string;
 }
 
@@ -473,11 +475,12 @@ export interface ProductDetail {
 
 /**
  * ProductForm is a product as the product page edits it. Prices are plain
- * text ("110.50"); Go parses and validates them. Category is a shelf key
- * ("staples/rice") or "" for not sorted.
+ * text ("110.50"); Go parses and validates them. Category is a category ID
+ * or "" for not sorted.
  */
 export interface ProductForm {
     "name": string;
+    "nameMr": string;
     "brand": string;
     "size": string;
     "category": string;
@@ -497,6 +500,7 @@ export interface ProductForm {
 export interface ProductRow {
     "id": string;
     "name": string;
+    "nameMr": string;
     "brand": string;
     "size": string;
     "price": string;
@@ -545,25 +549,25 @@ export interface SetupForm {
 }
 
 /**
- * Shelf is a category with its subcategories, for the category picker.
+ * Shelf is one of the owner's categories with its subcategories, for the
+ * picker and the category manager. Counts include inactive products.
  */
 export interface Shelf {
     "key": string;
     "label": string;
-
-    /**
-     * Count is unused (0) here
-     */
+    "labelMr": string;
+    "count": number;
     "subs": ShelfCount[] | null;
 }
 
 /**
- * ShelfCount is one chip above the list: a shelf or subcategory and how
- * many of the products found sit there.
+ * ShelfCount is one chip above the list: a category or subcategory and how
+ * many of the products found sit there. LabelMr is its Marathi name.
  */
 export interface ShelfCount {
     "key": string;
     "label": string;
+    "labelMr": string;
     "count": number;
 }
 

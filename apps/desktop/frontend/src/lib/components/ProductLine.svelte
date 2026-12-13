@@ -15,6 +15,7 @@
   <div class="product">
     <span class="what">
       <span class="name">{row.name}</span>
+      {#if row.nameMr}<span class="name-mr" lang="mr">{row.nameMr}</span>{/if}
       <span class="meta">
         <span class="where">{[row.brand, row.shelf].filter(Boolean).join(' · ') || '—'}</span>
         {#if !row.active}<span class="pill muted">{en.prices.inactive}</span>{/if}
@@ -55,6 +56,13 @@
   .name {
     overflow: hidden;
     font-weight: var(--weight-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .name-mr {
+    overflow: hidden;
+    color: var(--text-secondary);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -102,7 +110,8 @@
     color: var(--text-secondary);
   }
 
-  .inactive .name {
+  .inactive .name,
+  .inactive .name-mr {
     opacity: 0.6;
   }
 

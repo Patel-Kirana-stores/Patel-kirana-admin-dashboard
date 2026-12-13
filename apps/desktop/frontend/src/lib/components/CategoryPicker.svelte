@@ -1,33 +1,25 @@
 <script lang="ts">
-  // Choosing a shelf in two easy steps: a tile per shelf, then the part of
-  // it (DESIGN.md §6.3). Nobody has to know a category's name in advance.
+  // Choosing one of the owner's categories in two easy steps: a tile per
+  // category, then the subcategory (DESIGN.md §6.3).
   import type { Shelf } from '../api/catalog';
   import { en } from '../i18n/en';
-  import type { IconName } from '../icons';
+  import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
 
   interface Props {
     shelves: Shelf[];
-    /** the product's shelf key now, e.g. "staples/rice" */
+    /** the product's category ID now, or '' */
     current: string;
     onpick: (key: string, label: string) => void;
+    /** opens the category manager */
+    onmanage: () => void;
     onclose: () => void;
   }
 
-  let { shelves, current, onpick, onclose }: Props = $props();
+  let { shelves, current, onpick, onmanage, onclose }: Props = $props();
 
-  const ICONS: Record<string, IconName> = {
-    staples: 'shelfStaples',
-    packaged: 'shelfPackaged',
-    drinks: 'shelfDrinks',
-    dairy: 'shelfDairy',
-    personal: 'shelfPersonal',
-    household: 'shelfHousehold',
-    baby: 'shelfBaby',
-  };
-
-  const currentGroup = $derived(current.split('/')[0] ?? '');
+  const currentGroup = $derived(shelves.find((g) => g.key === current || g.subs.some((x) => x.key === current))?.key ?? '');
   let open = $state<Shelf | null>(null);
 
   function pick(key: string, label: string): void {
@@ -53,17 +45,19 @@
         <button
           type="button"
           class="sub"
-          class:on={current === `${shelf.key}/${sub.key}`}
-          autofocus={shelf.subs.some((x) => current === `${shelf.key}/${x.key}`) ? current === `${shelf.key}/${sub.key}` : i === 0}
+          class:on={current === sub.key}
+          autofocus={shelf.subs.some((x) => current === x.key) ? current === sub.key : i === 0}
           onclick={() => {
-            pick(`${shelf.key}/${sub.key}`, `${shelf.label} › ${sub.label}`);
-          }}>{sub.label}</button
+            pick(sub.key, `${shelf.label} › ${sub.label}`);
+          }}>{sub.label}{#if sub.labelMr}<span class="mr" lang="mr">{sub.labelMr}</span>{/if}</button
         >
       {/each}
       <button type="button" class="sub whole" class:on={current === shelf.key} onclick={() => { pick(shelf.key, shelf.label); }}
         >{en.picker.whole(shelf.label)}</button
       >
     </div>
+  {:else if shelves.length === 0}
+    <p class="empty">{en.picker.empty}</p>
   {:else}
     <div class="tiles">
       {#each shelves as s, i (s.key)}
@@ -77,14 +71,20 @@
             choose(s);
           }}
         >
-          <Icon name={ICONS[s.key] ?? 'shelfOther'} size="nav" />
+          <Icon name="tag" size="nav" />
           <span>{s.label}</span>
+          {#if s.labelMr}<span class="mr" lang="mr">{s.labelMr}</span>{/if}
         </button>
       {/each}
     </div>
-    {#if current !== ''}
-      <button type="button" class="back" onclick={() => { pick('', ''); }}>{en.picker.none}</button>
-    {/if}
+  {/if}
+  {#if !open}
+    <div class="foot">
+      <Button small variant={shelves.length === 0 ? 'primary' : 'ghost'} onclick={onmanage}>{en.picker.manage}</Button>
+      {#if current !== ''}
+        <button type="button" class="back" onclick={() => { pick('', ''); }}>{en.picker.none}</button>
+      {/if}
+    </div>
   {/if}
 </Dialog>
 
@@ -173,7 +173,25 @@
     cursor: pointer;
   }
 
-  .tiles + .back {
-    margin-bottom: 0;
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: var(--space-4);
+  }
+
+  .foot .back {
+    margin: 0 0 0 auto;
+  }
+
+  .mr {
+    display: block;
+    font: var(--type-label);
+    color: var(--text-secondary);
+  }
+
+  .empty {
+    margin: 0;
+    color: var(--text-secondary);
   }
 </style>

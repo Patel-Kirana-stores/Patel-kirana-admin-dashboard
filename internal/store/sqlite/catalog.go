@@ -45,7 +45,7 @@ func saveProduct(ctx context.Context, q *sqlitedb.Queries, c *catalog.Change) er
 	}
 	n, err := q.UpsertProduct(ctx, sqlitedb.UpsertProductParams{
 		ID: p.ID.String(), StoreID: p.StoreID.String(),
-		Name: p.Name, Brand: p.Brand, Size: p.Size, Category: p.Category, Supplier: p.Supplier,
+		Name: p.Name, NameMr: p.NameMr, Brand: p.Brand, Size: p.Size, Category: p.Category, Supplier: p.Supplier,
 		Aliases:      string(aliases),
 		SellingPaise: int64(p.Selling), MrpPaise: nullPaise(p.MRP), PurchasePaise: nullPaise(p.Purchase),
 		Active:         boolInt(p.Active),
@@ -118,7 +118,8 @@ func productFromRow(r *sqlitedb.Product) (catalog.Product, error) {
 	if err := errors.Join(errs[:]...); err != nil {
 		return catalog.Product{}, err
 	}
-	p.Name, p.Brand, p.Size, p.Category, p.Supplier = r.Name, r.Brand, r.Size, r.Category, r.Supplier
+	p.Name, p.NameMr, p.Brand, p.Size = r.Name, r.NameMr, r.Brand, r.Size
+	p.Category, p.Supplier = r.Category, r.Supplier
 	p.Selling = money.Paise(r.SellingPaise)
 	p.MRP = money.Paise(r.MrpPaise.Int64)
 	p.Purchase = money.Paise(r.PurchasePaise.Int64)

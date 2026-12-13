@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/catalog"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/customers"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/testutil"
@@ -53,5 +54,27 @@ func TestPayloadFromPerson_NeverCarriesThePIN(t *testing.T) {
 	}
 	if !strings.Contains(string(b), `"role":"helper"`) {
 		t.Fatalf("payload = %s", b)
+	}
+}
+
+func TestPayloadFromCategory(t *testing.T) {
+	t.Parallel()
+	ch := catalog.CategoryChange{
+		Category: catalog.Category{
+			ID: testutil.ID[ids.CategoryID](1), StoreID: testutil.ID[ids.StoreID](2), Name: "Rice", NameMr: "तांदूळ",
+			Active: true, CreatedAt: testutil.T0, UpdatedAt: testutil.T0, UpdatedBy: testutil.ID[ids.PersonID](3),
+		},
+		Device: testutil.ID[ids.DeviceID](4),
+	}
+	p := PayloadFromCategory(&ch)
+	if p.ParentID != nil || p.Name != "Rice" || p.NameMr != "तांदूळ" || !p.Active || p.UpdatedAt != testutil.T0.UTC().Format(TimeLayout) || p.DeviceID != ch.Device {
+		t.Fatalf("payload = %+v", p)
+	}
+	ch.Category.Parent = testutil.ID[ids.CategoryID](9)
+	if p = PayloadFromCategory(&ch); p.ParentID == nil || *p.ParentID != ch.Category.Parent {
+		t.Fatalf("parent = %v", p.ParentID)
+	}
+	if !EntityCategory.Valid() {
+		t.Fatal("category is a synced entity")
 	}
 }

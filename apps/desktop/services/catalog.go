@@ -39,14 +39,13 @@ type Catalog struct {
 	store   CatalogStore
 	storeID ids.StoreID
 	session *Session
-	shelves *catalog.Shelves
 	now     func() time.Time
 	log     *slog.Logger
 }
 
 // NewCatalog returns the Catalog service.
 func NewCatalog(cat *catalog.Catalog, store CatalogStore, storeID ids.StoreID, session *Session, now func() time.Time, log *slog.Logger) *Catalog {
-	return &Catalog{cat: cat, store: store, storeID: storeID, session: session, shelves: catalog.NewShelves(), now: now, log: log}
+	return &Catalog{cat: cat, store: store, storeID: storeID, session: session, now: now, log: log}
 }
 
 // PageSize is how many products one page of the Prices list shows
@@ -54,8 +53,8 @@ func NewCatalog(cat *catalog.Catalog, store CatalogStore, storeID ids.StoreID, s
 // read; the shelf chips and the search box narrow the rest.
 const PageSize = 25
 
-// ListQuery is what the Prices list asks for: the search text, a shelf
-// (group key, catalog.Unsorted, or "" for all), a subcategory key in it
+// ListQuery is what the Prices list asks for: the search text, a category
+// (its ID, catalog.Unsorted, or "" for all), a subcategory ID in it
 // ("" for all) and a page number from 1.
 type ListQuery struct {
 	Text  string `json:"text"`
@@ -64,12 +63,13 @@ type ListQuery struct {
 	Page  int    `json:"page"`
 }
 
-// ShelfCount is one chip above the list: a shelf or subcategory and how
-// many of the products found sit there.
+// ShelfCount is one chip above the list: a category or subcategory and how
+// many of the products found sit there. LabelMr is its Marathi name.
 type ShelfCount struct {
-	Key   string `json:"key"`
-	Label string `json:"label"`
-	Count int    `json:"count"`
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	LabelMr string `json:"labelMr"`
+	Count   int    `json:"count"`
 }
 
 // ListPage is one page of the Prices list. All counts the products found
@@ -108,6 +108,7 @@ func (c *Catalog) List(ctx context.Context, q ListQuery) (ListPage, error) {
 	page := max(q.Page, 1)
 	pq.Offset = (page - 1) * PageSize
 	res := c.cat.Page(pq)
+	tree := c.cat.Tree()
 	pages := max(1, (res.Total+PageSize-1)/PageSize)
 	if page > pages { // the list shrank under the owner: show its last page
 		page = pages
@@ -120,79 +121,142 @@ func (c *Catalog) List(ctx context.Context, q ListQuery) (ListPage, error) {
 		Total: res.Total, All: res.All, Catalog: c.cat.Count(),
 	}
 	for i := range res.Products {
-		out.Rows = append(out.Rows, rowOf(&res.Products[i], c.shelves, now, staleDays))
+		out.Rows = append(out.Rows, rowOf(&res.Products[i], tree, now, staleDays))
 	}
 	if len(out.Rows) > 0 {
 		out.From = (page-1)*PageSize + 1
 		out.To = out.From + len(out.Rows) - 1
 	}
-	out.Groups, out.Subs = c.chips(res, q.Group, pq.Sub)
+	out.Groups, out.Subs = chips(tree, res, q.Group, pq.Sub)
 	return out, nil
 }
 
-// chips lists the shelves that hold something found, in shelf order, with
-// "Not sorted" last; the chosen shelf and subcategory always stay, so a
-// filter can be seen and undone even when it finds nothing.
-func (c *Catalog) chips(p catalog.Page, group, sub string) (groups, subs []ShelfCount) {
+// chips lists the categories that hold something found, in name order,
+// with "Not sorted" last; the chosen category and subcategory always stay,
+// so a filter can be seen and undone even when it finds nothing.
+func chips(t *catalog.Tree, p catalog.Page, group, sub string) (groups, subs []ShelfCount) {
 	groups, subs = []ShelfCount{}, []ShelfCount{}
-	for _, g := range c.shelves.Groups() {
-		if n := p.Groups[g.Key]; n > 0 || g.Key == group {
-			groups = append(groups, ShelfCount{Key: g.Key, Label: g.Label, Count: n})
+	for _, g := range t.Nodes() {
+		key := g.ID.String()
+		if n := p.Groups[key]; n > 0 || key == group {
+			groups = append(groups, ShelfCount{Key: key, Label: g.Name, LabelMr: g.NameMr, Count: n})
 		}
-		if g.Key != group {
+		if key != group {
 			continue
 		}
-		for _, s := range g.Subs {
-			if n := p.Subs[s.Key]; n > 0 || s.Key == sub {
-				subs = append(subs, ShelfCount{Key: s.Key, Label: s.Label, Count: n})
+		for i := range g.Subs {
+			id := g.Subs[i].ID.String()
+			if n := p.Subs[id]; n > 0 || id == sub {
+				subs = append(subs, ShelfCount{Key: id, Label: g.Subs[i].Name, LabelMr: g.Subs[i].NameMr, Count: n})
 			}
 		}
 	}
-	if n := p.Groups[catalog.Unsorted]; n > 0 || group == catalog.Unsorted {
+	// With no categories yet there is nothing to filter by.
+	if n := p.Groups[catalog.Unsorted]; (n > 0 && len(t.Nodes()) > 0) || group == catalog.Unsorted {
 		groups = append(groups, ShelfCount{Key: catalog.Unsorted, Label: unsortedLabel, Count: n})
 	}
 	return groups, subs
 }
 
-// unsortedLabel names products with no shelf yet, in chips and the picker.
+// unsortedLabel names products with no category yet, in chips and the
+// picker.
 const unsortedLabel = "Not sorted"
 
-// Shelf is a category with its subcategories, for the category picker.
+// Shelf is one of the owner's categories with its subcategories, for the
+// picker and the category manager. Counts include inactive products.
 type Shelf struct {
-	Key   string       `json:"key"`
-	Label string       `json:"label"`
-	Subs  []ShelfCount `json:"subs"` // Count is unused (0) here
+	Key     string       `json:"key"`
+	Label   string       `json:"label"`
+	LabelMr string       `json:"labelMr"`
+	Count   int          `json:"count"`
+	Subs    []ShelfCount `json:"subs"`
 }
 
-// Shelves returns the built-in categories in shelf order (ADR 0006).
+// Shelves returns the owner's categories in name order (ADR 0008).
 func (c *Catalog) Shelves() []Shelf {
-	groups := c.shelves.Groups()
-	out := make([]Shelf, 0, len(groups))
-	for _, g := range groups {
-		sh := Shelf{Key: g.Key, Label: g.Label, Subs: make([]ShelfCount, 0, len(g.Subs))}
-		for _, s := range g.Subs {
-			sh.Subs = append(sh.Subs, ShelfCount{Key: s.Key, Label: s.Label})
+	nodes := c.cat.Tree().Nodes()
+	out := make([]Shelf, 0, len(nodes))
+	for _, g := range nodes {
+		page := c.cat.Page(catalog.PageQuery{Group: g.ID.String(), IncludeInactive: true})
+		sh := Shelf{Key: g.ID.String(), Label: g.Name, LabelMr: g.NameMr, Count: page.Total, Subs: make([]ShelfCount, 0, len(g.Subs))}
+		for i := range g.Subs {
+			id := g.Subs[i].ID.String()
+			sh.Subs = append(sh.Subs, ShelfCount{Key: id, Label: g.Subs[i].Name, LabelMr: g.Subs[i].NameMr, Count: page.Subs[id]})
 		}
 		out = append(out, sh)
 	}
 	return out
 }
 
-// Placement is where a product goes: the stored key ("staples/rice") and
-// its label ("Staples › Rice and poha"); both empty when not sorted.
+// SaveCategory adds a category (id "", under parent when given) or renames
+// one, and returns the new list. Owner only.
+func (c *Catalog) SaveCategory(ctx context.Context, id, parent, name, nameMr string) ([]Shelf, error) {
+	actor, err := c.actor()
+	if err != nil {
+		return nil, err
+	}
+	cid, err := optCategory(id)
+	if err != nil {
+		return nil, err
+	}
+	pid, err := optCategory(parent)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := c.cat.SaveCategory(ctx, actor, cid, catalog.CategoryInput{Parent: pid, Name: name, NameMr: nameMr}); err != nil {
+		return nil, c.mapErr(ctx, "save category", err)
+	}
+	return c.Shelves(), nil
+}
+
+// DeleteCategory removes a category and its subcategories; their products
+// stay, not sorted. Owner only.
+func (c *Catalog) DeleteCategory(ctx context.Context, id string) ([]Shelf, error) {
+	actor, err := c.actor()
+	if err != nil {
+		return nil, err
+	}
+	cid, err := ids.Parse[ids.CategoryID](id)
+	if err != nil {
+		return nil, fail(CodeNotFound, err)
+	}
+	if err := c.cat.DeleteCategory(ctx, actor, cid); err != nil {
+		return nil, c.mapErr(ctx, "delete category", err)
+	}
+	return c.Shelves(), nil
+}
+
+func optCategory(s string) (ids.CategoryID, error) {
+	if s == "" {
+		return ids.CategoryID{}, nil
+	}
+	id, err := ids.Parse[ids.CategoryID](s)
+	if err != nil {
+		return id, fail(CodeNotFound, err)
+	}
+	return id, nil
+}
+
+// Placement is where a product goes: the stored ID and its label
+// ("Staples › Rice"), plus the ID of the top category; all empty when not
+// sorted.
 type Placement struct {
 	Key   string `json:"key"`
+	Group string `json:"group"`
 	Label string `json:"label"`
 }
 
-// Suggest guesses the shelf for a product being typed in, from its name,
-// brand and local names. The owner confirms or changes it.
+// Suggest guesses the category for a product being typed in, from the
+// products already sorted. The owner confirms or changes it.
 func (c *Catalog) Suggest(name, brand string, aliases []string) Placement {
-	return c.placement(c.shelves.Suggest(name, brand, aliases))
+	return placement(c.cat.Tree(), c.cat.Suggest(name, brand, aliases))
 }
 
-func (c *Catalog) placement(p catalog.Place) Placement {
-	return Placement{Key: p.Key(), Label: c.shelves.Label(p)}
+func placement(t *catalog.Tree, p catalog.Place) Placement {
+	if p.Key() == "" {
+		return Placement{}
+	}
+	return Placement{Key: p.Key(), Group: p.Group, Label: t.Label(p)}
 }
 
 // Lookup records that a product's price was looked at, for "most searched".
@@ -268,10 +332,10 @@ func (c *Catalog) Stale(ctx context.Context) (StaleList, error) {
 		return StaleList{}, c.internal(ctx, "read stale days", err)
 	}
 	total, list := c.cat.Stale(days, staleListLimit)
-	now := c.now()
+	now, tree := c.now(), c.cat.Tree()
 	out := StaleList{Days: days, Total: total, Rows: make([]ProductRow, 0, len(list))}
 	for i := range list {
-		out.Rows = append(out.Rows, rowOf(&list[i], c.shelves, now, days))
+		out.Rows = append(out.Rows, rowOf(&list[i], tree, now, days))
 	}
 	return out, nil
 }
@@ -330,7 +394,8 @@ func (c *Catalog) detail(ctx context.Context, p *catalog.Product) (ProductDetail
 	if err != nil {
 		return ProductDetail{}, c.internal(ctx, "read stale days", err)
 	}
-	d := ProductDetail{Row: rowOf(p, c.shelves, c.now(), days), Form: formOf(p, c.shelves), Place: c.placement(c.shelves.Of(p)), History: make([]HistoryRow, 0, len(h))}
+	tree := c.cat.Tree()
+	d := ProductDetail{Row: rowOf(p, tree, c.now(), days), Form: formOf(p, tree), Place: placement(tree, tree.Of(p)), History: make([]HistoryRow, 0, len(h))}
 	for i := range h {
 		d.History = append(d.History, historyOf(&h[i], people))
 	}

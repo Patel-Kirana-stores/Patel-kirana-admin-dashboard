@@ -1,8 +1,8 @@
 package catalog
 
 // PageQuery asks for one page of the Prices list: products matching Text
-// (all when empty), on one shelf when Group is set (Unsorted for products
-// without a category) and in one subcategory when Sub is set.
+// (all when empty), in one category when Group is set (Unsorted for
+// products without one) and in one subcategory when Sub is set.
 type PageQuery struct {
 	Text            string
 	Group           string
@@ -40,20 +40,12 @@ func (c *Catalog) Page(q PageQuery) Page {
 	}
 
 	out := Page{All: len(matched), Groups: map[string]int{}, Subs: map[string]int{}}
-	places := make(map[string]Place, 64) // few distinct categories: read each known one once
+	tree := c.tree.Load()
 	kept := matched[:0]
 	var keptPlaces []Place
 	for _, i := range matched {
 		p := &ix.products[i]
-		pl, ok := places[p.Category]
-		if !ok {
-			var known bool
-			if pl, known = c.shelves.Find(p.Category); known {
-				places[p.Category] = pl
-			} else {
-				pl = c.shelves.Of(p)
-			}
-		}
+		pl := tree.Of(p)
 		out.Groups[pl.Group]++
 		if q.Group != "" && pl.Group != q.Group {
 			continue

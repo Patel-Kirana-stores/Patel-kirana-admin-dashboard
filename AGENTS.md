@@ -196,7 +196,7 @@ Keep `README.md` and this section in sync with the real commands.
 | Server memory at idle | ≤ 60 MB |
 
 ### 6.2 How to stay fast
-- **Search** runs on an in-memory index in Go (`internal/catalog`): names, brands, sizes and aliases are normalised (NFKD, lower-case, Latin accents dropped, Devanagari kept) into words; a query word matches by prefix on a sorted vocabulary, or with one edit (OSA distance, words of 4+ letters) against vocabulary words of nearly the same length. Trigrams were rejected: they miss a swapped pair in a 4-letter word ("atta" → "taat"). The index is built at startup and rebuilt and swapped atomically on every product change (≈15 ms for 3,000 products). No SQL `LIKE` per keystroke.
+- **Search** runs on an in-memory index in Go (`internal/catalog`): names (English and Marathi), brands, sizes and aliases are normalised (NFKD, lower-case, Latin accents dropped, Devanagari kept) into words; a query word matches by prefix on a sorted vocabulary, or with one edit (OSA distance, words of 4+ letters) against vocabulary words of nearly the same length. Trigrams were rejected: they miss a swapped pair in a 4-letter word ("atta" → "taat"). The index is built at startup and rebuilt and swapped atomically on every product change (≈15 ms for 3,000 products). No SQL `LIKE` per keystroke.
 - **SQLite**: one writer connection (serialised writes), a small read pool; pragmas at open:
   `journal_mode=WAL`, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`, `temp_store=MEMORY`, `recursive_triggers=ON`.
   `synchronous=FULL` is deliberate: a confirmed khata entry must survive a power cut. `recursive_triggers=ON` makes `INSERT OR REPLACE` fire the append-only delete triggers, which it otherwise skips silently.
@@ -225,7 +225,8 @@ Keep `README.md` and this section in sync with the real commands.
 
 ### 7.2 Other tables (sketch)
 - `stores`, `people` (name, role `owner|helper`, `pin_hash` argon2id), `devices` (name, `token_hash`, `revoked_at`).
-- `products` (name, brand, size, unit, category, aliases, `selling_paise`, `mrp_paise`, `purchase_paise` nullable, `price_checked_at`, `active`, `updated_at`, `seq`).
+- `categories` (parent, name, name_mr, `active`): the owner's own, two levels (ADR 0008). A delete sets `active` to false.
+- `products` (name, name_mr, brand, size, unit, category (a category ID or empty), aliases, `selling_paise`, `mrp_paise`, `purchase_paise` nullable, `price_checked_at`, `active`, `updated_at`, `seq`).
 - `price_changes`: append-only history (old/new selling and MRP, source `manual|import|invoice`, `invoice_id`, who, when).
 - `customers` (name, phone, note, `whatsapp_opt_in_at`, `credit_limit_paise`, `active`, `updated_at`, `seq`).
 - Desktop only: `outbox` (id, entity, entity_id, op, payload JSON, created_at, attempts, last_error, sent_at), `sync_state` (last pulled `seq`).

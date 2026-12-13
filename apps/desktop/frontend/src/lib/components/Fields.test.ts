@@ -42,7 +42,7 @@ describe('ProductFields', () => {
       },
     });
     expect(screen.getByText(/Not sorted yet · Suggested: Staples › Sugar, salt and jaggery/)).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole('button', { name: 'Choose shelf' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Choose category' }));
     expect(onshelf).toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'Use it' }));
     expect(screen.getByText('Staples › Sugar, salt and jaggery')).toBeInTheDocument();

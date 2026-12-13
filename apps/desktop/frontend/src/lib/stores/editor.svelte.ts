@@ -46,7 +46,8 @@ export class ProductEditor {
       this.base = category;
       this.baseLabel = label;
       this.placeLabel = label;
-      this.placeSource = category.includes('/') ? 'chosen' : 'saved';
+      // Browsing a subcategory is a choice; a whole category may still be refined.
+      this.placeSource = label.includes('›') ? 'chosen' : 'saved';
       this.snapshot = JSON.stringify(this.form);
       return;
     }
@@ -122,7 +123,7 @@ export class ProductEditor {
     const seq = ++this.suggestSeq;
     const r = await suggest(this.form.name, this.form.brand, $state.snapshot(this.form.aliases));
     if (seq !== this.suggestSeq || !r.ok) return; // choose() also moves seq on
-    const fits = r.value.key !== '' && (this.base === '' || r.value.key.startsWith(`${this.base}/`));
+    const fits = r.value.key !== '' && (this.base === '' || r.value.key === this.base || r.value.group === this.base);
     if (this.id !== '') {
       this.offer = r.value.key === '' ? null : r.value;
     } else if (fits) {

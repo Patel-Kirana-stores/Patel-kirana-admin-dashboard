@@ -86,7 +86,7 @@ func TestSaveProducts_RoundTripWithHistoryAndOutbox(t *testing.T) {
 
 func equalProduct(a, b catalog.Product) bool {
 	return slices.Equal(a.Aliases, b.Aliases) && a.ID == b.ID && a.StoreID == b.StoreID &&
-		a.Name == b.Name && a.Brand == b.Brand && a.Size == b.Size && a.Category == b.Category &&
+		a.Name == b.Name && a.NameMr == b.NameMr && a.Brand == b.Brand && a.Size == b.Size && a.Category == b.Category &&
 		a.Supplier == b.Supplier && a.Selling == b.Selling && a.MRP == b.MRP && a.Purchase == b.Purchase &&
 		a.Active == b.Active && a.PriceCheckedAt.Equal(b.PriceCheckedAt) && a.CreatedAt.Equal(b.CreatedAt) &&
 		a.UpdatedAt.Equal(b.UpdatedAt) && a.UpdatedBy == b.UpdatedBy
@@ -303,14 +303,29 @@ func TestCatalog_SurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := c.Save(ctx, actor, ids.ProductID{}, catalog.Input{Name: "Tata Salt", Size: "1 kg", Selling: "28", Aliases: []string{"नमक"}, Active: true})
+	staples, err := c.SaveCategory(ctx, actor, ids.CategoryID{}, catalog.CategoryInput{Name: "Staples", NameMr: "किराणा"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	salt, err := c.SaveCategory(ctx, actor, ids.CategoryID{}, catalog.CategoryInput{Parent: staples.ID, Name: "Salt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone, err := c.SaveCategory(ctx, actor, ids.CategoryID{}, catalog.CategoryInput{Name: "Old"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.DeleteCategory(ctx, actor, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	p, err := c.Save(ctx, actor, ids.ProductID{}, catalog.Input{Name: "Tata Salt", NameMr: "टाटा मीठ", Size: "1 kg", Selling: "28", Aliases: []string{"नमक"}, Active: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := c.RecordLookup(ctx, p.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Import(ctx, actor, "name,size,price\nTata Salt,1 kg,30\nSugar,1 kg,46\n"); err != nil {
+	if _, err := c.Import(ctx, actor, "name,size,price,category\nTata Salt,1 kg,30,\nSugar,1 kg,46,Staples > Salt\n"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(ctx); err != nil {
@@ -330,10 +345,17 @@ func TestCatalog_SurvivesRestart(t *testing.T) {
 	if kg := c.Search("1 kg", false); len(kg) != 2 || kg[0].Product.ID != p.ID {
 		t.Fatalf("1 kg after restart = %+v", kg)
 	}
-	// The import put the new Sugar on its shelf (Tata Salt, saved without
-	// one, stays unsorted), and the shelf survived too.
-	if sugar := c.Page(catalog.PageQuery{Group: "staples", Sub: "sugar-salt", Limit: 5}); sugar.Total != 1 || sugar.Products[0].Name != "Sugar" {
-		t.Fatalf("sugar-salt shelf after restart = %+v", sugar.Products)
+	if hits[0].Product.NameMr != "टाटा मीठ" {
+		t.Fatalf("Marathi name after restart = %q", hits[0].Product.NameMr)
+	}
+	// The categories survived, the deleted one stays deleted, and the
+	// import's Sugar is still in its subcategory.
+	nodes := c.Tree().Nodes()
+	if len(nodes) != 1 || nodes[0].NameMr != "किराणा" || len(nodes[0].Subs) != 1 {
+		t.Fatalf("categories after restart = %+v", nodes)
+	}
+	if sugar := c.Page(catalog.PageQuery{Group: staples.ID.String(), Sub: salt.ID.String(), Limit: 5}); sugar.Total != 1 || sugar.Products[0].Name != "Sugar" {
+		t.Fatalf("subcategory after restart = %+v", sugar.Products)
 	}
 	h, err := c.History(ctx, p.ID)
 	if err != nil || len(h) != 2 || h[0].Source != catalog.SourceImport {

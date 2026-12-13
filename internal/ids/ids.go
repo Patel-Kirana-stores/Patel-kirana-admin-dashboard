@@ -23,6 +23,7 @@ type (
 	price    struct{}
 	op       struct{}
 	audit    struct{}
+	category struct{}
 )
 
 // Identifier types used across the app.
@@ -45,6 +46,8 @@ type (
 	OpID = ID[op]
 	// AuditID identifies one audit log row.
 	AuditID = ID[audit]
+	// CategoryID identifies one of the owner's product categories.
+	CategoryID = ID[category]
 )
 
 // ErrInvalid is returned when a string isn't a canonical UUID.

@@ -1,43 +1,7 @@
-Name,Brand,Size,Price,MRP,Cost,Category,Aliases,Rack
-Tata Salt,Tata,1 kg,28,30,24,Staples,namak; नमक,A1
-Aashirvaad Atta,Aashirvaad,5 kg,265,285,240,Staples,atta; आटा; gehu,A1
-Fortune Sunflower Oil,Fortune,1 L,155,175,140,Oil,tel; तेल,A2
-Saffola Gold,Saffola,1 L,189,210,170,Oil,tel,A2
-Toor Dal,,1 kg,165,,148,Dal,arhar; तुअर दाल,A3
-Moong Dal,,1 kg,140,,125,Dal,मूंग,A3
-Chana Dal,,1 kg,110,,98,Dal,,A3
-Sugar,,1 kg,46,,42,Staples,cheeni; चीनी,A1
-Basmati Rice,India Gate,1 kg,135,150,118,Rice,chawal; चावल,A4
-Sona Masoori Rice,,5 kg,320,,290,Rice,chawal,A4
-Tata Tea Premium,Tata,250 g,135,145,120,Tea,chai; चाय,B1
-Red Label Tea,Brooke Bond,250 g,140,150,125,Tea,chai,B1
-Nescafe Classic,Nescafe,50 g,175,185,158,Coffee,coffee,B1
-Parle-G,Parle,250 g,25,,21,Biscuits,biscuit,B2
-Good Day Cashew,Britannia,200 g,40,,35,Biscuits,biscuit,B2
-Marie Gold,Britannia,250 g,35,,30,Biscuits,biscuit,B2
-Maggi Masala Noodles,Maggi,280 g,56,,50,Snacks,noodles,B3
-Haldiram Bhujia,Haldiram's,400 g,105,115,92,Snacks,namkeen; नमकीन,B3
-Amul Butter,Amul,100 g,58,,54,Dairy,makhan; मक्खन,C1
-Amul Taaza Milk,Amul,500 ml,27,,25,Dairy,doodh; दूध,C1
-Surf Excel Easy Wash,Surf Excel,1 kg,140,150,125,Detergent,surf; washing powder,D1
-Tide Plus,Tide,1 kg,115,125,102,Detergent,surf,D1
-Vim Bar,Vim,300 g,30,,26,Cleaning,bartan,D2
-Lifebuoy Soap,Lifebuoy,4 x 100 g,140,160,124,Soap,sabun; साबुन,D3
-Dettol Soap,Dettol,125 g,48,52,42,Soap,sabun,D3
-Colgate Strong Teeth,Colgate,200 g,110,120,97,Toothpaste,paste; manjan,D4
-Clinic Plus Shampoo,Clinic Plus,175 ml,105,,92,Shampoo,shampoo,D4
-Everest Turmeric,Everest,100 g,38,,33,Spices,haldi; हल्दी,E1
-MDH Garam Masala,MDH,100 g,92,98,82,Spices,masala,E1
-Jeera,,100 g,65,,55,Spices,cumin; जीरा,E1
-Mustard Seeds,,100 g,22,,18,Spices,rai; sarson,E1
-Poha,,1 kg,70,,60,Staples,chivda; पोहा,A5
-Besan,,1 kg,95,,84,Staples,gram flour; बेसन,A5
-Maida,,1 kg,48,,42,Staples,मैदा,A5
-Rava,,1 kg,55,,48,Staples,sooji; suji,A5
-Eggs,,6 pcs,48,,42,Dairy,anda; अंडा,C2
-Bread,Britannia,400 g,45,,40,Bakery,double roti; pav,C2
-Kissan Ketchup,Kissan,500 g,120,135,105,Sauces,sauce,B4
-Coca-Cola,Coca-Cola,750 ml,40,,34,Drinks,cold drink; coke,F1
-Bisleri Water,Bisleri,1 L,20,,15,Drinks,paani; पानी,F1
-Broken Line,,1 kg,12.555,,,Staples,,Z9
-sugar,,1kg,47,,,Staples,,Z9
+Name,Marathi,Brand,Size,Price,MRP,Cost,Category,Aliases
+Tata Salt,टाटा मीठ,Tata,1 kg,28,30,24,Grocery > Salt and sugar,namak; meeth
+Toor Dal,तूर डाळ,,1 kg,165,,148,Grocery > Dal,arhar
+Kolam Rice,कोलम तांदूळ,,1 kg,72,,64,Grocery > Rice,chawal; tandul
+Fortune Sunflower Oil,सूर्यफूल तेल,Fortune,1 L,155,175,140,Grocery > Oil,tel
+Parle-G,पार्ले-जी,Parle,250 g,25,,21,Snacks,biscuit
+Lifebuoy Soap,लाइफबॉय साबण,Lifebuoy,4 x 100 g,140,160,124,Household,sabun; saban

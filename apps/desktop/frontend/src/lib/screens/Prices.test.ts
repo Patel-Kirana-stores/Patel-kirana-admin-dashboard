@@ -24,17 +24,17 @@ const { me } = await import('../stores/me.svelte');
 
 const rows = [row('a', 'Tata Salt', { brand: 'Tata', shelf: 'Sugar, salt and jaggery' }), row('b', 'Tata Tea', { shelf: 'Tea' })];
 const GROUPS = [
-  { key: 'staples', label: 'Staples', count: 64 },
-  { key: 'drinks', label: 'Beverages', count: 30 },
+  { key: 'staples', label: 'Staples', labelMr: '', count: 64 },
+  { key: 'drinks', label: 'Beverages', labelMr: '', count: 30 },
 ];
 const SUBS = [
-  { key: 'rice', label: 'Rice and poha', count: 12 },
-  { key: 'sugar-salt', label: 'Sugar, salt and jaggery', count: 9 },
+  { key: 'rice', label: 'Rice and poha', labelMr: '', count: 12 },
+  { key: 'sugar-salt', label: 'Sugar, salt and jaggery', labelMr: '', count: 9 },
 ];
 
 // A fake Go List: 312 products, 25 a page; "zzz" finds nothing.
 function fakeList(q: ListQuery) {
-  if (q.text === 'zzz') return { ok: true, value: page([], { catalog: 312, all: q.group ? 4 : 0, groups: q.group ? [{ key: 'staples', label: 'Staples', count: 0 }] : [] }) };
+  if (q.text === 'zzz') return { ok: true, value: page([], { catalog: 312, all: q.group ? 4 : 0, groups: q.group ? [{ key: 'staples', label: 'Staples', labelMr: '', count: 0 }] : [] }) };
   const total = q.group ? (q.sub ? 9 : 64) : 312;
   const pages = Math.ceil(total / 25);
   const p = Math.min(Math.max(q.page, 1), pages);
@@ -127,9 +127,9 @@ describe('Prices', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Staples 64' }));
     await fireEvent.input(box(), { target: { value: 'zzz' } });
     await waitFor(() => {
-      expect(screen.getByText('Nothing in Staples matches. Search all shelves instead?')).toBeInTheDocument();
+      expect(screen.getByText('Nothing in Staples matches. Search all categories instead?')).toBeInTheDocument();
     });
-    await fireEvent.click(screen.getByRole('button', { name: 'Search all shelves' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Search all categories' }));
     await waitFor(() => {
       expect(screen.getByText('No match. Try a brand or local name.')).toBeInTheDocument();
     });
@@ -183,7 +183,7 @@ describe('Prices', () => {
     api.list.mockResolvedValue({ ok: true, value: page([], { catalog: 5 }) });
     render(Prices);
     await waitFor(() => {
-      expect(screen.getByText('Nothing on this shelf yet.')).toBeInTheDocument();
+      expect(screen.getByText('Nothing in this category yet.')).toBeInTheDocument();
     });
   });
 

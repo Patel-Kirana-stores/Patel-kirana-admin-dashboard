@@ -1,18 +1,29 @@
-// The built-in shelves (categories and their parts), loaded from Go once:
-// they are the same in every shop and never change while the app runs.
-import { shelves as fetchShelves, type Shelf } from '../api/catalog';
+// The owner's categories and subcategories, with how many products sit in
+// each. Go keeps them; this holds the last list it sent.
+import { deleteCategory, saveCategory, shelves as fetchShelves, type Shelf } from '../api/catalog';
+import type { Result } from '../api/result';
 
 class Shelves {
   items = $state<Shelf[]>([]);
-  private loading: Promise<void> | null = null;
 
-  /** load fetches the shelves the first time; later calls reuse them. */
-  load(): Promise<void> {
-    this.loading ??= fetchShelves().then((r) => {
-      if (r.ok) this.items = r.value;
-      else this.loading = null; // try again next time
-    });
-    return this.loading;
+  /** load fetches the list afresh: counts change as products are sorted. */
+  async load(): Promise<void> {
+    const r = await fetchShelves();
+    if (r.ok) this.items = r.value;
+  }
+
+  /** save adds (id '') or renames a category and keeps the new list. */
+  async save(id: string, parent: string, name: string, nameMr: string): Promise<Result<Shelf[]>> {
+    return this.keep(await saveCategory(id, parent, name, nameMr));
+  }
+
+  async remove(id: string): Promise<Result<Shelf[]>> {
+    return this.keep(await deleteCategory(id));
+  }
+
+  private keep(r: Result<Shelf[]>): Result<Shelf[]> {
+    if (r.ok) this.items = r.value;
+    return r;
   }
 }
 

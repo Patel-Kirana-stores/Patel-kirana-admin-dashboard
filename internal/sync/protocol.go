@@ -20,12 +20,13 @@ const (
 	EntityCustomer    Entity = "customer"
 	EntityProduct     Entity = "product"
 	EntityPerson      Entity = "person"
+	EntityCategory    Entity = "category"
 )
 
 // Valid reports whether e is a known entity.
 func (e Entity) Valid() bool {
 	switch e {
-	case EntityLedgerEntry, EntityCustomer, EntityProduct, EntityPerson:
+	case EntityLedgerEntry, EntityCustomer, EntityProduct, EntityPerson, EntityCategory:
 		return true
 	}
 	return false
@@ -92,6 +93,7 @@ type ProductPayload struct {
 	ID             ids.ProductID       `json:"id"`
 	StoreID        ids.StoreID         `json:"store_id"`
 	Name           string              `json:"name"`
+	NameMr         string              `json:"name_mr"`
 	Brand          string              `json:"brand"`
 	Size           string              `json:"size"`
 	Category       string              `json:"category"`
@@ -127,7 +129,7 @@ func PayloadFromChange(c *catalog.Change) ProductPayload {
 	p := &c.Product
 	out := ProductPayload{
 		ID: p.ID, StoreID: p.StoreID,
-		Name: p.Name, Brand: p.Brand, Size: p.Size, Category: p.Category, Supplier: p.Supplier,
+		Name: p.Name, NameMr: p.NameMr, Brand: p.Brand, Size: p.Size, Category: p.Category, Supplier: p.Supplier,
 		Aliases:      append([]string{}, p.Aliases...),
 		SellingPaise: p.Selling, MRPPaise: optPaise(p.MRP), PurchasePaise: optPaise(p.Purchase),
 		Active:         p.Active,
@@ -206,4 +208,34 @@ func PayloadFromPerson(c *auth.PersonChange) PersonPayload {
 		CreatedAt: p.CreatedAt.UTC().Format(TimeLayout), UpdatedAt: p.UpdatedAt.UTC().Format(TimeLayout),
 		DeviceID: c.Device,
 	}
+}
+
+// CategoryPayload is one of the owner's categories as it travels to the
+// server, upserted with last-write-wins. A deleted category is inactive.
+type CategoryPayload struct {
+	ID        ids.CategoryID  `json:"id"`
+	StoreID   ids.StoreID     `json:"store_id"`
+	ParentID  *ids.CategoryID `json:"parent_id"`
+	Name      string          `json:"name"`
+	NameMr    string          `json:"name_mr"`
+	Active    bool            `json:"active"`
+	CreatedAt string          `json:"created_at"`
+	UpdatedAt string          `json:"updated_at"`
+	UpdatedBy ids.PersonID    `json:"updated_by"`
+	DeviceID  ids.DeviceID    `json:"device_id"`
+}
+
+// PayloadFromCategory converts a category change into its wire form.
+func PayloadFromCategory(c *catalog.CategoryChange) CategoryPayload {
+	x := &c.Category
+	out := CategoryPayload{
+		ID: x.ID, StoreID: x.StoreID, Name: x.Name, NameMr: x.NameMr, Active: x.Active,
+		CreatedAt: x.CreatedAt.UTC().Format(TimeLayout), UpdatedAt: x.UpdatedAt.UTC().Format(TimeLayout),
+		UpdatedBy: x.UpdatedBy, DeviceID: c.Device,
+	}
+	if !x.Parent.IsZero() {
+		parent := x.Parent
+		out.ParentID = &parent
+	}
+	return out
 }

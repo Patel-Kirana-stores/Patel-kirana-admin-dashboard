@@ -1,4 +1,4 @@
-// UI state of the Prices screen: the search text, the chosen shelf and
+// UI state of the Prices screen: the search text, the chosen category and
 // page, which row is highlighted, and whether the product page, the stale
 // list or the import dialog is open. Rows and counts come from Go.
 import { en } from '../i18n/en';
@@ -79,6 +79,15 @@ export class PricesState {
     void this.load();
   }
 
+  /** categoriesChanged drops a filter on a deleted category and reloads. */
+  async categoriesChanged(shelves: api.Shelf[]): Promise<void> {
+    const group = shelves.find((g) => g.key === this.group);
+    if (this.group !== '' && this.group !== api.UNSORTED && !group) this.group = this.sub = '';
+    else if (this.sub !== '' && !group?.subs.some((x) => x.key === this.sub)) this.sub = '';
+    this.page = 1;
+    await this.refresh();
+  }
+
   setSub(key: string): void {
     this.sub = key;
     this.page = 1;
@@ -110,7 +119,7 @@ export class PricesState {
   /** addProduct opens a new product, named from the search and on the shelf being browsed. */
   addProduct(): void {
     let category = '';
-    if (this.group !== '' && this.group !== api.UNSORTED) category = this.sub ? `${this.group}/${this.sub}` : this.group;
+    if (this.group !== '' && this.group !== api.UNSORTED) category = this.sub || this.group;
     this.editing = { id: '', name: this.query.trim(), category };
   }
 

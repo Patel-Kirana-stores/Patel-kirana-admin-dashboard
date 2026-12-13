@@ -30,12 +30,19 @@ type fakeStore struct {
 	history  []PriceChange
 	lookups  map[ids.ProductID]int64
 	saves    [][]Change
+	cats     map[ids.CategoryID]Category
+	catSaves [][]CategoryChange
 	failSave error
 	failLoad error
+
+	failCategories error
 }
 
 func newFakeStore(ps ...Product) *fakeStore {
-	s := &fakeStore{products: map[ids.ProductID]Product{}, lookups: map[ids.ProductID]int64{}}
+	s := &fakeStore{products: map[ids.ProductID]Product{}, lookups: map[ids.ProductID]int64{}, cats: map[ids.CategoryID]Category{}}
+	for _, c := range shopCategories() {
+		s.cats[c.ID] = c
+	}
 	for _, p := range ps {
 		s.products[p.ID] = p
 	}
@@ -53,6 +60,32 @@ func (s *fakeStore) Products(context.Context, ids.StoreID) ([]Product, error) {
 		out = append(out, p)
 	}
 	return out, nil
+}
+
+func (s *fakeStore) Categories(context.Context, ids.StoreID) ([]Category, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failCategories != nil {
+		return nil, s.failCategories
+	}
+	out := make([]Category, 0, len(s.cats))
+	for _, c := range s.cats {
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+func (s *fakeStore) SaveCategories(_ context.Context, changes []CategoryChange) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failSave != nil {
+		return s.failSave
+	}
+	s.catSaves = append(s.catSaves, changes)
+	for _, c := range changes {
+		s.cats[c.Category.ID] = c.Category
+	}
+	return nil
 }
 
 func (s *fakeStore) Lookups(context.Context, ids.StoreID) (map[ids.ProductID]int64, error) {
@@ -190,3 +223,36 @@ func names(hits []Hit) []string {
 }
 
 var errBoom = errors.New("disk on fire")
+
+// catID numbers the categories of the test shop.
+func catID(n uint64) ids.CategoryID { return testutil.ID[ids.CategoryID](500 + n) }
+
+// The test shop's categories, as stored on a product.
+var (
+	idStaples = catID(1).String()
+	idRice    = catID(2).String()
+	idDal     = catID(3).String()
+	idSalt    = catID(4).String()
+	idDrinks  = catID(5).String()
+	idTea     = catID(6).String()
+	idHouse   = catID(7).String()
+)
+
+func category(n uint64, parent ids.CategoryID, name, nameMr string) Category {
+	return Category{ID: catID(n), StoreID: storeA, Parent: parent, Name: name, NameMr: nameMr,
+		Active: true, CreatedAt: testutil.T0, UpdatedAt: testutil.T0, UpdatedBy: owner.Person}
+}
+
+// shopCategories is what an owner might have made.
+func shopCategories() []Category {
+	top := ids.CategoryID{}
+	return []Category{
+		category(1, top, "Staples", "किराणा"),
+		category(2, catID(1), "Rice", "तांदूळ"),
+		category(3, catID(1), "Dal", "डाळ"),
+		category(4, catID(1), "Sugar and salt", ""),
+		category(5, top, "Drinks", ""),
+		category(6, catID(5), "Tea", "चहा"),
+		category(7, top, "Household", ""),
+	}
+}

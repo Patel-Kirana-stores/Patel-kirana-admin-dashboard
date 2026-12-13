@@ -29,7 +29,7 @@ const (
 // catalogue builds a new one on every product change and swaps it in, so
 // searches never take a lock (AGENTS.md §6.2).
 //
-// Words of every product's name, brand, size and aliases go into a sorted
+// Words of every product's names (English and Marathi), brand, size and aliases go into a sorted
 // vocabulary. A query word matches a vocabulary word exactly, as a prefix
 // (binary search gives the range), or with one typo; typos are found by
 // scanning only vocabulary words whose length is within one of the query
@@ -78,6 +78,7 @@ func NewIndex(products []Product) *Index {
 		if len(words) > 0 {
 			ix.nameFirst[i] = words[0]
 		}
+		words = tokens(normalize(p.NameMr), words)
 		words = tokens(normalize(p.Brand), words)
 		words = tokens(normalize(p.Size), words)
 		for _, a := range p.Aliases {

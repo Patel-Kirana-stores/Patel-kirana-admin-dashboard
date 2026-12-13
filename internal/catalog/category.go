@@ -1,276 +1,345 @@
 package catalog
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
+	"time"
+
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 )
 
-// ErrCategoryUnknown means a product's category is not one of the shelves
-// the app knows.
-var ErrCategoryUnknown = errors.New("catalog: unknown category")
-
-// A product sits on one shelf of the shop: a category ("staples") and,
-// usually, a subcategory in it ("staples/rice"). The list is built in, the
-// same in every shop, so helpers never have to invent one and the Prices
-// list can be browsed shelf by shelf (DESIGN.md §6.2, ADR 0006).
-//
-// Product.Category stores the key: "staples/rice", "staples", or "" for a
-// product nobody has sorted yet. Older free text is read by label or key
-// ("Staples", "Rice"); text that matches neither still meant something to
-// the owner, so the product goes where its name suggests (see Of).
-
-// Group is a top-level category.
-type Group struct {
-	Key   string
-	Label string
-	Subs  []Sub
-}
-
-// Sub is a subcategory. Words and Brands are already normalised (lower
-// case) and suggest the subcategory for a product that mentions them. A
-// brand weighs more than a word, because "Parachute oil" is hair oil, not
-// cooking oil; so only brands that make one kind of thing are listed
-// (not Fortune, which makes rice, atta and oil). A keyword may be two
-// words ("dairy milk").
-type Sub struct {
-	Key    string
-	Label  string
-	Words  []string
-	Brands []string
-}
+// The owner sorts the shop into their own categories, each with optional
+// subcategories (two levels, ADR 0008). Product.Category holds the ID of
+// the category or subcategory, or "" for a product nobody has sorted. A
+// deleted category is kept, inactive, so the change can reach other
+// devices; its products read as not sorted.
 
 // Unsorted is the filter key for products without a category.
 const Unsorted = "none"
 
-// Groups returns the built-in categories in shelf order. Each call builds
-// a fresh copy, so callers may keep or change it.
-func Groups() []Group {
-	return []Group{
-		{Key: "staples", Label: "Staples", Subs: []Sub{
-			{Key: "atta", Label: "Atta and flour", Words: []string{"atta", "aata", "maida", "besan", "sooji", "suji", "rava", "flour", "आटा", "मैदा", "बेसन"}, Brands: []string{"aashirvaad", "pillsbury"}},
-			{Key: "rice", Label: "Rice and poha", Words: []string{"rice", "chawal", "basmati", "poha", "murmura", "चावल"}, Brands: []string{"india gate", "daawat"}},
-			{Key: "dal", Label: "Dal and pulses", Words: []string{"dal", "daal", "toor", "arhar", "moong", "masoor", "chana", "urad", "rajma", "lobia", "pulses", "दाल"}},
-			{Key: "oil", Label: "Oil and ghee", Words: []string{"oil", "tel", "ghee", "refined", "vanaspati", "तेल", "घी"}, Brands: []string{"saffola", "dhara", "dalda"}},
-			{Key: "sugar-salt", Label: "Sugar, salt and jaggery", Words: []string{"sugar", "cheeni", "chini", "salt", "namak", "gud", "jaggery", "नमक", "चीनी"}},
-			{Key: "spices", Label: "Masala and spices", Words: []string{"masala", "haldi", "turmeric", "mirch", "chilli", "chili", "jeera", "dhania", "coriander", "hing", "rai", "methi", "spice", "मसाला"}, Brands: []string{"mdh", "everest", "catch"}},
-			{Key: "dry-fruits", Label: "Dry fruits", Words: []string{"kaju", "cashew", "badam", "almond", "kishmish", "raisin", "khajur", "dates", "walnut", "akhrot"}},
-		}},
-		{Key: "packaged", Label: "Packaged food", Subs: []Sub{
-			{Key: "biscuits", Label: "Biscuits and rusk", Words: []string{"biscuit", "cookie", "rusk", "toast", "cracker"}, Brands: []string{"parle", "britannia", "sunfeast", "oreo", "good day", "marie"}},
-			{Key: "snacks", Label: "Namkeen and chips", Words: []string{"namkeen", "chips", "bhujia", "mixture", "snack", "wafers"}, Brands: []string{"haldiram", "lays", "kurkure", "bingo", "balaji"}},
-			{Key: "noodles", Label: "Noodles and pasta", Words: []string{"noodles", "pasta", "vermicelli", "sevai", "macaroni"}, Brands: []string{"maggi", "yippee", "top ramen"}},
-			{Key: "breakfast", Label: "Breakfast and cereal", Words: []string{"cornflakes", "oats", "muesli", "cereal", "flakes"}, Brands: []string{"kelloggs", "quaker"}},
-			{Key: "sauces", Label: "Sauce, jam and pickle", Words: []string{"ketchup", "sauce", "jam", "pickle", "achar", "mayonnaise", "honey", "vinegar"}, Brands: []string{"kissan", "maggi sauce"}},
-			{Key: "sweets", Label: "Chocolate and sweets", Words: []string{"chocolate", "toffee", "candy", "sweets", "mithai"}, Brands: []string{"cadbury", "dairy milk", "kitkat", "5 star", "munch", "perk"}},
-		}},
-		{Key: "drinks", Label: "Beverages", Subs: []Sub{
-			{Key: "tea", Label: "Tea", Words: []string{"tea", "chai", "chaipatti", "चाय"}, Brands: []string{"tata tea", "red label", "taj mahal", "wagh bakri"}},
-			{Key: "coffee", Label: "Coffee", Words: []string{"coffee"}, Brands: []string{"nescafe", "bru"}},
-			{Key: "cold-drinks", Label: "Cold drinks", Words: []string{"cola", "soda", "cold drink", "soft drink"}, Brands: []string{"pepsi", "coca cola", "coke", "sprite", "thums up", "limca", "fanta", "mountain dew", "7up"}},
-			{Key: "juice", Label: "Juice", Words: []string{"juice", "nectar"}, Brands: []string{"frooti", "maaza", "tropicana", "paper boat"}},
-			{Key: "health-drinks", Label: "Health drinks", Words: []string{"health drink"}, Brands: []string{"horlicks", "bournvita", "boost", "complan", "protinex"}},
-			{Key: "water", Label: "Water", Words: []string{"water", "mineral"}, Brands: []string{"bisleri", "kinley", "aquafina"}},
-		}},
-		{Key: "dairy", Label: "Dairy, bread and eggs", Subs: []Sub{
-			{Key: "milk", Label: "Milk", Words: []string{"milk", "doodh", "दूध"}, Brands: []string{"amul taaza", "amul gold", "mother dairy"}},
-			{Key: "curd-paneer", Label: "Curd and paneer", Words: []string{"curd", "dahi", "paneer", "lassi", "chaas", "buttermilk", "malai"}},
-			{Key: "butter-cheese", Label: "Butter and cheese", Words: []string{"butter", "makhan", "cheese"}},
-			{Key: "bread-eggs", Label: "Bread and eggs", Words: []string{"bread", "pav", "bun", "egg", "eggs", "anda"}, Brands: []string{"harvest gold"}},
-		}},
-		{Key: "personal", Label: "Personal care", Subs: []Sub{
-			{Key: "soap", Label: "Soap and body wash", Words: []string{"soap", "body wash", "bodywash", "handwash", "hand wash"}, Brands: []string{"lifebuoy", "lux", "dettol", "santoor", "dove", "cinthol", "pears", "hamam"}},
-			{Key: "hair", Label: "Hair care", Words: []string{"shampoo", "conditioner", "hair oil", "hair"}, Brands: []string{"parachute", "clinic plus", "head shoulders", "dabur amla", "sunsilk", "bajaj almond"}},
-			{Key: "oral", Label: "Toothpaste and brush", Words: []string{"toothpaste", "toothbrush", "tooth", "manjan"}, Brands: []string{"colgate", "pepsodent", "close up", "closeup", "sensodyne", "dabur red"}},
-			{Key: "skin", Label: "Skin and face", Words: []string{"cream", "lotion", "face wash", "facewash", "talc", "moisturiser"}, Brands: []string{"ponds", "vaseline", "nivea", "boroplus"}},
-			{Key: "shaving", Label: "Shaving", Words: []string{"razor", "blade", "shaving"}, Brands: []string{"gillette"}},
-			{Key: "feminine", Label: "Sanitary pads", Words: []string{"pads", "sanitary", "napkin"}, Brands: []string{"whisper", "stayfree", "sofy"}},
-		}},
-		{Key: "household", Label: "Household", Subs: []Sub{
-			{Key: "detergent", Label: "Detergent", Words: []string{"detergent", "washing powder", "washing"}, Brands: []string{"surf excel", "surf", "ariel", "tide", "rin", "wheel", "nirma", "ghadi"}},
-			{Key: "dishwash", Label: "Dishwash", Words: []string{"dishwash", "dish wash", "utensil", "scrubber"}, Brands: []string{"vim", "pril", "exo"}},
-			{Key: "cleaners", Label: "Floor and toilet cleaners", Words: []string{"phenyl", "cleaner", "floor", "toilet", "disinfectant"}, Brands: []string{"harpic", "lizol", "colin", "domex"}},
-			{Key: "daily", Label: "Pooja and daily needs", Words: []string{"agarbatti", "dhoop", "camphor", "kapur", "kapoor", "matchbox", "matches", "candle", "battery", "bulb", "mosquito", "coil"}, Brands: []string{"good knight", "all out", "mortein", "cycle", "eveready"}},
-		}},
-		{Key: "baby", Label: "Baby care", Subs: []Sub{
-			{Key: "diapers", Label: "Diapers and wipes", Words: []string{"diaper", "diapers", "wipes", "pants"}, Brands: []string{"pampers", "huggies", "mamypoko"}},
-			{Key: "baby-food", Label: "Baby food", Words: []string{"baby food"}, Brands: []string{"cerelac", "lactogen", "nan pro"}},
-		}},
-		{Key: "other", Label: "Other", Subs: nil},
-	}
+// MaxCategories bounds the list the owner manages.
+const MaxCategories = 300
+
+// Category errors.
+var (
+	ErrCategoryUnknown   = errors.New("catalog: unknown category")
+	ErrCategoryDuplicate = errors.New("catalog: a category with this name already exists here")
+	ErrTooManyCategories = errors.New("catalog: too many categories")
+)
+
+// Category is one of the owner's categories. Parent is zero for a top one.
+type Category struct {
+	ID        ids.CategoryID
+	StoreID   ids.StoreID
+	Parent    ids.CategoryID
+	Name      string
+	NameMr    string
+	Active    bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	UpdatedBy ids.PersonID
 }
 
-// Place is where a stored category puts a product: its group and
-// subcategory keys, or Unsorted.
+// CategoryChange is one category write and its outbox operation.
+type CategoryChange struct {
+	Category Category
+	Op       ids.OpID
+	Device   ids.DeviceID
+}
+
+// Node is an active category with its subcategories, in name order.
+type Node struct {
+	Category
+	Subs []Category
+}
+
+// Place is where a product sits: the IDs of its category and, usually, a
+// subcategory. Group is Unsorted for a product without one.
 type Place struct {
 	Group string
 	Sub   string
 }
 
-// Key returns the stored form: "staples/rice", "staples" or "".
+// Key is how a place is stored: the deepest ID, or "" when not sorted.
 func (p Place) Key() string {
 	switch {
-	case p.Group == "" || p.Group == Unsorted:
+	case p.Sub != "":
+		return p.Sub
+	case p.Group == Unsorted:
 		return ""
-	case p.Sub == "":
-		return p.Group
-	default:
-		return p.Group + "/" + p.Sub
 	}
+	return p.Group
 }
 
-// Shelves reads stored categories and names them. Build one with
-// NewShelves and reuse it for a whole list or import.
-type Shelves struct {
-	groups []Group
-	byText map[string]Place // lower-case key or label → place
+// Tree is an immutable view of the categories.
+type Tree struct {
+	all    map[ids.CategoryID]Category // every category, deleted ones too
+	nodes  []Node
+	byID   map[string]Place
+	byText map[string]Place // lower-case name or "category>sub" → place
 	label  map[string]string
 }
 
-// NewShelves returns a Shelves over the built-in categories.
-func NewShelves() *Shelves {
-	s := &Shelves{groups: Groups(), byText: map[string]Place{}, label: map[string]string{}}
-	for _, g := range s.groups {
-		gp := Place{Group: g.Key}
-		s.byText[g.Key], s.byText[strings.ToLower(g.Label)] = gp, gp
-		s.label[g.Key] = g.Label
-		for _, sub := range g.Subs {
-			p := Place{Group: g.Key, Sub: sub.Key}
-			s.byText[g.Key+"/"+sub.Key] = p
-			s.byText[strings.ToLower(g.Label+" > "+sub.Label)] = p
-			for _, alone := range []string{strings.ToLower(sub.Label), sub.Key} {
-				if _, taken := s.byText[alone]; !taken {
-					s.byText[alone] = p
+// NewTree arranges categories. Deleted ones, and subcategories of deleted
+// ones, are left out of everything but the lookup by ID in Category.
+func NewTree(categories []Category) *Tree {
+	t := &Tree{
+		all:  make(map[ids.CategoryID]Category, len(categories)),
+		byID: map[string]Place{}, byText: map[string]Place{}, label: map[string]string{},
+	}
+	for i := range categories {
+		t.all[categories[i].ID] = categories[i]
+	}
+	sorted := slices.Clone(categories)
+	slices.SortFunc(sorted, func(a, b Category) int {
+		if n := strings.Compare(keyPart(a.Name), keyPart(b.Name)); n != 0 {
+			return n
+		}
+		return strings.Compare(a.ID.String(), b.ID.String())
+	})
+	for i := range sorted {
+		if c := &sorted[i]; c.Active && c.Parent.IsZero() {
+			t.addNode(c, sorted)
+		}
+	}
+	// A subcategory can be typed on its own, unless a category or an
+	// earlier subcategory already has that name.
+	for _, n := range t.nodes {
+		for i := range n.Subs {
+			t.addText(Place{Group: n.ID.String(), Sub: n.Subs[i].ID.String()}, n.Subs[i].Name, n.Subs[i].NameMr)
+		}
+	}
+	return t
+}
+
+func (t *Tree) addNode(c *Category, sorted []Category) {
+	n := Node{Category: *c}
+	top := Place{Group: c.ID.String()}
+	t.byID[top.Group] = top
+	t.label[top.Group] = c.Name
+	t.addText(top, c.Name, c.NameMr)
+	for i := range sorted {
+		s := &sorted[i]
+		if !s.Active || s.Parent != c.ID {
+			continue
+		}
+		n.Subs = append(n.Subs, *s)
+		p := Place{Group: top.Group, Sub: s.ID.String()}
+		t.byID[p.Sub] = p
+		t.label[p.Sub] = s.Name
+		for _, g := range []string{c.Name, c.NameMr} {
+			for _, name := range []string{s.Name, s.NameMr} {
+				if g != "" && name != "" {
+					t.byText[textKey(g+">"+name)] = p
 				}
 			}
-			s.label[g.Key+"/"+sub.Key] = sub.Label
 		}
 	}
-	return s
+	t.nodes = append(t.nodes, n)
 }
 
-// Groups returns the categories this Shelves knows, in shelf order.
-func (s *Shelves) Groups() []Group { return s.groups }
+func (t *Tree) addText(p Place, names ...string) {
+	for _, name := range names {
+		if k := textKey(name); k != "" {
+			if _, taken := t.byText[k]; !taken {
+				t.byText[k] = p
+			}
+		}
+	}
+}
 
-// Find reads a stored or typed category: a key ("staples/rice"), a label
-// ("Rice and poha", "Staples"), or "Staples > Rice and poha" (› works
-// too). ok is false for text it does not know; "" is Unsorted.
-func (s *Shelves) Find(text string) (Place, bool) {
-	t := strings.ToLower(strings.TrimSpace(text))
-	if t == "" {
+// textKey folds a typed category, "Staples › Rice" or "staples/rice".
+func textKey(s string) string {
+	s = strings.NewReplacer("›", ">", "»", ">", "/", ">").Replace(s)
+	parts := strings.Split(s, ">")
+	for i := range parts {
+		parts[i] = keyPart(parts[i])
+	}
+	return strings.Join(parts, ">")
+}
+
+// Nodes returns the active categories in name order.
+func (t *Tree) Nodes() []Node { return t.nodes }
+
+// Find reads a stored ID or a typed name. ok is false for text it does not
+// know; "" is Unsorted.
+func (t *Tree) Find(text string) (Place, bool) {
+	text = strings.TrimSpace(text)
+	if text == "" {
 		return Place{Group: Unsorted}, true
 	}
-	t = strings.Join(strings.Fields(strings.NewReplacer("›", ">", "»", ">", "/", ">").Replace(t)), " ")
-	t = strings.ReplaceAll(strings.ReplaceAll(t, " >", ">"), "> ", ">")
-	if p, ok := s.byText[t]; ok {
+	if p, ok := t.byID[text]; ok {
 		return p, true
 	}
-	if g, sub, cut := strings.Cut(t, ">"); cut {
-		if p, ok := s.byText[g+"/"+sub]; ok {
-			return p, true
-		}
-		if p, ok := s.byText[strings.ReplaceAll(t, ">", " > ")]; ok {
-			return p, true
-		}
-	}
-	return Place{}, false
+	p, ok := t.byText[textKey(text)]
+	return p, ok
 }
 
-// Of returns where a product sits. A category this app never wrote (free
-// text from before shelves, or a CSV) puts it where its name suggests, or
-// on Other: the owner did sort it, so it is not shown as unsorted.
-func (s *Shelves) Of(p *Product) Place {
-	if pl, ok := s.Find(p.Category); ok {
+// Of returns where a product sits.
+func (t *Tree) Of(p *Product) Place {
+	if pl, ok := t.byID[p.Category]; ok {
 		return pl
 	}
-	if pl := s.Suggest(p.Name, p.Brand, p.Aliases); pl.Group != Unsorted {
-		return pl
-	}
-	return Place{Group: "other"}
+	return Place{Group: Unsorted}
 }
 
-// Label names a place: "Staples › Rice and poha", "Staples" or "".
-func (s *Shelves) Label(p Place) string {
-	if p.Group == Unsorted || p.Group == "" {
-		return ""
-	}
-	g := s.label[p.Group]
+// Label names a place: "Staples › Rice", "Staples" or "".
+func (t *Tree) Label(p Place) string {
+	g := t.label[p.Group]
 	if p.Sub == "" {
 		return g
 	}
-	return g + " › " + s.label[p.Group+"/"+p.Sub]
+	return g + " › " + t.label[p.Sub]
 }
 
-// SubLabel names only the subcategory, or the group when there is none.
-func (s *Shelves) SubLabel(p Place) string {
+// SubLabel is the shortest name of a place, for a list row.
+func (t *Tree) SubLabel(p Place) string {
 	if p.Sub != "" {
-		return s.label[p.Group+"/"+p.Sub]
+		return t.label[p.Sub]
 	}
-	return s.label[p.Group]
+	return t.label[p.Group]
 }
 
-// Suggest guesses the shelf for a product from its name, brand and local
-// names, for the owner to confirm (PRD F1). It returns Unsorted when
-// nothing matches. Words in the name count most, then local names, then
-// the brand; ties go to the earlier shelf.
-func (s *Shelves) Suggest(name, brand string, aliases []string) Place {
-	type source struct {
-		words  []string
-		weight int
-	}
-	srcs := []source{{tokens(normalize(name), nil), 3}, {tokens(normalize(brand), nil), 1}}
-	for _, a := range aliases {
-		srcs = append(srcs, source{tokens(normalize(a), nil), 2})
-	}
-	best, bestScore := Place{Group: Unsorted}, 0
-	for _, g := range s.groups {
-		for _, sub := range g.Subs {
-			score := 0
-			for _, src := range srcs {
-				score += src.weight * (wordWeight*matches(src.words, sub.Words) + brandWeight*matches(src.words, sub.Brands))
-			}
-			if score > bestScore {
-				best, bestScore = Place{Group: g.Key, Sub: sub.Key}, score
-			}
-		}
-	}
-	return best
+// Tree returns the owner's categories as they are now.
+func (c *Catalog) Tree() *Tree { return c.tree.Load() }
+
+// CategoryInput is a category as the owner types it. Parent is used only
+// for a new category: a category is not moved.
+type CategoryInput struct {
+	Parent ids.CategoryID
+	Name   string
+	NameMr string
 }
 
-// How much a matching word and a matching brand count in Suggest.
-const (
-	wordWeight  = 2
-	brandWeight = 3
-)
-
-// matches counts the keywords found in words. A keyword of two or more
-// words must appear in order; a single keyword of 4+ letters also matches
-// the start of a longer word ("biscuit" in "biscuits").
-func matches(words, keywords []string) int {
-	n := 0
-	for _, k := range keywords {
-		if containsPhrase(words, strings.Fields(k)) {
-			n++
-		}
+// SaveCategory adds a category (id is zero) or renames one. Owner only.
+func (c *Catalog) SaveCategory(ctx context.Context, actor auth.Actor, id ids.CategoryID, in CategoryInput) (Category, error) {
+	if err := actor.RequireOwner(); err != nil {
+		return Category{}, err
 	}
-	return n
+	var errs FieldErrors
+	name, err := cleanText(in.Name, MaxCategoryRunes, true)
+	errs.Add(FieldName, err)
+	nameMr, err := cleanText(in.NameMr, MaxCategoryRunes, false)
+	errs.Add(FieldNameMr, err)
+	if len(errs) > 0 {
+		return Category{}, errs
+	}
+	c.write.Lock()
+	defer c.write.Unlock()
+	t := c.tree.Load()
+	now := c.cfg.Now().UTC()
+	cat, err := c.categoryToSave(t, id, in.Parent, now)
+	if err != nil {
+		return Category{}, err
+	}
+	if t.nameTaken(cat.ID, cat.Parent, name) {
+		return Category{}, FieldErrors{{Field: FieldName, Err: ErrCategoryDuplicate}}
+	}
+	if !id.IsZero() && cat.Name == name && cat.NameMr == nameMr {
+		return cat, nil
+	}
+	cat.Name, cat.NameMr, cat.UpdatedAt, cat.UpdatedBy = name, nameMr, now, actor.Person
+	if err := c.commitCategories(ctx, t, []Category{cat}); err != nil {
+		return Category{}, err
+	}
+	return cat, nil
 }
 
-func containsPhrase(words, phrase []string) bool {
-	if len(phrase) == 0 || len(phrase) > len(words) {
-		return false
-	}
-	for i := 0; i+len(phrase) <= len(words); i++ {
-		ok := true
-		for j, p := range phrase {
-			w := words[i+j]
-			if w != p && (len(phrase) > 1 || len([]rune(p)) < 4 || !strings.HasPrefix(w, p)) {
-				ok = false
-				break
-			}
+func (c *Catalog) categoryToSave(t *Tree, id, parent ids.CategoryID, now time.Time) (Category, error) {
+	if !id.IsZero() {
+		if _, ok := t.byID[id.String()]; !ok {
+			return Category{}, ErrNotFound
 		}
-		if ok {
+		return t.all[id], nil
+	}
+	if !parent.IsZero() {
+		if p, ok := t.byID[parent.String()]; !ok || p.Sub != "" {
+			return Category{}, ErrNotFound
+		}
+	}
+	if len(t.byID) >= MaxCategories {
+		return Category{}, ErrTooManyCategories
+	}
+	nid, err := newID[ids.CategoryID](c.cfg.NewID)
+	if err != nil {
+		return Category{}, err
+	}
+	return Category{ID: nid, StoreID: c.cfg.Store, Parent: parent, Active: true, CreatedAt: now}, nil
+}
+
+// nameTaken reports whether another category beside this one has the name.
+func (t *Tree) nameTaken(self, parent ids.CategoryID, name string) bool {
+	k := keyPart(name)
+	for id, other := range t.all {
+		if id != self && other.Active && other.Parent == parent && keyPart(other.Name) == k {
 			return true
 		}
 	}
 	return false
+}
+
+// DeleteCategory removes a category and its subcategories. Their products
+// stay, not sorted. Owner only.
+func (c *Catalog) DeleteCategory(ctx context.Context, actor auth.Actor, id ids.CategoryID) error {
+	if err := actor.RequireOwner(); err != nil {
+		return err
+	}
+	c.write.Lock()
+	defer c.write.Unlock()
+	t := c.tree.Load()
+	if _, ok := t.byID[id.String()]; !ok {
+		return ErrNotFound
+	}
+	now := c.cfg.Now().UTC()
+	var gone []Category
+	for cid, cat := range t.all {
+		if cat.Active && (cid == id || cat.Parent == id) {
+			cat.Active, cat.UpdatedAt, cat.UpdatedBy = false, now, actor.Person
+			gone = append(gone, cat)
+		}
+	}
+	// Subcategories first, so no other device sees one without its parent.
+	slices.SortFunc(gone, func(a, b Category) int {
+		switch {
+		case a.ID == id:
+			return 1
+		case b.ID == id:
+			return -1
+		}
+		return strings.Compare(a.ID.String(), b.ID.String())
+	})
+	return c.commitCategories(ctx, t, gone)
+}
+
+// commitCategories saves and swaps in the new tree. The caller holds
+// c.write.
+func (c *Catalog) commitCategories(ctx context.Context, t *Tree, cats []Category) error {
+	changes := make([]CategoryChange, len(cats))
+	for i := range cats {
+		op, err := newID[ids.OpID](c.cfg.NewID)
+		if err != nil {
+			return err
+		}
+		changes[i] = CategoryChange{Category: cats[i], Op: op, Device: c.cfg.Device}
+	}
+	if err := c.store.SaveCategories(ctx, changes); err != nil {
+		return fmt.Errorf("save %d categories: %w", len(changes), err)
+	}
+	next := make(map[ids.CategoryID]Category, len(t.all)+len(cats))
+	for id, cat := range t.all {
+		next[id] = cat
+	}
+	for i := range cats {
+		next[cats[i].ID] = cats[i]
+	}
+	list := make([]Category, 0, len(next))
+	for _, cat := range next {
+		list = append(list, cat)
+	}
+	c.tree.Store(NewTree(list))
+	return nil
 }

@@ -17,10 +17,12 @@ const (
 	MaxNameRunes     = 80
 	MaxBrandRunes    = 40
 	MaxSizeRunes     = 20
-	MaxCategoryRunes = 40
-	MaxSupplierRunes = 60
-	MaxAliasRunes    = 40
-	MaxAliases       = 20
+	MaxCategoryRunes = 40 // one category name
+	// a CSV cell may name "Category > Subcategory"
+	maxCategoryTextRunes = 2*MaxCategoryRunes + 3
+	MaxSupplierRunes     = 60
+	MaxAliasRunes        = 40
+	MaxAliases           = 20
 )
 
 // Validation errors. Each is reported against a field in a FieldErrors.
@@ -56,6 +58,7 @@ type Product struct {
 	ID             ids.ProductID
 	StoreID        ids.StoreID
 	Name           string
+	NameMr         string // the name in Marathi, shown under Name
 	Brand          string
 	Size           string // free text: "1 kg", "500 ml", "pack of 6"
 	Category       string
@@ -105,6 +108,7 @@ func (p *Product) Stale(now time.Time, days int) bool {
 // sends, so it can show each error under its input.
 const (
 	FieldName     = "name"
+	FieldNameMr   = "nameMr"
 	FieldBrand    = "brand"
 	FieldSize     = "size"
 	FieldCategory = "category"
@@ -126,6 +130,7 @@ type FieldErrors = field.Errors
 // Prices are text so parsing and its errors stay in Go.
 type Input struct {
 	Name     string
+	NameMr   string
 	Brand    string
 	Size     string
 	Category string
@@ -139,6 +144,7 @@ type Input struct {
 
 // fields is the validated, parsed form of an Input.
 type fields struct {
+	nameMr                                string
 	name, brand, size, category, supplier string
 	aliases                               []string
 	selling, mrp, purchase                money.Paise
@@ -147,10 +153,10 @@ type fields struct {
 }
 
 // parse validates every field of in and returns all problems together.
-// The category becomes its key ("staples/rice"). strict (the owner's
-// form) refuses a category the shelves don't know; otherwise (a CSV row)
-// unknown or missing categories are suggested from the name.
-func (in *Input) parse(sh *Shelves, strict bool) (fields, error) {
+// The category becomes a category ID. Without a guess (the owner's form)
+// an unknown category is refused; with one (a CSV row) an unknown or
+// missing category is suggested from the products already sorted.
+func (in *Input) parse(t *Tree, guess *learner) (fields, error) {
 	var (
 		f    fields
 		errs FieldErrors
@@ -158,17 +164,19 @@ func (in *Input) parse(sh *Shelves, strict bool) (fields, error) {
 	)
 	f.name, err = cleanText(in.Name, MaxNameRunes, true)
 	errs.Add(FieldName, err)
+	f.nameMr, err = cleanText(in.NameMr, MaxNameRunes, false)
+	errs.Add(FieldNameMr, err)
 	f.brand, err = cleanText(in.Brand, MaxBrandRunes, false)
 	errs.Add(FieldBrand, err)
 	f.size, err = cleanText(in.Size, MaxSizeRunes, false)
 	errs.Add(FieldSize, err)
-	f.category, err = cleanText(in.Category, MaxCategoryRunes, false)
+	f.category, err = cleanText(in.Category, maxCategoryTextRunes, false)
 	errs.Add(FieldCategory, err)
 	f.supplier, err = cleanText(in.Supplier, MaxSupplierRunes, false)
 	errs.Add(FieldSupplier, err)
 	f.aliases, err = cleanAliases(in.Aliases)
 	errs.Add(FieldAliases, err)
-	f.placeCategory(sh, strict, &errs)
+	f.placeCategory(t, guess, &errs)
 	f.selling, err = parsePrice(in.Selling, true)
 	errs.Add(FieldSelling, err)
 	f.mrp, err = parsePrice(in.MRP, false)
@@ -186,23 +194,24 @@ func (in *Input) parse(sh *Shelves, strict bool) (fields, error) {
 	return f, nil
 }
 
-func (f *fields) placeCategory(sh *Shelves, strict bool, errs *FieldErrors) {
+func (f *fields) placeCategory(t *Tree, guess *learner, errs *FieldErrors) {
 	f.categoryGiven = f.category != ""
-	pl, ok := sh.Find(f.category)
-	switch {
-	case ok:
+	pl, ok := t.Find(f.category)
+	if guess == nil {
+		if !ok {
+			errs.Add(FieldCategory, ErrCategoryUnknown)
+			return
+		}
 		f.category = pl.Key()
-	case strict:
-		errs.Add(FieldCategory, ErrCategoryUnknown)
-	default:
-		f.category = ""
-	}
-	if strict {
 		return
 	}
-	// A CSV row names a whole shelf ("Staples") or nothing it knows: the
-	// name says which part of the shelf, if it agrees with the row.
-	if s := sh.Suggest(f.name, f.brand, f.aliases); f.category == "" || (pl.Sub == "" && s.Group == pl.Group) {
+	f.category = ""
+	if ok {
+		f.category = pl.Key()
+	}
+	// A CSV row names a whole category or nothing known: the products
+	// already sorted say which part of it, if they agree with the row.
+	if s := guess.suggest(f.name, f.brand, f.aliases); f.category == "" || (pl.Sub == "" && s.Group == pl.Group) {
 		f.category = s.Key()
 	}
 }
@@ -254,7 +263,7 @@ func parsePrice(s string, required bool) (money.Paise, error) {
 }
 
 func (f *fields) apply(p *Product) {
-	p.Name, p.Brand, p.Size = f.name, f.brand, f.size
+	p.Name, p.NameMr, p.Brand, p.Size = f.name, f.nameMr, f.brand, f.size
 	p.Category, p.Supplier = f.category, f.supplier
 	p.Aliases = f.aliases
 	p.Selling, p.MRP, p.Purchase = f.selling, f.mrp, f.purchase
@@ -263,7 +272,7 @@ func (f *fields) apply(p *Product) {
 
 // sameContent reports whether a and b differ in nothing the owner edits.
 func sameContent(a, b *Product) bool {
-	if a.Name != b.Name || a.Brand != b.Brand || a.Size != b.Size ||
+	if a.Name != b.Name || a.NameMr != b.NameMr || a.Brand != b.Brand || a.Size != b.Size ||
 		a.Category != b.Category || a.Supplier != b.Supplier ||
 		a.Selling != b.Selling || a.MRP != b.MRP || a.Purchase != b.Purchase ||
 		a.Active != b.Active || len(a.Aliases) != len(b.Aliases) {

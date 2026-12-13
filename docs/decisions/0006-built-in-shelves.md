@@ -1,6 +1,6 @@
 # 0006: Built-in shelves (categories and subcategories), suggested from the name
 
-Date: 2026-12-12 · Status: accepted
+Date: 2026-12-12 · Status: replaced by [0008](0008-owner-categories.md)
 
 ## Context
 

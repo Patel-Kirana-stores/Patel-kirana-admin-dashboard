@@ -27,12 +27,15 @@ export interface ListPage extends Omit<M.ListPage, 'rows' | 'groups' | 'subs'> {
   groups: ShelfCount[];
   subs: ShelfCount[];
 }
+/** Shelf is one of the owner's categories with its subcategories. */
 export interface Shelf {
   key: string;
   label: string;
+  labelMr: string;
+  count: number;
   subs: ShelfCount[];
 }
-/** UNSORTED is the shelf key Go uses for products without a category. */
+/** UNSORTED is the category key Go uses for products without a category. */
 export const UNSORTED = 'none';
 export interface StaleList {
   days: number;
@@ -49,7 +52,7 @@ export interface ImportPreview extends Omit<M.ImportPreview, 'rows' | 'ignoredCo
 
 /** emptyForm is a new product's starting values. */
 export function emptyForm(name = ''): ProductForm {
-  return { name, brand: '', size: '', category: '', supplier: '', aliases: [], selling: '', mrp: '', purchase: '', active: true };
+  return { name, nameMr: '', brand: '', size: '', category: '', supplier: '', aliases: [], selling: '', mrp: '', purchase: '', active: true };
 }
 
 function detail(d: M.ProductDetail): ProductDetail {
@@ -64,12 +67,26 @@ export function list(q: ListQuery): Promise<Result<ListPage>> {
   });
 }
 
-/** shelves returns the built-in categories and their subcategories. */
-export function shelves(): Promise<Result<Shelf[]>> {
-  return call(async () => ((await Catalog.Shelves()) ?? []).map((s) => ({ ...s, subs: s.subs ?? [] })));
+function shelfList(list: M.Shelf[] | null): Shelf[] {
+  return (list ?? []).map((s) => ({ ...s, subs: s.subs ?? [] }));
 }
 
-/** suggest guesses a product's shelf from its name, brand and local names. */
+/** shelves returns the owner's categories and their subcategories. */
+export function shelves(): Promise<Result<Shelf[]>> {
+  return call(async () => shelfList(await Catalog.Shelves()));
+}
+
+/** saveCategory adds (id '', under parent when given) or renames a category. */
+export function saveCategory(id: string, parent: string, name: string, nameMr: string): Promise<Result<Shelf[]>> {
+  return call(async () => shelfList(await Catalog.SaveCategory(id, parent, name, nameMr)));
+}
+
+/** deleteCategory removes a category; its products stay, not sorted. */
+export function deleteCategory(id: string): Promise<Result<Shelf[]>> {
+  return call(async () => shelfList(await Catalog.DeleteCategory(id)));
+}
+
+/** suggest guesses a product's category from the products already sorted. */
 export function suggest(name: string, brand: string, aliases: string[]): Promise<Result<Placement>> {
   return call(() => Catalog.Suggest(name, brand, aliases));
 }

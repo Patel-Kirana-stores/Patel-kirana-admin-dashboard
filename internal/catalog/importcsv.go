@@ -83,6 +83,7 @@ type Preview struct {
 // field it fills.
 var columns = map[string]string{
 	"name": FieldName, "product": FieldName, "productname": FieldName, "item": FieldName, "itemname": FieldName,
+	"namemr": FieldNameMr, "marathiname": FieldNameMr, "marathi": FieldNameMr, "नाव": FieldNameMr,
 	"brand": FieldBrand,
 	"size":  FieldSize, "pack": FieldSize, "packsize": FieldSize, "weight": FieldSize,
 	"selling": FieldSelling, "sellingprice": FieldSelling, "price": FieldSelling, "rate": FieldSelling,
@@ -109,7 +110,7 @@ type planned struct {
 // PreviewImport parses a CSV file and reports, row by row, what Import
 // would do. It saves nothing.
 func (c *Catalog) PreviewImport(text string) (Preview, error) {
-	pv, _, err := plan(text, c.index.Load())
+	pv, _, err := plan(text, c.index.Load(), c.tree.Load())
 	return pv, err
 }
 
@@ -129,7 +130,7 @@ func (c *Catalog) Import(ctx context.Context, actor auth.Actor, text string) (Im
 	c.write.Lock()
 	defer c.write.Unlock()
 	ix := c.index.Load()
-	pv, rows, err := plan(text, ix)
+	pv, rows, err := plan(text, ix, c.tree.Load())
 	if err != nil {
 		return ImportResult{}, err
 	}
@@ -164,7 +165,7 @@ func (c *Catalog) Import(ctx context.Context, actor auth.Actor, text string) (Im
 }
 
 // plan parses the file and works out each row's outcome against ix.
-func plan(text string, ix *Index) (Preview, []planned, error) {
+func plan(text string, ix *Index, tree *Tree) (Preview, []planned, error) {
 	if len(text) > MaxImportBytes {
 		return Preview{}, nil, &ImportError{Code: ImportTooLarge}
 	}
@@ -185,7 +186,7 @@ func plan(text string, ix *Index) (Preview, []planned, error) {
 	pv := Preview{IgnoredColumns: ignored}
 	var rows []planned
 	seen := map[string]int{} // key → line
-	sh := NewShelves()
+	guess := newLearner(tree, ix.products)
 	for {
 		rec, err := r.Read()
 		if errors.Is(err, io.EOF) {
@@ -198,7 +199,7 @@ func plan(text string, ix *Index) (Preview, []planned, error) {
 			return Preview{}, nil, &ImportError{Code: ImportTooManyRows}
 		}
 		line, _ := r.FieldPos(0)
-		p := planRow(line, rec, cols, ix, seen, sh)
+		p := planRow(line, rec, cols, ix, seen, guess)
 		pv.count(p.row.Status)
 		pv.Rows = append(pv.Rows, p.row)
 		rows = append(rows, p)
@@ -259,10 +260,10 @@ func mapHeader(header []string) ([]string, []string, error) {
 	return cols, ignored, nil
 }
 
-func planRow(line int, rec, cols []string, ix *Index, seen map[string]int, sh *Shelves) planned {
+func planRow(line int, rec, cols []string, ix *Index, seen map[string]int, guess *learner) planned {
 	in, has, activeErr := rowInput(rec, cols)
 	row := ImportRow{Line: line, Name: strings.TrimSpace(in.Name), Size: strings.TrimSpace(in.Size)}
-	f, err := in.parse(sh, false)
+	f, err := in.parse(guess.tree, guess)
 	var fe FieldErrors
 	if err != nil {
 		errors.As(err, &fe)
@@ -318,6 +319,8 @@ func rowInput(rec, cols []string) (Input, map[string]bool, error) {
 		switch f {
 		case FieldName:
 			in.Name = v
+		case FieldNameMr:
+			in.NameMr = v
 		case FieldBrand:
 			in.Brand = v
 		case FieldSize:
@@ -361,6 +364,9 @@ func mergeInto(old Product, f *fields, has map[string]bool) (Product, FieldError
 	p := old
 	cloneAliases(&p)
 	p.Selling = f.selling
+	if has[FieldNameMr] {
+		p.NameMr = f.nameMr
+	}
 	if has[FieldMRP] {
 		p.MRP = f.mrp
 	}

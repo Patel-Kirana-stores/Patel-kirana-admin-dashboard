@@ -93,6 +93,8 @@
   --avatar-size: 24px;
   --nav-item-height: 32px;
   --control-height: 32px;
+  /* a field's label and the gap under it, to line buttons up with inputs */
+  --label-offset: 20px;
   --search-height: 38px;
   --row-min-height: 40px;
   --target-min: 30px;

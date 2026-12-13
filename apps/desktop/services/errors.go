@@ -45,6 +45,7 @@ const (
 	RuleReverseReversal = "reverse_reversal"
 	RuleOpeningExists   = "opening_exists"
 	RuleSetupDone       = "setup_done"
+	RuleTooManyCategory = "too_many_categories"
 	RuleNeedsConfirm    = "needs_confirm" // an entry with warnings was not confirmed
 	RuleSimilarName     = "similar_name"  // a customer with a similar name exists
 )
@@ -164,6 +165,7 @@ var rules = []struct {
 	{ledger.ErrReverseReversal, RuleReverseReversal},
 	{ledger.ErrOpeningExists, RuleOpeningExists},
 	{auth.ErrSetupDone, RuleSetupDone},
+	{catalog.ErrTooManyCategories, RuleTooManyCategory},
 	{customers.ErrNeedsConfirm, RuleNeedsConfirm},
 	{customers.ErrSimilarName, RuleSimilarName},
 }
@@ -181,6 +183,8 @@ var fieldCodes = []struct {
 	{catalog.ErrDuplicate, "duplicate"},
 	{catalog.ErrDuplicateRow, "duplicate_row"},
 	{catalog.ErrActiveInvalid, "active_invalid"},
+	{catalog.ErrCategoryDuplicate, "category_duplicate"},
+	{catalog.ErrCategoryUnknown, "category_unknown"},
 	{money.ErrTooManyDecimals, "too_many_decimals"},
 	{money.ErrNegative, "negative"},
 	{money.ErrAboveEntryLimit, "above_limit"},

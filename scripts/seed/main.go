@@ -53,7 +53,11 @@ func run(ctx context.Context, dir string, khata bool, files []string) (err error
 	if err != nil {
 		return fmt.Errorf("catalogue: %w", err)
 	}
-	res, err := cat.Import(ctx, auth.Actor{Person: id.Owner, Role: auth.RoleOwner}, string(text))
+	owner := auth.Actor{Person: id.Owner, Role: auth.RoleOwner}
+	if err := seedCategories(ctx, cat, owner); err != nil {
+		return fmt.Errorf("categories: %w", err)
+	}
+	res, err := cat.Import(ctx, owner, string(text))
 	if err != nil {
 		return fmt.Errorf("import: %w", err)
 	}
@@ -62,4 +66,33 @@ func run(ctx context.Context, dir string, khata bool, files []string) (err error
 		return nil
 	}
 	return seedKhata(ctx, db, id)
+}
+
+// sampleCategories are the categories the sample products sit in.
+var sampleCategories = []struct {
+	name, mr string
+	subs     [][2]string
+}{
+	{"Grocery", "किराणा", [][2]string{{"Rice", "तांदूळ"}, {"Dal", "डाळ"}, {"Oil", "तेल"}, {"Salt and sugar", "मीठ आणि साखर"}}},
+	{"Snacks", "खाऊ", nil},
+	{"Household", "घरगुती", nil},
+}
+
+// seedCategories adds the sample categories to a shop that has none.
+func seedCategories(ctx context.Context, cat *catalog.Catalog, owner auth.Actor) error {
+	if len(cat.Tree().Nodes()) > 0 {
+		return nil
+	}
+	for _, c := range sampleCategories {
+		top, err := cat.SaveCategory(ctx, owner, ids.CategoryID{}, catalog.CategoryInput{Name: c.name, NameMr: c.mr})
+		if err != nil {
+			return err
+		}
+		for _, s := range c.subs {
+			if _, err := cat.SaveCategory(ctx, owner, ids.CategoryID{}, catalog.CategoryInput{Parent: top.ID, Name: s[0], NameMr: s[1]}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

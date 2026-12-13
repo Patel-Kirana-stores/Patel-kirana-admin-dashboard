@@ -130,7 +130,7 @@ func TestSave_Rejections(t *testing.T) {
 		{"duplicate of another product", owner, ids.ProductID{}, Input{Name: "tata salt", Brand: "TATA", Size: "1 kg", Selling: "1"}, ErrDuplicate, []string{FieldName}},
 		{"every field wrong at once", owner, ids.ProductID{}, Input{
 			Name: " ", Brand: strings.Repeat("b", 41), Size: "a\x00b", Selling: "1.234", MRP: "-5", Purchase: "0",
-			Category: strings.Repeat("c", 41), Supplier: "\x7f", Aliases: make([]string, 0),
+			Category: strings.Repeat("c", 90), Supplier: "\x7f", Aliases: make([]string, 0),
 		}, ErrRequired, []string{FieldName, FieldBrand, FieldSize, FieldCategory, FieldSupplier, FieldSelling, FieldMRP, FieldPurchase}},
 		{"selling above MRP", owner, ids.ProductID{}, Input{Name: "X", Selling: "60", MRP: "58"}, ErrMRPBelowSelling, []string{FieldSelling}},
 		{"selling missing", owner, ids.ProductID{}, Input{Name: "X"}, ErrRequired, []string{FieldSelling}},

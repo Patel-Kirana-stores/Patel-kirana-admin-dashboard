@@ -150,12 +150,40 @@ func TestCatalog_ListPagesByName(t *testing.T) {
 	}
 }
 
-func TestCatalog_ShelvesFilterAndChips(t *testing.T) {
+// addCategory adds a category as the owner and returns its ID.
+func addCategory(t *testing.T, f *fixture, parent, name, nameMr string) string {
+	t.Helper()
+	shelves, err := f.svc.SaveCategory(ctx, "", parent, name, nameMr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range shelves {
+		if parent == "" && g.Label == name {
+			return g.Key
+		}
+		for _, s := range g.Subs {
+			if g.Key == parent && s.Label == name {
+				return s.Key
+			}
+		}
+	}
+	t.Fatalf("%s not in %+v", name, shelves)
+	return ""
+}
+
+func TestCatalog_CategoriesFilterAndChips(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, auth.RoleOwner)
+	if got := f.svc.Shelves(); len(got) != 0 {
+		t.Fatalf("a new shop has no categories: %+v", got)
+	}
+	staples := addCategory(t, f, "", "Staples", "किराणा")
+	rice := addCategory(t, f, staples, "Rice", "तांदूळ")
+	dal := addCategory(t, f, staples, "Dal", "डाळ")
+	house := addCategory(t, f, "", "Household", "")
 	for _, p := range []struct{ name, cat string }{
-		{"India Gate Basmati", "staples/rice"}, {"Sona Masoori", "staples/rice"}, {"Toor Dal", "staples/dal"},
-		{"Surf Excel", "household/detergent"}, {"Loose item", ""},
+		{"India Gate Basmati", rice}, {"Sona Masoori", rice}, {"Toor Dal", dal},
+		{"Surf Excel", house}, {"Loose item", ""},
 	} {
 		form := saltForm()
 		form.Name, form.Category = p.name, p.cat
@@ -165,54 +193,102 @@ func TestCatalog_ShelvesFilterAndChips(t *testing.T) {
 	if err != nil || len(all.Subs) != 0 {
 		t.Fatal(err, all.Subs)
 	}
-	if want := []ShelfCount{{"staples", "Staples", 3}, {"household", "Household", 1}, {"none", "Not sorted", 1}}; !slices.Equal(all.Groups, want) {
+	want := []ShelfCount{{house, "Household", "", 1}, {staples, "Staples", "किराणा", 3}, {"none", "Not sorted", "", 1}}
+	if !slices.Equal(all.Groups, want) {
 		t.Fatalf("groups = %+v", all.Groups)
 	}
-	st, _ := f.svc.List(ctx, ListQuery{Group: "staples"})
-	if st.Total != 3 || st.All != 5 || !slices.Equal(st.Subs, []ShelfCount{{"rice", "Rice and poha", 2}, {"dal", "Dal and pulses", 1}}) {
+	st, _ := f.svc.List(ctx, ListQuery{Group: staples})
+	if st.Total != 3 || st.All != 5 || !slices.Equal(st.Subs, []ShelfCount{{dal, "Dal", "डाळ", 1}, {rice, "Rice", "तांदूळ", 2}}) {
 		t.Fatalf("staples = %+v subs %+v", st.Total, st.Subs)
 	}
-	rice, _ := f.svc.List(ctx, ListQuery{Group: "staples", Sub: "rice"})
-	if rice.Total != 2 || rice.Rows[0].Shelf != "Rice and poha" {
-		t.Fatalf("rice = %+v", rice.Rows)
+	if r, _ := f.svc.List(ctx, ListQuery{Group: staples, Sub: rice}); r.Total != 2 || r.Rows[0].Shelf != "Rice" {
+		t.Fatalf("rice = %+v", r.Rows)
 	}
-	// A chosen shelf stays as a chip even when the search finds nothing on it.
-	none, _ := f.svc.List(ctx, ListQuery{Text: "surf", Group: "staples", Sub: "dal"})
-	if none.Total != 0 || none.All != 1 || !slices.Contains(none.Groups, ShelfCount{"staples", "Staples", 0}) || !slices.Equal(none.Subs, []ShelfCount{{"dal", "Dal and pulses", 0}}) {
-		t.Fatalf("empty shelf = %+v / %+v", none.Groups, none.Subs)
+	// A chosen category stays as a chip even when the search finds nothing in it.
+	none, _ := f.svc.List(ctx, ListQuery{Text: "surf", Group: staples, Sub: dal})
+	if none.Total != 0 || none.All != 1 || !slices.Contains(none.Groups, ShelfCount{staples, "Staples", "किराणा", 0}) || !slices.Equal(none.Subs, []ShelfCount{{dal, "Dal", "डाळ", 0}}) {
+		t.Fatalf("empty category = %+v / %+v", none.Groups, none.Subs)
 	}
-	// A subcategory without its group is ignored.
-	if sub, _ := f.svc.List(ctx, ListQuery{Sub: "rice"}); sub.Total != 5 {
+	if sub, _ := f.svc.List(ctx, ListQuery{Sub: rice}); sub.Total != 5 {
 		t.Fatalf("sub alone = %d", sub.Total)
 	}
 	if u, _ := f.svc.List(ctx, ListQuery{Group: "none"}); u.Total != 1 || u.Rows[0].Shelf != "" {
 		t.Fatalf("not sorted = %+v", u.Rows)
 	}
+	if sh := f.svc.Shelves(); sh[1].Count != 3 || sh[1].Subs[1].Count != 2 {
+		t.Fatalf("counts = %+v", sh)
+	}
+
+	// Deleting a category leaves its products, not sorted.
+	after, err := f.svc.DeleteCategory(ctx, staples)
+	if err != nil || len(after) != 1 {
+		t.Fatal(err, after)
+	}
+	if u, _ := f.svc.List(ctx, ListQuery{Group: "none"}); u.Total != 4 || u.All != 5 {
+		t.Fatalf("after delete = %d of %d", u.Total, u.All)
+	}
 }
 
-func TestCatalog_ShelvesAndSuggest(t *testing.T) {
+func TestCatalog_SuggestAndMarathiName(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, auth.RoleOwner)
-	sh := f.svc.Shelves()
-	if len(sh) < 5 || sh[0].Key != "staples" || sh[0].Subs[0].Key == "" || sh[len(sh)-1].Key != "other" {
-		t.Fatalf("shelves = %+v", sh)
-	}
-	if got := f.svc.Suggest("Fortune Basmati Rice", "Fortune", nil); got != (Placement{Key: "staples/rice", Label: "Staples › Rice and poha"}) {
-		t.Fatalf("suggest = %+v", got)
-	}
-	if got := f.svc.Suggest("Something", "", nil); got != (Placement{}) {
-		t.Fatalf("no suggestion = %+v", got)
+	staples := addCategory(t, f, "", "Staples", "")
+	sugar := addCategory(t, f, staples, "Sugar and salt", "")
+	if got := f.svc.Suggest("Tata Salt Lite", "Tata", nil); got != (Placement{}) {
+		t.Fatalf("nothing sorted yet = %+v", got)
 	}
 	form := saltForm()
-	form.Category = "staples/sugar-salt"
+	form.Category, form.NameMr = sugar, "टाटा मीठ"
 	d, err := f.svc.Save(ctx, "", form)
-	if err != nil || d.Form.Category != "staples/sugar-salt" || d.Place.Label != "Staples › Sugar, salt and jaggery" || d.Row.Shelf != "Sugar, salt and jaggery" {
+	if err != nil || d.Form.Category != sugar || d.Place.Label != "Staples › Sugar and salt" || d.Row.Shelf != "Sugar and salt" || d.Row.NameMr != "टाटा मीठ" || d.Form.NameMr != "टाटा मीठ" {
 		t.Fatalf("saved = %+v, %v", d, err)
+	}
+	// What is sorted teaches where the next one goes.
+	if got := f.svc.Suggest("Annapurna Salt", "", nil); got != (Placement{Key: sugar, Group: staples, Label: "Staples › Sugar and salt"}) {
+		t.Fatalf("suggest = %+v", got)
+	}
+	if res, _ := f.svc.List(ctx, ListQuery{Text: "मीठ"}); len(res.Rows) != 1 {
+		t.Fatal("the Marathi name is searchable")
 	}
 	form.Category = "Groceries"
 	got := uiError(t, func() error { _, err := f.svc.Save(ctx, d.Row.ID, form); return err }())
-	if !strings.Contains(got, `"field":"category"`) {
+	if !strings.Contains(got, `"field":"category","code":"category_unknown"`) {
 		t.Fatalf("unknown category = %s", got)
+	}
+}
+
+func TestCatalog_CategoryErrors(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, auth.RoleOwner)
+	staples := addCategory(t, f, "", "Staples", "")
+	rice := addCategory(t, f, staples, "Rice", "")
+	for _, tc := range []struct{ name, id, parent, label, want string }{
+		{"blank", "", "", "  ", `"field":"name","code":"required"`},
+		{"too long", "", "", strings.Repeat("a", 41), `"field":"name","code":"too_long"`},
+		{"duplicate", "", "", " staples ", `"field":"name","code":"category_duplicate"`},
+		{"duplicate sub", "", staples, "rice", `"field":"name","code":"category_duplicate"`},
+		{"under a sub", "", rice, "Basmati", `"not_found"`},
+		{"bad parent", "", "x", "Basmati", `"not_found"`},
+		{"bad id", "x", "", "Basmati", `"not_found"`},
+		{"unknown id", testutil.ID[ids.CategoryID](99).String(), "", "Basmati", `"not_found"`},
+	} {
+		_, err := f.svc.SaveCategory(ctx, tc.id, tc.parent, tc.label, "")
+		if got := uiError(t, err); !strings.Contains(got, tc.want) {
+			t.Errorf("%s = %s, want %s", tc.name, got, tc.want)
+		}
+	}
+	// The same name may sit under another category, and renaming works.
+	house := addCategory(t, f, "", "Household", "")
+	addCategory(t, f, house, "Rice", "")
+	sh, err := f.svc.SaveCategory(ctx, staples, "", "Grocery", "किराणा")
+	if err != nil || sh[0].Label != "Grocery" || sh[0].LabelMr != "किराणा" || len(sh[0].Subs) != 1 {
+		t.Fatal(err, sh)
+	}
+	if _, err := f.svc.DeleteCategory(ctx, "x"); !strings.Contains(uiError(t, err), "not_found") {
+		t.Fatal("bad id")
+	}
+	if _, err := f.svc.DeleteCategory(ctx, testutil.ID[ids.CategoryID](99).String()); !strings.Contains(uiError(t, err), "not_found") {
+		t.Fatal("unknown id")
 	}
 }
 
@@ -249,9 +325,14 @@ func TestCatalog_HelperCannotChangeProducts(t *testing.T) {
 	f := newFixture(t, auth.RoleHelper)
 	salt := mustSaveAsOwner(t, f, saltForm())
 	calls := map[string]func() error{
-		"Save new":      func() error { _, err := f.svc.Save(ctx, "", saltForm()); return err },
-		"Save edit":     func() error { _, err := f.svc.Save(ctx, salt, saltForm()); return err },
-		"MarkChecked":   func() error { _, err := f.svc.MarkChecked(ctx, salt); return err },
+		"Save new":     func() error { _, err := f.svc.Save(ctx, "", saltForm()); return err },
+		"Save edit":    func() error { _, err := f.svc.Save(ctx, salt, saltForm()); return err },
+		"MarkChecked":  func() error { _, err := f.svc.MarkChecked(ctx, salt); return err },
+		"SaveCategory": func() error { _, err := f.svc.SaveCategory(ctx, "", "", "Staples", ""); return err },
+		"DeleteCategory": func() error {
+			_, err := f.svc.DeleteCategory(ctx, testutil.ID[ids.CategoryID](99).String())
+			return err
+		},
 		"SetStaleDays":  func() error { _, err := f.svc.SetStaleDays(ctx, 10); return err },
 		"PreviewImport": func() error { _, err := f.svc.PreviewImport(ctx, "name,price\nX,1\n"); return err },
 		"Import":        func() error { _, err := f.svc.Import(ctx, "name,price\nX,1\n"); return err },
@@ -393,7 +474,7 @@ func TestCatalog_ImportPreviewAndSave(t *testing.T) {
 	if err != nil || sum.Skipped != 1 {
 		t.Fatalf("Import = %+v, %v", sum, err)
 	}
-	if res, _ := f.svc.List(ctx, ListQuery{Text: "sugar"}); len(res.Rows) != 1 || res.Rows[0].Shelf != "Sugar, salt and jaggery" {
+	if res, _ := f.svc.List(ctx, ListQuery{Text: "sugar"}); len(res.Rows) != 1 || res.Rows[0].Shelf != "" {
 		t.Fatal("imported Sugar not found")
 	}
 	got := uiError(t, func() error { _, err := f.svc.PreviewImport(ctx, "brand,price\nX,1\n"); return err }())

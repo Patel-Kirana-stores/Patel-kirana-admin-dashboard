@@ -73,6 +73,45 @@ func (q *Queries) InsertPriceChange(ctx context.Context, arg InsertPriceChangePa
 	return err
 }
 
+const listCategories = `-- name: ListCategories :many
+SELECT id, store_id, parent_id, name, name_mr, active, created_at, updated_at, updated_by
+FROM categories
+WHERE store_id = ?
+`
+
+func (q *Queries) ListCategories(ctx context.Context, storeID string) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, listCategories, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Category{}
+	for rows.Next() {
+		var i Category
+		if err := rows.Scan(
+			&i.ID,
+			&i.StoreID,
+			&i.ParentID,
+			&i.Name,
+			&i.NameMr,
+			&i.Active,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.UpdatedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLookups = `-- name: ListLookups :many
 SELECT l.product_id, l.lookups
 FROM product_lookups l
@@ -160,7 +199,7 @@ func (q *Queries) ListPriceChanges(ctx context.Context, arg ListPriceChangesPara
 const listProducts = `-- name: ListProducts :many
 SELECT id, store_id, name, brand, size, category, supplier, aliases,
        selling_paise, mrp_paise, purchase_paise, active,
-       price_checked_at, created_at, updated_at, updated_by
+       price_checked_at, created_at, updated_at, updated_by, name_mr
 FROM products
 WHERE store_id = ?
 `
@@ -191,6 +230,7 @@ func (q *Queries) ListProducts(ctx context.Context, storeID string) ([]Product, 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.UpdatedBy,
+			&i.NameMr,
 		); err != nil {
 			return nil, err
 		}
@@ -231,12 +271,54 @@ func (q *Queries) SetStaleDays(ctx context.Context, staleDays int64) error {
 	return err
 }
 
+const upsertCategory = `-- name: UpsertCategory :execrows
+INSERT INTO categories (id, store_id, parent_id, name, name_mr, active, created_at, updated_at, updated_by)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET
+    name = excluded.name,
+    name_mr = excluded.name_mr,
+    active = excluded.active,
+    updated_at = excluded.updated_at,
+    updated_by = excluded.updated_by
+WHERE categories.store_id = excluded.store_id
+`
+
+type UpsertCategoryParams struct {
+	ID        string
+	StoreID   string
+	ParentID  sql.NullString
+	Name      string
+	NameMr    string
+	Active    int64
+	CreatedAt string
+	UpdatedAt string
+	UpdatedBy string
+}
+
+func (q *Queries) UpsertCategory(ctx context.Context, arg UpsertCategoryParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, upsertCategory,
+		arg.ID,
+		arg.StoreID,
+		arg.ParentID,
+		arg.Name,
+		arg.NameMr,
+		arg.Active,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+		arg.UpdatedBy,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const upsertProduct = `-- name: UpsertProduct :execrows
 INSERT INTO products (
     id, store_id, name, brand, size, category, supplier, aliases,
     selling_paise, mrp_paise, purchase_paise, active,
-    price_checked_at, created_at, updated_at, updated_by
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    price_checked_at, created_at, updated_at, updated_by, name_mr
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET
     name = excluded.name,
     brand = excluded.brand,
@@ -250,7 +332,8 @@ ON CONFLICT (id) DO UPDATE SET
     active = excluded.active,
     price_checked_at = excluded.price_checked_at,
     updated_at = excluded.updated_at,
-    updated_by = excluded.updated_by
+    updated_by = excluded.updated_by,
+    name_mr = excluded.name_mr
 WHERE products.store_id = excluded.store_id
 `
 
@@ -271,6 +354,7 @@ type UpsertProductParams struct {
 	CreatedAt      string
 	UpdatedAt      string
 	UpdatedBy      string
+	NameMr         string
 }
 
 func (q *Queries) UpsertProduct(ctx context.Context, arg UpsertProductParams) (int64, error) {
@@ -291,6 +375,7 @@ func (q *Queries) UpsertProduct(ctx context.Context, arg UpsertProductParams) (i
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.UpdatedBy,
+		arg.NameMr,
 	)
 	if err != nil {
 		return 0, err

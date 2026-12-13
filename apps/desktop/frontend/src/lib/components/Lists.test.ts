@@ -40,7 +40,7 @@ describe('ShelfChips', () => {
       label: 'Shelves',
       allLabel: 'All',
       allCount: 1240,
-      items: [{ key: 'staples', label: 'Staples', count: 64 }, { key: 'none', label: 'Not sorted', count: 3 }],
+      items: [{ key: 'staples', label: 'Staples', labelMr: '', count: 64 }, { key: 'none', label: 'Not sorted', labelMr: '', count: 3 }],
       selected: 'staples',
       onselect,
     });

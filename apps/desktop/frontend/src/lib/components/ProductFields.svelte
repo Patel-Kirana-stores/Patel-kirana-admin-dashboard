@@ -31,6 +31,7 @@
 
 <div class="fields">
   <TextField label={en.product.name} bind:value={ed.form.name} bind:input={nameInput} placeholder={en.product.namePlaceholder} error={err('name')} />
+  <TextField label={en.product.nameMr} bind:value={ed.form.nameMr} error={err('nameMr')} hint={en.product.nameMrHint} optional />
   <ShelfLine
     label={ed.placeLabel}
     source={ed.placeSource}

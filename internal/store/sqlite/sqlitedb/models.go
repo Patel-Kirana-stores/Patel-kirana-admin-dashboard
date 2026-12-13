@@ -17,6 +17,18 @@ type AuditLog struct {
 	Detail   string
 }
 
+type Category struct {
+	ID        string
+	StoreID   string
+	ParentID  sql.NullString
+	Name      string
+	NameMr    string
+	Active    int64
+	CreatedAt string
+	UpdatedAt string
+	UpdatedBy string
+}
+
 type Customer struct {
 	ID               string
 	StoreID          string
@@ -139,6 +151,7 @@ type Product struct {
 	CreatedAt      string
 	UpdatedAt      string
 	UpdatedBy      string
+	NameMr         string
 }
 
 type ProductLookup struct {

@@ -31,6 +31,8 @@ type Change struct {
 // Store is what the catalogue needs from local storage; store/sqlite
 // implements it.
 type Store interface {
+	Categories(ctx context.Context, store ids.StoreID) ([]Category, error)
+	SaveCategories(ctx context.Context, changes []CategoryChange) error
 	Products(ctx context.Context, store ids.StoreID) ([]Product, error)
 	Lookups(ctx context.Context, store ids.StoreID) (map[ids.ProductID]int64, error)
 	SaveProducts(ctx context.Context, changes []Change) error
@@ -59,7 +61,7 @@ type Catalog struct {
 	popMu sync.RWMutex
 	pop   map[ids.ProductID]int64 // lookups per product: "most searched"
 
-	shelves *Shelves // read-only after Open
+	tree atomic.Pointer[Tree] // the owner's categories, swapped on change
 }
 
 // Open loads every product and lookup count and builds the index.
@@ -71,11 +73,16 @@ func Open(ctx context.Context, store Store, cfg Config) (*Catalog, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load products: %w", err)
 	}
+	categories, err := store.Categories(ctx, cfg.Store)
+	if err != nil {
+		return nil, fmt.Errorf("load categories: %w", err)
+	}
 	pop, err := store.Lookups(ctx, cfg.Store)
 	if err != nil {
 		return nil, fmt.Errorf("load lookups: %w", err)
 	}
-	c := &Catalog{cfg: cfg, store: store, pop: pop, shelves: NewShelves()}
+	c := &Catalog{cfg: cfg, store: store, pop: pop}
+	c.tree.Store(NewTree(categories))
 	c.index.Store(NewIndex(products))
 	return c, nil
 }
@@ -170,12 +177,12 @@ func (c *Catalog) Save(ctx context.Context, actor auth.Actor, id ids.ProductID, 
 	if err := actor.RequireOwner(); err != nil {
 		return Product{}, err
 	}
-	f, err := in.parse(c.shelves, true)
+	c.write.Lock()
+	defer c.write.Unlock()
+	f, err := in.parse(c.tree.Load(), nil)
 	if err != nil {
 		return Product{}, err
 	}
-	c.write.Lock()
-	defer c.write.Unlock()
 	ix := c.index.Load()
 	now := c.cfg.Now().UTC()
 

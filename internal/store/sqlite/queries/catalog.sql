@@ -2,8 +2,8 @@
 INSERT INTO products (
     id, store_id, name, brand, size, category, supplier, aliases,
     selling_paise, mrp_paise, purchase_paise, active,
-    price_checked_at, created_at, updated_at, updated_by
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    price_checked_at, created_at, updated_at, updated_by, name_mr
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET
     name = excluded.name,
     brand = excluded.brand,
@@ -17,13 +17,14 @@ ON CONFLICT (id) DO UPDATE SET
     active = excluded.active,
     price_checked_at = excluded.price_checked_at,
     updated_at = excluded.updated_at,
-    updated_by = excluded.updated_by
+    updated_by = excluded.updated_by,
+    name_mr = excluded.name_mr
 WHERE products.store_id = excluded.store_id;
 
 -- name: ListProducts :many
 SELECT id, store_id, name, brand, size, category, supplier, aliases,
        selling_paise, mrp_paise, purchase_paise, active,
-       price_checked_at, created_at, updated_at, updated_by
+       price_checked_at, created_at, updated_at, updated_by, name_mr
 FROM products
 WHERE store_id = ?;
 
@@ -61,3 +62,19 @@ SELECT stale_days FROM local_settings WHERE id = 1;
 
 -- name: SetStaleDays :exec
 UPDATE local_settings SET stale_days = ? WHERE id = 1;
+
+-- name: UpsertCategory :execrows
+INSERT INTO categories (id, store_id, parent_id, name, name_mr, active, created_at, updated_at, updated_by)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET
+    name = excluded.name,
+    name_mr = excluded.name_mr,
+    active = excluded.active,
+    updated_at = excluded.updated_at,
+    updated_by = excluded.updated_by
+WHERE categories.store_id = excluded.store_id;
+
+-- name: ListCategories :many
+SELECT id, store_id, parent_id, name, name_mr, active, created_at, updated_at, updated_by
+FROM categories
+WHERE store_id = ?;

@@ -113,7 +113,7 @@ describe('PricesState', () => {
     expect(s.editing?.category).toBe('staples');
     s.sub = 'sugar-salt';
     s.addProduct();
-    expect(s.editing?.category).toBe('staples/sugar-salt');
+    expect(s.editing?.category).toBe('sugar-salt'); // the subcategory's own ID
     s.group = 'none';
     s.sub = '';
     s.addProduct();

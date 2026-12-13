@@ -11,13 +11,14 @@
     small?: boolean;
     /** a decorative icon before the label */
     icon?: IconName;
-    children: Snippet;
+    /** none for an icon-only button: give it an aria-label */
+    children?: Snippet;
   }
 
   let { variant = 'secondary', small = false, icon, type = 'button', children, ...rest }: Props = $props();
 </script>
 
-<button {type} class="btn {variant}" class:small {...rest}>{#if icon}<Icon name={icon} />{/if}{@render children()}</button>
+<button {type} class="btn {variant}" class:small {...rest}>{#if icon}<Icon name={icon} />{/if}{@render children?.()}</button>
 
 <style>
   .btn {

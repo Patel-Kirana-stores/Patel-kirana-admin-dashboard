@@ -86,7 +86,7 @@ describe('ProductEditor', () => {
   it('offers a shelf for a saved product without one, and does not change it unasked', async () => {
     const ed = new ProductEditor(vi.fn());
     api.product.mockResolvedValue({ ok: true, value: detail('p1') });
-    api.suggest.mockResolvedValue({ ok: true, value: { key: 'staples/sugar-salt', label: 'Staples › Sugar, salt and jaggery' } });
+    api.suggest.mockResolvedValue({ ok: true, value: { key: 'staples/sugar-salt', group: 'staples', label: 'Staples › Sugar, salt and jaggery' } });
     await ed.open('p1');
     ed.suggestOnChange('Tata Salt');
     await vi.waitFor(() => {
@@ -118,7 +118,7 @@ describe('ProductEditor', () => {
     api.suggest.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
     const pending = fresh.suggest();
     fresh.choose('other', 'Other');
-    answer({ ok: true, value: { key: 'staples/rice', label: 'Staples › Rice and poha' } });
+    answer({ ok: true, value: { key: 'staples/rice', group: 'staples', label: 'Staples › Rice and poha' } });
     await pending;
     expect(fresh.form.category).toBe('other');
     api.suggest.mockResolvedValue(fail('internal'));

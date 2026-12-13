@@ -7,6 +7,7 @@
   import { ProductEditor } from '../stores/editor.svelte';
   import { shelves } from '../stores/shelves.svelte';
   import Button from './Button.svelte';
+  import CategoryManager from './CategoryManager.svelte';
   import CategoryPicker from './CategoryPicker.svelte';
   import Icon from './Icon.svelte';
   import PriceHistory from './PriceHistory.svelte';
@@ -30,6 +31,7 @@
   });
   let nameInput: HTMLInputElement | undefined = $state();
   let picking = $state(false);
+  let managing = $state(false);
   let history = $state(false);
 
   onMount(() => {
@@ -40,7 +42,7 @@
   // Guess the shelf again whenever what identifies the product changes.
   // untrack: the effect follows these fields, not everything suggest reads.
   $effect(() => {
-    const identity = [ed.form.name, ed.form.brand, ...ed.form.aliases].join('\n');
+    const identity = [ed.form.name, ed.form.brand, ...ed.form.aliases, shelves.items.length].join('\n');
     untrack(() => {
       ed.suggestOnChange(identity);
     });
@@ -59,7 +61,7 @@
   }
 
   function onkeydown(e: KeyboardEvent): void {
-    if (dialogs.current || picking) return; // the open dialog owns its keys
+    if (dialogs.current || picking || managing) return; // the open dialog owns its keys
     if (e.key === 'Escape') {
       e.preventDefault();
       void close();
@@ -109,9 +111,27 @@
     shelves={shelves.items}
     current={ed.form.category}
     onpick={pick}
+    onmanage={() => {
+      picking = false;
+      managing = true;
+    }}
     onclose={() => {
       picking = false;
-      nameInput?.focus();
+      if (!managing) nameInput?.focus();
+    }}
+  />
+{/if}
+
+{#if managing}
+  <CategoryManager
+    {onchanged}
+    onclose={() => {
+      managing = false;
+      // A category the product was on may be gone.
+      if (ed.form.category && !shelves.items.some((g) => g.key === ed.form.category || g.subs.some((x) => x.key === ed.form.category))) {
+        ed.choose('', '');
+      }
+      picking = true;
     }}
   />
 {/if}

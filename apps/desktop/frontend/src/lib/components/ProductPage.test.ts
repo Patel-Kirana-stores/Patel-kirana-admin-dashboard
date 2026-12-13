@@ -5,9 +5,13 @@ import { toasts } from '../feedback/toasts.svelte';
 import { detail, fail } from '../test/fixtures';
 
 const SHELVES = [
-  { key: 'staples', label: 'Staples', subs: [{ key: 'rice', label: 'Rice and poha', count: 0 }, { key: 'dal', label: 'Dal and pulses', count: 0 }] },
-  { key: 'other', label: 'Other', subs: [] },
+  {
+    key: 'staples', label: 'Staples', labelMr: 'किराणा', count: 3,
+    subs: [{ key: 'rice', label: 'Rice and poha', labelMr: 'तांदूळ', count: 2 }, { key: 'dal', label: 'Dal and pulses', labelMr: '', count: 1 }],
+  },
+  { key: 'other', label: 'Other', labelMr: '', count: 0, subs: [] },
 ];
+const RICE = { key: 'rice', group: 'staples', label: 'Staples › Rice and poha' };
 const api = { product: vi.fn(), save: vi.fn(), markChecked: vi.fn(), suggest: vi.fn(), shelves: vi.fn() };
 vi.mock('../api/catalog', async (orig) => ({ ...(await orig<typeof import('../api/catalog')>()), ...api }));
 
@@ -20,7 +24,7 @@ beforeEach(() => {
   api.product.mockResolvedValue({ ok: true, value: detail('p1') });
   api.shelves.mockResolvedValue({ ok: true, value: SHELVES });
   api.suggest.mockImplementation((name: string) =>
-    Promise.resolve({ ok: true, value: /rice/i.test(name) ? { key: 'staples/rice', label: 'Staples › Rice and poha' } : { key: '', label: '' } }),
+    Promise.resolve({ ok: true, value: /rice/i.test(name) ? RICE : { key: '', group: '', label: '' } }),
   );
 });
 
@@ -54,13 +58,13 @@ describe('ProductPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Staples › Rice and poha')).toBeInTheDocument();
     });
-    expect(screen.getByText('Suggested from the name')).toBeInTheDocument();
+    expect(screen.getByText('Suggested from similar products')).toBeInTheDocument();
     api.save.mockResolvedValueOnce(fail('validation', { selling: 'required' }));
     await fireEvent.keyDown(window, { key: 's', ctrlKey: true });
     await waitFor(() => {
       expect(screen.getByText('Required.')).toBeInTheDocument();
     });
-    expect(api.save).toHaveBeenCalledWith('', expect.objectContaining({ category: 'staples/rice' }));
+    expect(api.save).toHaveBeenCalledWith('', expect.objectContaining({ category: 'rice' }));
     expect(onclose).not.toHaveBeenCalled();
     api.save.mockResolvedValueOnce({ ok: true, value: detail('p9', { name: 'India Gate Basmati Rice' }) });
     await fireEvent.click(screen.getByRole('button', { name: 'Save product' }));
@@ -76,17 +80,17 @@ describe('ProductPage', () => {
     await waitFor(() => {
       expect(name()).toHaveValue('Sona Masoori');
     });
-    await fireEvent.click(screen.getByRole('button', { name: 'Choose shelf' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Choose a shelf' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Choose category' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose a category' });
     expect(dialog).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole('button', { name: 'Staples' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Staples/ }));
     expect(screen.getByRole('dialog', { name: 'Where in Staples?' })).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole('button', { name: 'Rice and poha' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Rice and poha/ }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
     expect(screen.getByText('Staples › Rice and poha')).toBeInTheDocument();
-    expect(screen.queryByText('Suggested from the name')).toBeNull();
+    expect(screen.queryByText('Suggested from similar products')).toBeNull();
     await fireEvent.input(name(), { target: { value: 'Sona Masoori Dal' } });
     expect(screen.getByText('Staples › Rice and poha')).toBeInTheDocument();
   });

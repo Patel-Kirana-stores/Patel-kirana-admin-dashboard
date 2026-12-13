@@ -3,6 +3,7 @@
   import type { ProductRow } from '../api/catalog';
   import Button from '../components/Button.svelte';
   import Card from '../components/Card.svelte';
+  import CategoryManager from '../components/CategoryManager.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import ErrorBanner from '../components/ErrorBanner.svelte';
   import ImportDialog from '../components/ImportDialog.svelte';
@@ -17,12 +18,14 @@
   import { me } from '../stores/me.svelte';
   import { nav } from '../stores/nav.svelte';
   import { PricesState, type ListKey } from '../stores/prices.svelte';
+  import { shelves } from '../stores/shelves.svelte';
   import { shop } from '../stores/shop.svelte';
 
   const LIST_ID = 'price-results';
-  // The product page and its shelf picker are not on the first view: load them when opened (AGENTS.md §6.3).
+  // The product page and its category picker are not on the first view: load them when opened (AGENTS.md §6.3).
   const loadProductPage = () => import('../components/ProductPage.svelte');
   const s = new PricesState(() => me.isOwner);
+  let managing = $state(false);
 
   $effect(() => {
     void s.loadSummary();
@@ -64,6 +67,14 @@
   function ondays(days: number): void {
     void s.setStaleDays(days);
   }
+  function manageCategories(): void {
+    void shelves.load();
+    managing = true;
+  }
+  function categoriesChanged(): void {
+    void s.categoriesChanged(shelves.items);
+    void shop.load();
+  }
   function selectGroup(key: string): void {
     s.setGroup(key);
   }
@@ -95,6 +106,7 @@
     <PageHeader title={en.prices.title} subtitle={en.prices.subtitle}>
       {#snippet actions()}
         {#if me.isOwner}
+          <Button icon="tag" onclick={manageCategories}>{en.prices.categories}</Button>
           <Button icon="fileImport" onclick={() => (s.importing = true)}>{en.prices.importCsv}</Button>
           <Button variant="primary" icon="plus" onclick={() => { s.addProduct(); }}>{en.prices.addProduct}</Button>
         {/if}
@@ -149,6 +161,10 @@
       {/if}
     </Card>
   </div>
+{/if}
+
+{#if managing}
+  <CategoryManager onchanged={categoriesChanged} onclose={() => { managing = false; nav.focusSearch(); }} />
 {/if}
 
 {#if s.importing}

@@ -14,6 +14,7 @@ import (
 type ProductRow struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
+	NameMr      string `json:"nameMr"`
 	Brand       string `json:"brand"`
 	Size        string `json:"size"`
 	Price       string `json:"price"`
@@ -24,9 +25,9 @@ type ProductRow struct {
 	Shelf       string `json:"shelf"` // subcategory (or category) label; "" when not sorted
 }
 
-func rowOf(p *catalog.Product, sh *catalog.Shelves, now time.Time, staleDays int) ProductRow {
+func rowOf(p *catalog.Product, t *catalog.Tree, now time.Time, staleDays int) ProductRow {
 	r := ProductRow{
-		ID: p.ID.String(), Name: p.Name, Brand: p.Brand, Size: p.Size, Shelf: sh.SubLabel(sh.Of(p)),
+		ID: p.ID.String(), Name: p.Name, NameMr: p.NameMr, Brand: p.Brand, Size: p.Size, Shelf: t.SubLabel(t.Of(p)),
 		Price:       p.Selling.String(),
 		CheckedDays: max(0, int(now.Sub(p.PriceCheckedAt)/(24*time.Hour))),
 		Stale:       p.Stale(now, staleDays),
@@ -39,10 +40,11 @@ func rowOf(p *catalog.Product, sh *catalog.Shelves, now time.Time, staleDays int
 }
 
 // ProductForm is a product as the product page edits it. Prices are plain
-// text ("110.50"); Go parses and validates them. Category is a shelf key
-// ("staples/rice") or "" for not sorted.
+// text ("110.50"); Go parses and validates them. Category is a category ID
+// or "" for not sorted.
 type ProductForm struct {
 	Name     string   `json:"name"`
+	NameMr   string   `json:"nameMr"`
 	Brand    string   `json:"brand"`
 	Size     string   `json:"size"`
 	Category string   `json:"category"`
@@ -54,9 +56,9 @@ type ProductForm struct {
 	Active   bool     `json:"active"`
 }
 
-func formOf(p *catalog.Product, sh *catalog.Shelves) ProductForm {
+func formOf(p *catalog.Product, t *catalog.Tree) ProductForm {
 	return ProductForm{
-		Name: p.Name, Brand: p.Brand, Size: p.Size, Category: sh.Of(p).Key(), Supplier: p.Supplier,
+		Name: p.Name, NameMr: p.NameMr, Brand: p.Brand, Size: p.Size, Category: t.Of(p).Key(), Supplier: p.Supplier,
 		Aliases: append([]string{}, p.Aliases...),
 		Selling: plain(p.Selling), MRP: plain(p.MRP), Purchase: plain(p.Purchase),
 		Active: p.Active,
@@ -65,7 +67,7 @@ func formOf(p *catalog.Product, sh *catalog.Shelves) ProductForm {
 
 func (f *ProductForm) input() catalog.Input {
 	return catalog.Input{
-		Name: f.Name, Brand: f.Brand, Size: f.Size, Category: f.Category, Supplier: f.Supplier,
+		Name: f.Name, NameMr: f.NameMr, Brand: f.Brand, Size: f.Size, Category: f.Category, Supplier: f.Supplier,
 		Aliases: f.Aliases, Selling: f.Selling, MRP: f.MRP, Purchase: f.Purchase, Active: f.Active,
 	}
 }

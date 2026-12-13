@@ -16,6 +16,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * DeleteCategory removes a category and its subcategories; their products
+ * stay, not sorted. Owner only.
+ */
+export function DeleteCategory(id: string): $CancellablePromise<$models.Shelf[] | null> {
+    return $Call.ByID(2406914355, id);
+}
+
+/**
  * Import saves every valid row of a CSV file. Owner only.
  */
 export function Import(text: string): $CancellablePromise<$models.ImportSummary> {
@@ -68,6 +76,14 @@ export function Save(id: string, form: $models.ProductForm): $CancellablePromise
 }
 
 /**
+ * SaveCategory adds a category (id "", under parent when given) or renames
+ * one, and returns the new list. Owner only.
+ */
+export function SaveCategory(id: string, parent: string, name: string, nameMr: string): $CancellablePromise<$models.Shelf[] | null> {
+    return $Call.ByID(3878769069, id, parent, name, nameMr);
+}
+
+/**
  * SetStaleDays changes how many days make a price stale. Owner only.
  */
 export function SetStaleDays(days: number): $CancellablePromise<$models.StaleList> {
@@ -75,7 +91,7 @@ export function SetStaleDays(days: number): $CancellablePromise<$models.StaleLis
 }
 
 /**
- * Shelves returns the built-in categories in shelf order (ADR 0006).
+ * Shelves returns the owner's categories in name order (ADR 0008).
  */
 export function Shelves(): $CancellablePromise<$models.Shelf[] | null> {
     return $Call.ByID(419307692);
@@ -89,8 +105,8 @@ export function Stale(): $CancellablePromise<$models.StaleList> {
 }
 
 /**
- * Suggest guesses the shelf for a product being typed in, from its name,
- * brand and local names. The owner confirms or changes it.
+ * Suggest guesses the category for a product being typed in, from the
+ * products already sorted. The owner confirms or changes it.
  */
 export function Suggest(name: string, brand: string, aliases: string[] | null): $CancellablePromise<$models.Placement> {
     return $Call.ByID(4009028462, name, brand, aliases);
