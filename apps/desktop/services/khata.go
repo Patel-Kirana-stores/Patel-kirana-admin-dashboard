@@ -95,6 +95,44 @@ func (s *Khata) Overview(ctx context.Context, q CustomerQuery) (Overview, error)
 	return out, nil
 }
 
+// DayClose is one day's figures for closing the shop. ReceivedOther is
+// payments saved before cash or UPI was recorded ("" when there are none).
+type DayClose struct {
+	Date          string   `json:"date"` // start of the day, UTC RFC 3339
+	Back          int      `json:"back"` // days before today
+	Given         string   `json:"given"`
+	GivenCount    int      `json:"givenCount"`
+	Received      string   `json:"received"`
+	ReceivedCount int      `json:"receivedCount"`
+	Cash          string   `json:"cash"`
+	UPI           string   `json:"upi"`
+	ReceivedOther string   `json:"receivedOther"`
+	NewCustomers  []string `json:"newCustomers"`
+}
+
+// Day returns the figures for the day back days before today.
+func (s *Khata) Day(ctx context.Context, back int) (DayClose, error) {
+	if _, err := s.actor(); err != nil {
+		return DayClose{}, err
+	}
+	back = min(max(back, 0), customers.MaxDaysBack)
+	r, err := s.k.Day(ctx, kolkata, back)
+	if err != nil {
+		return DayClose{}, s.internal(ctx, "read the day's totals", err)
+	}
+	out := DayClose{
+		Date: r.Date.UTC().Format(time.RFC3339), Back: back,
+		Given: r.Given.String(), GivenCount: r.GivenEntries,
+		Received: r.Received.String(), ReceivedCount: r.ReceivedEntries,
+		Cash: r.ReceivedCash.String(), UPI: r.ReceivedUPI.String(),
+		NewCustomers: append([]string{}, r.NewCustomers...),
+	}
+	if other := r.Received - r.ReceivedCash - r.ReceivedUPI; other > 0 {
+		out.ReceivedOther = other.String()
+	}
+	return out, nil
+}
+
 // Pick is the F2 quick entry's customer type-ahead: active customers only.
 func (s *Khata) Pick(_ context.Context, text string) ([]CustomerRow, error) {
 	if _, err := s.actor(); err != nil {

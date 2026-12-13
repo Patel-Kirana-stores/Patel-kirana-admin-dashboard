@@ -24,6 +24,12 @@ export function formatWhen(iso: string, now: Date = new Date()): string {
   return year.format(t) === year.format(now) ? dayMonth.format(t) : dayMonthYear.format(t);
 }
 
+/** formatDay names a day in full: "13 Dec 2026". */
+export function formatDay(iso: string): string {
+  const t = new Date(iso);
+  return Number.isNaN(t.getTime()) ? '' : dayMonthYear.format(t);
+}
+
 /** checkedLabel is the "price checked" note on a result row. */
 export function checkedLabel(days: number, stale: boolean): string {
   if (stale) return en.prices.checkPrice(days);

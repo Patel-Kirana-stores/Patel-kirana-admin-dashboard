@@ -6,6 +6,7 @@
   import CustomerFinder from '../components/CustomerFinder.svelte';
   import CustomerList from '../components/CustomerList.svelte';
   import CustomerPane from '../components/CustomerPane.svelte';
+  import DayDialog from '../components/DayDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import OpeningDialog from '../components/OpeningDialog.svelte';
   import PageHeader from '../components/PageHeader.svelte';
@@ -20,7 +21,7 @@
   // DESIGN.md §6.4: one column, one step at a time. Type a name → the
   // customer's amount step → check → saved, back to the name box. The full
   // khata and the list of every customer are their own steps, not columns.
-  type Open = { kind: 'add'; name: string } | { kind: 'edit' } | { kind: 'opening' } | null;
+  type Open = { kind: 'add'; name: string } | { kind: 'edit' } | { kind: 'opening' } | { kind: 'day' } | null;
   let open = $state<Open>(null);
   let entryFocus = $state(0);
   let findFocus = $state(0);
@@ -80,6 +81,7 @@
 <div class="page">
   <PageHeader title={en.khata.title} subtitle={en.khata.subtitle}>
     {#snippet actions()}
+      <Button icon="notebook" onclick={() => { open = { kind: 'day' }; }}>{en.day.open}</Button>
       <Button icon="userPlus" onclick={() => { open = { kind: 'add', name: '' }; }}>{en.khata.addCustomer}</Button>
     {/snippet}
   </PageHeader>
@@ -126,7 +128,9 @@
   {/if}
 </div>
 
-{#if open?.kind === 'add'}
+{#if open?.kind === 'day'}
+  <DayDialog onclose={() => { open = null; findFocus += 1; }} />
+{:else if open?.kind === 'add'}
   <CustomerDialog
     name={open.name}
     onclose={() => { open = null; }}

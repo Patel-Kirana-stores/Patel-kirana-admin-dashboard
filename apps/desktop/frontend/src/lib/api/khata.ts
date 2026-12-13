@@ -72,6 +72,18 @@ export function overview(q: CustomerQuery): Promise<Result<Overview>> {
   });
 }
 
+export interface DayClose extends Omit<M.DayClose, 'newCustomers'> {
+  newCustomers: string[];
+}
+
+/** day returns the figures for the day `back` days before today. */
+export function day(back: number): Promise<Result<DayClose>> {
+  return call(async () => {
+    const d = await Khata.Day(back);
+    return { ...d, newCustomers: d.newCustomers ?? [] };
+  });
+}
+
 export function pick(text: string): Promise<Result<CustomerRow[]>> {
   return call(async () => (await Khata.Pick(text)) ?? []);
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -441,5 +442,21 @@ func TestKhata_SimilarNames(t *testing.T) {
 	}
 	if d, err := s.khata.AddCustomer(ctx, CustomerForm{Name: "Ramesh Kumar", Note: "Station road", ConfirmSimilar: true}); err != nil || d.Row.Note != "Station road" {
 		t.Fatalf("confirmed namesake = %+v %v", d.Row, err)
+	}
+}
+
+func TestKhata_DayClose(t *testing.T) {
+	t.Parallel()
+	s := newShop(t)
+	c := s.customer(t, "Ramesh Kumar")
+	s.give(t, c.Row.ID, "udhaar", "200")
+	s.give(t, c.Row.ID, "received", "50")
+	day, err := s.khata.Day(ctx, -1)
+	if err != nil || day.Back != 0 || day.Given != "₹200" || day.GivenCount != 1 || day.Received != "₹50" ||
+		day.Cash != "₹50" || day.UPI != "₹0" || day.ReceivedOther != "" || !slices.Equal(day.NewCustomers, []string{"Ramesh Kumar"}) || day.Date == "" {
+		t.Fatalf("day = %+v %v", day, err)
+	}
+	if day, _ = s.khata.Day(ctx, 1); day.Given != "₹0" || day.NewCustomers == nil || len(day.NewCustomers) != 0 {
+		t.Fatalf("yesterday = %+v", day)
 	}
 }

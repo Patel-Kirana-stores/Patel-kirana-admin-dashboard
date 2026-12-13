@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -174,13 +175,50 @@ func (k *Khata) Totals() Totals {
 // Today returns today's credit given and payments received, where today is
 // the calendar day in loc that contains now.
 func (k *Khata) Today(ctx context.Context, loc *time.Location) (DayTotals, error) {
+	r, err := k.Day(ctx, loc, 0)
+	return r.DayTotals, err
+}
+
+// DayReport is what the owner reads when closing the shop.
+type DayReport struct {
+	Date time.Time // midnight starting the day, in the asked location
+	DayTotals
+	NewCustomers []string // names, in the order they were added
+}
+
+// MaxDaysBack is how far back a day report goes.
+const MaxDaysBack = 366
+
+// Day reports the calendar day in loc that lies back days before now (0 is
+// today). back is kept within 0..MaxDaysBack.
+func (k *Khata) Day(ctx context.Context, loc *time.Location, back int) (DayReport, error) {
+	back = min(max(back, 0), MaxDaysBack)
 	now := k.cfg.Now().In(loc)
-	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
-	t, err := k.store.DayTotals(ctx, k.cfg.Store, from.UTC(), from.AddDate(0, 0, 1).UTC())
+	from := time.Date(now.Year(), now.Month(), now.Day()-back, 0, 0, 0, 0, loc)
+	to := from.AddDate(0, 0, 1)
+	t, err := k.store.DayTotals(ctx, k.cfg.Store, from.UTC(), to.UTC())
 	if err != nil {
-		return DayTotals{}, fmt.Errorf("day totals: %w", err)
+		return DayReport{}, fmt.Errorf("day totals: %w", err)
 	}
-	return t, nil
+	return DayReport{Date: from, DayTotals: t, NewCustomers: k.addedBetween(from, to)}, nil
+}
+
+// addedBetween names the customers added in [from, to).
+func (k *Khata) addedBetween(from, to time.Time) []string {
+	k.mu.RLock()
+	defer k.mu.RUnlock()
+	var added []*Row
+	for _, r := range k.rows {
+		if !r.CreatedAt.Before(from) && r.CreatedAt.Before(to) {
+			added = append(added, r)
+		}
+	}
+	slices.SortFunc(added, func(a, b *Row) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	names := make([]string, len(added))
+	for i, r := range added {
+		names[i] = r.Name
+	}
+	return names
 }
 
 // Line is one ledger entry as the customer screen shows it.

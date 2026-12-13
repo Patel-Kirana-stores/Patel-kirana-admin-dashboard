@@ -25,6 +25,7 @@ export type {
     CustomerForm,
     CustomerQuery,
     CustomerRow,
+    DayClose,
     EntryCheck,
     EntryForm,
     EntrySaved,

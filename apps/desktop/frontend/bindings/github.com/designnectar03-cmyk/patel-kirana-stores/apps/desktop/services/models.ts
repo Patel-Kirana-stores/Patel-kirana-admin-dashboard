@@ -154,6 +154,30 @@ export interface CustomerRow {
 }
 
 /**
+ * DayClose is one day's figures for closing the shop. ReceivedOther is
+ * payments saved before cash or UPI was recorded ("" when there are none).
+ */
+export interface DayClose {
+    /**
+     * start of the day, UTC RFC 3339
+     */
+    "date": string;
+
+    /**
+     * days before today
+     */
+    "back": number;
+    "given": string;
+    "givenCount": number;
+    "received": string;
+    "receivedCount": number;
+    "cash": string;
+    "upi": string;
+    "receivedOther": string;
+    "newCustomers": string[] | null;
+}
+
+/**
  * EntryCheck is an entry as Go read it, before saving: who, what, the
  * balance before and after, and the warnings to confirm.
  */

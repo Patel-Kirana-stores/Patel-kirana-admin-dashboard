@@ -214,6 +214,8 @@ The khata is used at the counter by people who may have little schooling, so it 
 - **Quick entry** (`F2` or the sidebar button, from any screen): a dialog with steps 1–3 (no "Add new customer"); saving closes it.
 - **Customer dialog** (add/edit): name, mobile (10 digits, `+91`/0 accepted, unique), note, credit limit (owner only). A name like an existing customer's ("Ramesh Kumar" / "ramesh kumar", or one letter apart in names of 8+ letters) lists them with **Open**; adding anyway needs "Add as a different customer" and a note to tell them apart. **Opening balance dialog** (owner): owes / paid in advance, amount, note; once per customer.
 
+**Day summary** (`DayDialog`, from the Khata header): a small dialog titled "Today, 13 Dec 2026" with Udhaar given (red) and Payments received (green) with their entry counts, Cash and UPI indented under received ("Not recorded" only for old payments), New customers with their names, and Earlier / Later day.
+
 ### 6.5 Reverse entry dialog
 A danger `ConfirmDialog` "Reverse entry": the entry (kind, amount, note), its date and the balance now; a required **Reason**. A refusal from Go shows in the dialog and keeps the reason. Confirm button "Reverse ₹110". Reversals are written to the security log.
 

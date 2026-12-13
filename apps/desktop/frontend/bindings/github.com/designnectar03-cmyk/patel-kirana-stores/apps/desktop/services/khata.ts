@@ -55,6 +55,13 @@ export function Customer(id: string, lines: number): $CancellablePromise<$models
 }
 
 /**
+ * Day returns the figures for the day back days before today.
+ */
+export function Day(back: number): $CancellablePromise<$models.DayClose> {
+    return $Call.ByID(3689149056, back);
+}
+
+/**
  * Overview lists customers and the day's numbers.
  */
 export function Overview(q: $models.CustomerQuery): $CancellablePromise<$models.Overview> {
