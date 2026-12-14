@@ -14,10 +14,10 @@ import (
 // the public half; the private half stays on the owner's release laptop.
 const releaseKey = "huSHB0eN7amZPnY0GU0yE+C4H4qslGqzqrZs+UD0JVY="
 
-// updateFeed is the https address of the signed feed file. Empty keeps
-// updates off; a release build sets it with
-// -ldflags "-X main.updateFeed=https://…/latest.json".
-var updateFeed = ""
+// updateFeed is the https address of the signed feed file: the GitHub
+// release feed in production builds, empty (updates off) otherwise. A
+// build can point elsewhere with -ldflags "-X main.updateFeed=https://…".
+var updateFeed = releaseFeed
 
 // updateSource returns where updates come from, or nil when this build
 // has no feed or isn't an installed exe.

@@ -24,10 +24,15 @@ for ed25519-verified updates).
   `scripts/release keygen` and lives only on the owner's laptop (and its
   backup), never in the repo or CI. The public key is compiled into the app
   (`apps/desktop/update.go`).
-- **Feed:** a release build gets the feed address with
-  `wails3 task build UPDATE_FEED=https://…/latest.json` (planned: the GitHub
-  repository's latest release). Without it, updates are off; dev and test
-  builds never look.
+- **Feed:** production builds look at
+  `https://github.com/Patel-Kirana-stores/Patel-kirana-admin-dashboard/releases/latest/download/latest.json`
+  (a public repository, so no login is needed). Dev and test builds never
+  look. `UPDATE_FEED=…` on the build points a build elsewhere.
+- **Releasing a version:** raise the version in `apps/desktop/main.go`,
+  `build/config.yml` and `build/windows/info.json` (a test keeps them
+  equal); `wails3 package`; then sign and publish:
+  `go run ./scripts/release sign -key <key file> -exe apps/desktop/bin/StoreManager.exe -version X.Y.Z -url https://github.com/Patel-Kirana-stores/Patel-kirana-admin-dashboard/releases/download/vX.Y.Z/StoreManager.exe -notes "…" -out latest.json`
+  and `gh release create vX.Y.Z apps/desktop/bin/StoreManager.exe apps/desktop/bin/StoreManager-amd64-installer.exe latest.json`.
 - **Checking:** two minutes after start, then daily (hourly after a
   failure). Only https, redirects only to https, feed ≤ 64 KB, exe ≤ 64 MB,
   strict JSON. A feed with a wrong signature, or a download whose size or
