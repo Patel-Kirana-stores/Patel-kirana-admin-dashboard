@@ -7,6 +7,7 @@ import * as Catalog from "./catalog.js";
 import * as Cloud from "./cloud.js";
 import * as Khata from "./khata.js";
 import * as Messages from "./messages.js";
+import * as Restore from "./restore.js";
 import * as Settings from "./settings.js";
 import * as Voice from "./voice.js";
 export {
@@ -16,6 +17,7 @@ export {
     Cloud,
     Khata,
     Messages,
+    Restore,
     Settings,
     Voice
 };
@@ -27,6 +29,7 @@ export type {
     AppInfo,
     AuditRow,
     BackupRow,
+    CloudShopView,
     CloudView,
     CustomerDetail,
     CustomerForm,
@@ -59,6 +62,8 @@ export type {
     ProductForm,
     ProductRow,
     RecoverForm,
+    RestoreResult,
+    RestoreState,
     ReverseForm,
     SettingsView,
     SetupForm,

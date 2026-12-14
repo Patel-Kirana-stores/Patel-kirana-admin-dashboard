@@ -50,6 +50,7 @@ func freshSchema(t *testing.T, url string) {
 // shop is a real laptop database with a little of everything in it.
 type shop struct {
 	db             *sqlite.DB
+	path           string
 	id             sqlite.Identity
 	khata          *customers.Khata
 	ramesh, sunita ids.CustomerID
@@ -58,7 +59,8 @@ type shop struct {
 func newShop(t *testing.T) *shop {
 	t.Helper()
 	ctx := context.Background()
-	db, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "shop.db"))
+	path := filepath.Join(t.TempDir(), "shop.db")
+	db, err := sqlite.Open(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +88,7 @@ func newShop(t *testing.T) *shop {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &shop{db: db, id: id, khata: k}
+	s := &shop{db: db, path: path, id: id, khata: k}
 	s.ramesh = must(k.Add(ctx, owner, customers.Input{Name: "Ramesh Kumar", Phone: "9000000101", Note: "Gali 3"}))(t).ID
 	s.sunita = must(k.Add(ctx, owner, customers.Input{Name: "Sunita Sharma"}))(t).ID
 	must(k.AddOpening(ctx, owner, s.ramesh, ledger.Increase, "640", "from the paper book"))(t)

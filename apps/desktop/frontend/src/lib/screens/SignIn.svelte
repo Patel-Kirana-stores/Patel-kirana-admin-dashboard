@@ -159,17 +159,6 @@
     font: var(--type-label);
   }
 
-  .link {
-    justify-self: start;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--primary);
-    font: inherit;
-    font-weight: var(--weight-medium);
-    text-decoration: underline;
-    cursor: pointer;
-  }
 
   .stays {
     color: var(--text-muted);

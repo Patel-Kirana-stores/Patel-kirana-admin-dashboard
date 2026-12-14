@@ -1,10 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en, fieldMessage } from '../i18n/en';
-import { fail } from '../test/fixtures';
+import { restoreText } from '../i18n/restore';
+import { fail, ruleFail } from '../test/fixtures';
 
 const access = { accessState: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), setup: vi.fn(), recover: vi.fn() };
 vi.mock('../api/access', () => access);
+const restoreApi = { restoreState: vi.fn(), cloudShops: vi.fn(), runRestore: vi.fn(), restartApp: vi.fn() };
+vi.mock('../api/restore', () => restoreApi);
 
 const { default: SignIn } = await import('./SignIn.svelte');
 const { default: Setup } = await import('./Setup.svelte');
@@ -21,6 +24,7 @@ beforeEach(() => {
   session.expired = false;
   session.hasRecoveryKey = true;
   session.newKey = null;
+  restoreApi.restoreState.mockResolvedValue({ ok: true, value: { canRestore: true, pending: false } });
 });
 
 afterEach(() => {
@@ -169,5 +173,64 @@ describe('Setup', () => {
       expect(session.status).toBe('signedIn');
     });
     expect(toasts.items.at(-1)?.text).toBe(s.done('Ramesh'));
+  });
+
+  it('restores a shop from the cloud copy on a new laptop', async () => {
+    const r = restoreText;
+    session.status = 'setup';
+    render(Setup);
+    await fireEvent.click(await screen.findByRole('button', { name: r.offerLink }));
+    const url = await screen.findByLabelText(r.url);
+    await fireEvent.input(url, { target: { value: 'mysql://nope' } });
+    await fireEvent.click(screen.getByRole('button', { name: r.find }));
+    expect(screen.getByText(r.urlInvalid)).toBeInTheDocument();
+    expect(restoreApi.cloudShops).not.toHaveBeenCalled();
+
+    await fireEvent.input(url, { target: { value: 'postgresql://shop@db/x' } });
+    restoreApi.cloudShops.mockResolvedValueOnce(ruleFail('cloud_unreachable'));
+    await fireEvent.click(screen.getByRole('button', { name: r.find }));
+    expect(await screen.findByText(en.rules.cloud_unreachable ?? '')).toBeInTheDocument();
+
+    const shop = { id: 's1', name: 'Patel Kirana Stores', customers: 120, entries: 3400, lastEntry: '2026-12-14T10:00:00Z' };
+    restoreApi.cloudShops.mockResolvedValueOnce({ ok: true, value: [shop, { ...shop, id: 's2', name: 'Old test shop', entries: 0, lastEntry: '' }] });
+    await fireEvent.click(screen.getByRole('button', { name: r.find }));
+    expect(await screen.findByText(r.shopLine(120, 3400), { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(r.noEntries, { exact: false })).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('radio', { name: /Old test shop/ }));
+    await fireEvent.click(screen.getByRole('radio', { name: /Patel Kirana Stores/ }));
+
+    restoreApi.runRestore.mockResolvedValueOnce(ruleFail('cloud_broken'));
+    await fireEvent.click(screen.getByRole('button', { name: r.restore }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.rules.cloud_broken ?? '');
+    restoreApi.runRestore.mockResolvedValueOnce({ ok: true, value: { customers: 120, entries: 3400, products: 2900, balance: '₹1,24,000' } });
+    await fireEvent.click(screen.getByRole('button', { name: r.restore }));
+    expect(restoreApi.runRestore).toHaveBeenLastCalledWith('postgresql://shop@db/x', 's1');
+    expect(await screen.findByText(r.done(120, 3400, 2900))).toBeInTheDocument();
+    expect(screen.getByText(r.balance('₹1,24,000'))).toBeInTheDocument();
+
+    restoreApi.restartApp.mockResolvedValueOnce(fail('rule'));
+    await fireEvent.click(screen.getByRole('button', { name: r.restart }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    restoreApi.restartApp.mockResolvedValueOnce({ ok: true, value: undefined });
+    await fireEvent.click(screen.getByRole('button', { name: r.restart }));
+    expect(restoreApi.restartApp).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes back from the restore, and greets a restored shop', async () => {
+    session.status = 'setup';
+    const { unmount } = render(Setup);
+    await fireEvent.click(await screen.findByRole('button', { name: restoreText.offerLink }));
+    await fireEvent.input(await screen.findByLabelText(restoreText.url), { target: { value: 'postgresql://x' } });
+    restoreApi.cloudShops.mockResolvedValueOnce({ ok: true, value: [{ id: 's1', name: 'Shop', customers: 1, entries: 1, lastEntry: '' }] });
+    await fireEvent.click(screen.getByRole('button', { name: restoreText.find }));
+    await fireEvent.click(await screen.findByRole('button', { name: restoreText.back }));
+    await fireEvent.click(await screen.findByRole('button', { name: restoreText.back }));
+    expect(screen.getByLabelText(s.name)).toBeInTheDocument();
+    unmount();
+
+    restoreApi.restoreState.mockResolvedValue({ ok: true, value: { canRestore: false, pending: false } });
+    render(Setup);
+    expect(await screen.findByText(restoreText.restored)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: restoreText.offerLink })).toBeNull();
   });
 });

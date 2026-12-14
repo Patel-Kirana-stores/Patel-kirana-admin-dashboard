@@ -35,7 +35,7 @@ place to run it, the shop would have no cloud copy at all.
   restricted database role for the laptop is the next hardening step.
 - One laptop per store for now: the cloud `seq` comes from a sequence, which
   is safe to pull from only while one writer pushes.
-- Not built yet: pulling (restore to a new laptop from the cloud, and a second
-  device). Until then the cloud is a copy to restore by hand.
+- Restore to a new laptop is built (ADR 0015). Pulling for a second device
+  working at the same time is not.
 - When a server is affordable, the same outbox and payloads push to it
   instead; only the `sync.Cloud` implementation changes.

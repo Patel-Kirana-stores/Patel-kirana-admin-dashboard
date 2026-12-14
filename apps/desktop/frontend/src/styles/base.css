@@ -71,6 +71,18 @@ textarea:focus-visible {
   font: var(--type-label);
 }
 
+/* A button that reads as a link ("Forgot the password?"). */
+.link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .recovery-key {
   padding: var(--space-3);
   border-radius: var(--radius-sm);

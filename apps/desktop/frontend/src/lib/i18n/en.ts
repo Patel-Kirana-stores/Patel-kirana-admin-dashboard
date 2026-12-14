@@ -591,6 +591,10 @@ export const en = {
   },
   rules: {
     no_recovery_key: 'No recovery key was made on this laptop.',
+    not_fresh: 'This laptop already holds a shop, so nothing was restored.',
+    cloud_empty: 'There is no shop in that cloud database.',
+    cloud_broken: 'The cloud copy didn’t pass the safety checks, so nothing was restored. Tell your developer.',
+    restore_pending: 'A restore is ready. Restart the app to finish it.',
     has_balance: 'Settle this customer’s balance (or advance) before removing them.',
     customer_removed: 'This customer was removed. Bring them back first.',
     undo_expired: 'Too late to undo. Use Reverse instead.',

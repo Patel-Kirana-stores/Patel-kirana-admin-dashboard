@@ -92,6 +92,21 @@ export interface BackupRow {
 }
 
 /**
+ * CloudShopView is one shop found in the cloud.
+ */
+export interface CloudShopView {
+    "id": string;
+    "name": string;
+    "customers": number;
+    "entries": number;
+
+    /**
+     * RFC 3339; "" when the khata is empty
+     */
+    "lastEntry": string;
+}
+
+/**
  * CloudView is the state of cloud sync. The connection string never
  * leaves Go.
  */
@@ -646,6 +661,35 @@ export interface RecoverForm {
     "key": string;
     "password": string;
     "confirm": string;
+}
+
+/**
+ * RestoreResult is what was brought back.
+ */
+export interface RestoreResult {
+    "customers": number;
+    "entries": number;
+    "products": number;
+
+    /**
+     * everyone's khata together, "₹12,340"
+     */
+    "balance": string;
+}
+
+/**
+ * RestoreState tells the first-run screen what it may offer.
+ */
+export interface RestoreState {
+    /**
+     * the laptop is empty
+     */
+    "canRestore": boolean;
+
+    /**
+     * a restore waits for the restart
+     */
+    "pending": boolean;
 }
 
 /**

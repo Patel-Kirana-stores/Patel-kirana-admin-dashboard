@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -24,6 +25,7 @@ import (
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/customers"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/logfile"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/restore"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/postgres"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/sqlite"
 	pksync "github.com/designnectar03-cmyk/patel-kirana-stores/internal/sync"
@@ -58,17 +60,31 @@ func run() error {
 	log := slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	// Wails logs every asset request at Info; keep only its warnings.
 	wailsLog := slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	err = runApp(cfg, log, wailsLog)
+	var again atomic.Bool
+	err = runApp(cfg, &again, log, wailsLog)
 	if err != nil {
 		log.Error("app stopped with an error", "err", err)
+	}
+	if err == nil && again.Load() {
+		err = relaunch()
+		log.Info("relaunched to finish the restore", "ok", err == nil)
 	}
 	return errors.Join(err, logs.Close())
 }
 
-func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
+func runApp(cfg Config, again *atomic.Bool, log, wailsLog *slog.Logger) (err error) {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 	start := time.Now()
+	// A restore from the cloud (ADR 0015) takes the database's place before
+	// anything opens it.
+	aside, err := restore.Apply(restore.PathsFor(cfg.DBPath), time.Now())
+	if err != nil {
+		return fmt.Errorf("finish the restore: %w", err)
+	}
+	if aside != "" {
+		log.Info("restore applied", "old_database", aside)
+	}
 	db, err := sqlite.Open(ctx, cfg.DBPath)
 	if err != nil {
 		return fmt.Errorf("open local database: %w", err)
@@ -90,6 +106,12 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 	open := openers{
 		folder: func(dir string) error { return app.Env.OpenFileManager(dir, false) },
 		url:    urlOpener(func() *application.App { return app }, log),
+	}
+	open.restart = func() {
+		again.Store(true)
+		if a := application.Get(); a != nil {
+			a.Quit()
+		}
 	}
 	w, err := newServices(ctx, db, cfg, open, log)
 	if err != nil {
@@ -139,10 +161,12 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 	return nil
 }
 
-// openers show things outside the app: a folder in Explorer, a WhatsApp link.
+// openers show things outside the app: a folder in Explorer, a WhatsApp
+// link, and the app itself again after a restore.
 type openers struct {
-	folder services.FolderOpener
-	url    services.URLOpener
+	folder  services.FolderOpener
+	url     services.URLOpener
+	restart func()
 }
 
 // wiring is what newServices builds.
@@ -211,6 +235,10 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, open openers, l
 			application.NewService(services.NewSettings(db, backups, open.folder, session, time.Now, log)),
 			application.NewService(services.NewCloud(link, db, session, log)),
 			application.NewService(services.NewVoice(speechEngine(cfg), khata, newSecrets(secretVoice), newCloudVoice, wake, session, time.Now, log)),
+			application.NewService(services.NewRestore(services.RestoreConfig{
+				Cloud: postgres.Reader{}, Local: db, Paths: restore.PathsFor(cfg.DBPath), Device: id.Device,
+				Secrets: newSecrets(secretCloud), Restart: open.restart, Now: time.Now, Log: log,
+			})),
 		},
 		backups:   backups,
 		cloud:     link,

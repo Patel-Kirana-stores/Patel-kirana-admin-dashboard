@@ -95,7 +95,7 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 - **Sync badge** with four states: *All saved* · *Offline, N waiting* · *Uploading N* · *Problem* (click for details).
 - Warning when entries have waited longer than 6 hours (configurable).
 - **Backups:** a daily local backup file (keep 30); cloud database daily backups + point-in-time recovery; a nightly encrypted dump to a second provider.
-- **Restore:** on a new laptop, log in and the full data downloads.
+- **Restore:** on a new laptop's first-run screen, paste the cloud connection string; the whole shop downloads, is checked against the cloud's totals, and opens after a restart (ADR 0015).
 
 **Acceptance:** a randomised offline/online/kill test suite shows zero lost and zero duplicated records.
 
