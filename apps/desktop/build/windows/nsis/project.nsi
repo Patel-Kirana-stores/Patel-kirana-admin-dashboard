@@ -107,7 +107,14 @@ Section "uninstall"
 
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
 
-    RMDir /r $INSTDIR
+    # Only the app's own files, never the folder's other contents: the owner
+    # may have picked a shared folder. Shop data lives elsewhere
+    # (%LOCALAPPDATA%\PatelKiranaStores) and is never touched. The .new/.old
+    # files come from self-update (ADR 0016).
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    Delete "$INSTDIR\StoreManager.new.exe"
+    Delete "$INSTDIR\StoreManager.new.exe.part"
+    Delete "$INSTDIR\StoreManager.old.exe"
 
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
@@ -116,4 +123,5 @@ Section "uninstall"
     !insertmacro wails.unassociateCustomProtocols
 
     !insertmacro wails.deleteUninstaller
+    RMDir $INSTDIR # only if now empty
 SectionEnd

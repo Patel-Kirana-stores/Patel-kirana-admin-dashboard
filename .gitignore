@@ -32,3 +32,4 @@ Thumbs.db
 .idea/
 apps/desktop/frontend/playwright-report/
 apps/desktop/frontend/test-results/
+apps/desktop/build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
