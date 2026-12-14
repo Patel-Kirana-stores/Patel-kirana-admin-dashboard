@@ -11,7 +11,13 @@ type memorySecrets struct {
 	s  string
 }
 
-func newSecrets() secretStore { return &memorySecrets{} }
+// Names of the saved secrets.
+const (
+	secretCloud = "cloud database"
+	secretVoice = "voice cloudflare"
+)
+
+func newSecrets(string) secretStore { return &memorySecrets{} }
 
 func (m *memorySecrets) Get() (string, error) {
 	m.mu.Lock()

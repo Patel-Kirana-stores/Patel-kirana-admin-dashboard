@@ -18,7 +18,7 @@
   import { nav } from '../stores/nav.svelte';
   import { session } from '../stores/session.svelte';
   import { voice } from '../stores/voice.svelte';
-  import type { VoiceResult } from '../api/voice';
+  import type { VoiceEntry } from '../api/voice';
   import { whatsapp } from '../stores/whatsapp.svelte';
 
   // DESIGN.md §6.4: one column, one step at a time. Type a name → the
@@ -89,7 +89,7 @@
     untrack(() => void fill(voice.take()));
   });
 
-  async function fill(v: VoiceResult | null): Promise<void> {
+  async function fill(v: VoiceEntry | null): Promise<void> {
     if (!v) return;
     if (v.amount) draft.setAmount(v.amount);
     if (v.kind === 'udhaar' || v.kind === 'received') draft.setKind(v.kind);
@@ -145,7 +145,6 @@
         focusRequest={findFocus}
         onchoose={(r: CustomerRow) => void khata.select(r.id)}
         onadd={(name: string) => { open = { kind: 'add', name }; }}
-        seed={{ text: voice.query, version: voice.queryVersion }}
       />
       <p class="keys">{f.keys}</p>
       {#if m}

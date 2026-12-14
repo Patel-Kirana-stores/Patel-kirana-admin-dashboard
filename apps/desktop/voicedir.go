@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/designnectar03-cmyk/patel-kirana-stores/apps/desktop/services"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/voice"
 )
 
@@ -27,4 +28,14 @@ func speechEngine(cfg Config) *voice.Engine {
 		}
 	}
 	return voice.NewEngine(dirs[0], voiceLang)
+}
+
+// newCloudVoice makes the Cloudflare voice from a saved or typed key
+// (ADR 0012).
+func newCloudVoice(account, token string) (services.CloudVoice, error) {
+	c, err := voice.NewCloudflare(account, token, voiceLang, voice.CloudflareAPI)
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
 }

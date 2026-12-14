@@ -708,11 +708,11 @@ export interface Summary {
 }
 
 /**
- * VoiceResult is what was understood. CustomerID is set only when the name
- * surely means one customer; otherwise Query goes in the search box.
+ * VoiceEntry is one entry understood. CustomerID is set only when the name
+ * surely means one customer; otherwise Choices lists the likely ones (none
+ * when nobody fits, and Query is the name heard, for adding them).
  */
-export interface VoiceResult {
-    "text": string;
+export interface VoiceEntry {
     "customerId": string;
     "query": string;
 
@@ -730,16 +730,57 @@ export interface VoiceResult {
      * cash | upi | ""
      */
     "method": string;
+    "choices": CustomerRow[] | null;
 }
 
 /**
- * VoiceStatus says whether voice entry can be used here.
+ * VoiceKeyForm is a Cloudflare account ID and API token as typed.
+ */
+export interface VoiceKeyForm {
+    "account": string;
+    "token": string;
+}
+
+/**
+ * VoiceResult is what was said and understood.
+ */
+export interface VoiceResult {
+    "text": string;
+
+    /**
+     * cloud | laptop
+     */
+    "engine": string;
+    "ms": number;
+    "entries": VoiceEntry[] | null;
+}
+
+/**
+ * VoiceStatus says how voice entry works here.
  */
 export interface VoiceStatus {
+    /**
+     * either way works
+     */
     "ready": boolean;
 
     /**
-     * where the engine goes, for the owner
+     * the voice folder is installed
+     */
+    "laptop": boolean;
+
+    /**
+     * Cloudflare is connected
+     */
+    "cloud": boolean;
+
+    /**
+     * last 4 of the Cloudflare account ID
+     */
+    "account": string;
+
+    /**
+     * where the voice folder goes
      */
     "folder": string;
 }

@@ -37,40 +37,106 @@ type Heard struct {
 	Method Method
 }
 
-// Parse takes a transcript apart into name, amount, kind and method.
+// MaxEntries caps how many entries one clip can make.
+const MaxEntries = 20
+
+// Parse takes a transcript of one entry apart into name, amount, kind and
+// method. When several entries were said, it is the first.
 func Parse(text string) Heard {
-	var h Heard
-	var name []string
-	var num number
+	if all := ParseAll(text); len(all) > 0 {
+		return all[0]
+	}
+	return Heard{}
+}
+
+// ParseAll takes a transcript apart into entries: "Ramesh took 330
+// udhaar, Sunita paid 200 UPI" is two. An entry ends when, after its
+// amount, a new name, a second amount or a different kind or method
+// begins. Words that carry nothing ("took", "has", "rupees") are skipped.
+// An entry with no name ("…and paid 100") is the previous person's.
+func ParseAll(text string) []Heard {
+	var (
+		out []Heard
+		e   entry
+	)
+	flush := func() {
+		if h, ok := e.heard(); ok && len(out) < MaxEntries {
+			if h.Name == "" && len(out) > 0 {
+				h.Name = out[len(out)-1].Name
+			}
+			out = append(out, h)
+		}
+		e = entry{}
+	}
 	for _, raw := range tokens(text) {
 		w := fold(raw)
 		switch {
 		case w == "":
-		case num.take(w):
+		case e.num.take(w):
+		case amountWord(w):
+			// a second amount starts the next entry
+			flush()
+			e.num.take(w)
 		case udhaarWords[w]:
-			h.Kind = KindUdhaar
+			e.setKind(KindUdhaar, flush)
 		case paidWords[w]:
-			h.Kind = KindReceived
+			e.setKind(KindReceived, flush)
 		case upiWords[w]:
-			h.Method = MethodUPI
+			e.setMethod(MethodUPI, flush)
 		case cashWords[w]:
-			h.Method = MethodCash
+			e.setMethod(MethodCash, flush)
 		case stopWords[w]:
-		case isNumber(w) || units[w] > 0 || scales[w] > 0:
-			// a second amount: only the first counts
 		default:
-			if !num.empty() {
-				num.close()
+			if e.num.seen && len(e.name) > 0 {
+				flush()
 			}
-			name = append(name, raw)
+			e.num.closeIfSeen()
+			e.name = append(e.name, raw)
 		}
 	}
-	h.Rupees = num.value()
+	flush()
+	return out
+}
+
+// entry is one entry being heard.
+type entry struct {
+	name   []string
+	num    number
+	kind   Kind
+	method Method
+}
+
+func (e *entry) setKind(k Kind, flush func()) {
+	if e.num.seen && e.kind != KindUnknown && e.kind != k {
+		flush()
+	}
+	e.num.closeIfSeen()
+	e.kind = k
+}
+
+func (e *entry) setMethod(m Method, flush func()) {
+	if e.num.seen && e.method != MethodUnknown && e.method != m {
+		flush()
+	}
+	e.num.closeIfSeen()
+	e.method = m
+}
+
+func (e *entry) heard() (Heard, bool) {
+	if len(e.name) == 0 && !e.num.seen {
+		return Heard{}, false
+	}
+	h := Heard{Name: strings.Join(e.name, " "), Rupees: e.num.value(), Kind: e.kind, Method: e.method}
 	if h.Kind == KindUnknown && h.Method == MethodUPI {
 		h.Kind = KindReceived // UPI only ever comes in
 	}
-	h.Name = strings.Join(name, " ")
-	return h
+	return h, true
+}
+
+// amountWord reports whether w starts an amount.
+func amountWord(w string) bool {
+	var n number
+	return n.take(w)
 }
 
 // tokens splits on spaces and punctuation, keeping "1,200" and "12.50"
@@ -119,8 +185,13 @@ type number struct {
 	seen, done bool
 }
 
-func (n *number) empty() bool { return !n.seen }
-func (n *number) close()      { n.done = true }
+// closeIfSeen ends the amount once one was said; a word before any
+// amount leaves it open.
+func (n *number) closeIfSeen() {
+	if n.seen {
+		n.done = true
+	}
+}
 
 func (n *number) take(w string) bool {
 	if n.done {

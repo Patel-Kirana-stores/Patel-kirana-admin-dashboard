@@ -190,7 +190,7 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, open openers, l
 			Store: id.Store, StoreName: brand, Device: id.Device, DeviceName: deviceName(),
 			Owner: id.Owner, OwnerName: cmp.Or(id.OwnerName, "Owner"),
 		},
-		secrets: newSecrets(),
+		secrets: newSecrets(secretCloud),
 	}
 	link.worker = pksync.NewWorker(db, link.current, time.Now, log)
 	return wiring{
@@ -202,7 +202,7 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, open openers, l
 			application.NewService(services.NewMessages(khata, db, open.url, session, time.Now, log)),
 			application.NewService(services.NewSettings(db, backups, open.folder, session, time.Now, log)),
 			application.NewService(services.NewCloud(link, db, session, log)),
-			application.NewService(services.NewVoice(speechEngine(cfg), khata, session, log)),
+			application.NewService(services.NewVoice(speechEngine(cfg), khata, newSecrets(secretVoice), newCloudVoice, session, time.Now, log)),
 		},
 		backups:   backups,
 		cloud:     link,

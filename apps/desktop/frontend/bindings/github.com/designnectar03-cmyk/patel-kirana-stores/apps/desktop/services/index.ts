@@ -65,6 +65,8 @@ export type {
     ShelfCount,
     StaleList,
     Summary,
+    VoiceEntry,
+    VoiceKeyForm,
     VoiceResult,
     VoiceStatus
 } from "./models.js";

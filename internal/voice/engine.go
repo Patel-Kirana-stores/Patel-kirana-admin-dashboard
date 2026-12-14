@@ -25,8 +25,9 @@ const (
 	ModelSHA   = "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1"
 	// SampleRate is what the engine listens at: 16 kHz mono, 16-bit.
 	SampleRate = 16000
-	// MaxSeconds caps one clip.
-	MaxSeconds = 15
+	// MaxSeconds caps one clip: enough for several entries, and the most
+	// whisper reads in one go.
+	MaxSeconds = 30
 )
 
 // Errors the UI explains.
@@ -66,6 +67,15 @@ func (e *Engine) Ready() bool {
 		}
 	}
 	return true
+}
+
+// Warm checks the model while the person is still speaking, so the first
+// clip doesn't wait for it. It also pulls the model into the disk cache.
+func (e *Engine) Warm() error {
+	if !e.Ready() {
+		return ErrNotInstalled
+	}
+	return e.verify()
 }
 
 // verify checks the model's SHA-256 once per run of the app.

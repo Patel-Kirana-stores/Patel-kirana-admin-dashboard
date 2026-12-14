@@ -61,17 +61,24 @@ var scales = table(map[string]float64{
 
 // The words that say what kind of entry it is, folded.
 var (
-	udhaarWords = set("udhar", "udhari", "udar", "udari", "credit", "baki", "bakhi", "likho", "likh", "lihun", "lihi")
-	paidWords   = set("jama", "mila", "mile", "mili", "milala", "milale", "milali", "received", "receive", "recieved",
-		"paid", "payment", "vapas", "parat", "bharle", "bharla", "bharli", "dile", "dila", "aale", "ale", "got")
+	udhaarWords = set("udhar", "udhari", "udar", "udari", "credit", "baki", "bakhi", "likho", "likh", "lihun", "lihi",
+		"took", "taken", "take", "takes", "borrowed", "borrow", "owes", "owe", "liya", "liye", "ghetla", "ghetle",
+		"ghetli", "nela", "nele", "neli")
+	paidWords = set("jama", "mila", "mile", "mili", "milala", "milale", "milali", "received", "receive", "recieved",
+		"paid", "payment", "vapas", "parat", "bharle", "bharla", "bharli", "dile", "dila", "aale", "ale", "got",
+		"gave", "given", "returned", "return", "deposit", "deposited", "cleared", "pays")
 	upiWords  = set("upi", "gpay", "googlepay", "google", "phonepe", "phonpe", "paytm", "online", "scan", "qr")
 	cashWords = set("cash", "kash", "nakad", "nagad", "nagd", "nakd", "rokh", "rokad", "rokda", "rok")
 	// stopWords carry no name: particles, currency and polite words.
 	stopWords = set("ko", "ne", "ka", "ki", "ke", "se", "la", "na", "cha", "che", "chi", "he", "hai", "hain", "ahe",
 		"rupaye", "rupay", "rupe", "rupees", "rupee", "rs", "ru", "inr", "rupya", "rupaya", "rupye", "aur", "and", "ani",
-		"liye", "sathi", "from", "to", "of", "for", "by", "the", "a", "an", "me", "mein", "madhe", "madhye", "ji", "bhai",
+		"sathi", "from", "to", "of", "for", "by", "the", "a", "an", "me", "mein", "madhe", "madhye", "ji", "bhai",
 		"bhau", "tai", "didi", "saheb", "sir", "madam", "please", "add", "entry", "khata", "khate", "diya", "diye",
-		"di", "de", "kar", "karo", "kara", "pay", "pe", "par", "var", "only", "fakt", "sirf", "bas")
+		"di", "de", "kar", "karo", "kara", "pay", "pe", "par", "var", "only", "fakt", "sirf", "bas",
+		"has", "have", "had", "is", "was", "are", "worth", "today", "aaj", "abhi", "saman", "samaan", "items", "item",
+		"goods", "grocery", "kirana", "wala", "wale", "wali", "then", "phir", "next", "also", "bhi", "pan", "he", "she",
+		"total", "amount", "rupaiye", "gaya", "gaye", "gayi", "le", "lo", "back", "on", "in", "at", "via", "through",
+		"with", "it", "his", "her", "him", "i", "we", "my", "our", "money", "paise", "paisa", "pese")
 )
 
 func table(in map[string]float64) map[string]float64 {

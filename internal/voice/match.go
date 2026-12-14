@@ -22,6 +22,8 @@ type Scored struct {
 const (
 	Sure   = 0.8
 	Margin = 0.1
+	// Extra is taken off for each heard word the name doesn't use.
+	Extra = 0.15
 )
 
 // suffixes ride on a spoken name: "Rameshla", "Sunitaji", "Ramesh-bhai".
@@ -41,19 +43,16 @@ func Match(heard string, cands []Candidate) []Scored {
 		if len(names) == 0 {
 			continue
 		}
-		total := 0.0
-		for i, w := range words {
-			best := 0.0
-			for _, n := range names {
-				best = max(best, similar(w, n))
+		// The name may sit anywhere among the heard words ("Ramesh
+		// bhaiya", "corner wale Ramesh"): try every stretch up to the
+		// name's length, and take a little off for each heard word left
+		// over.
+		score := 0.0
+		for k := 1; k <= min(len(names), len(words)); k++ {
+			for i := 0; i+k <= len(words); i++ {
+				score = max(score, fit(words[i:i+k], names)-Extra*float64(len(words)-k))
 			}
-			if i == 0 && best < 0.6 {
-				total = 0
-				break
-			}
-			total += best
 		}
-		score := total / float64(len(words))
 		if score >= 0.6 {
 			out = append(out, Scored{Candidate: c, Score: score})
 		}
@@ -68,6 +67,22 @@ func Match(heard string, cands []Candidate) []Scored {
 		return strings.Compare(a.Name, b.Name)
 	})
 	return out
+}
+
+// fit is how well heard words fit a name, 0–1: the first must be close.
+func fit(words, names []string) float64 {
+	total := 0.0
+	for i, w := range words {
+		best := 0.0
+		for _, n := range names {
+			best = max(best, similar(w, n))
+		}
+		if i == 0 && best < 0.6 {
+			return 0
+		}
+		total += best
+	}
+	return total / float64(len(words))
 }
 
 // Pick returns the one customer the name surely means, if there is one.

@@ -5,6 +5,7 @@
   import AuditCard from '../components/AuditCard.svelte';
   import BackupsCard from '../components/BackupsCard.svelte';
   import CloudCard from '../components/CloudCard.svelte';
+  import VoiceCard from '../components/VoiceCard.svelte';
   import PageHeader from '../components/PageHeader.svelte';
   import { toasts } from '../feedback/toasts.svelte';
   import { en } from '../i18n/en';
@@ -28,6 +29,7 @@
     <AccountCard onchange={() => { logVersion += 1; }} />
     <div class="side">
       <CloudCard />
+      <VoiceCard />
       {#if view}
         <BackupsCard backups={view.backups} dir={view.backupDir} onchange={(v: SettingsView) => { view = v; }} />
       {/if}
