@@ -52,7 +52,13 @@ export class VoiceState {
     this.cloud = st.value.cloud;
     if (!this.cloud) prepare();
     try {
-      this.rec = await record();
+      this.rec = await record({
+        onpause: () => void this.finish(),
+        onnothing: () => {
+          this.cancel();
+          toasts.warning(en.voice.nothingSaid);
+        },
+      });
     } catch {
       toasts.error(en.voice.noMic, en.voice.noMicHint);
       return;

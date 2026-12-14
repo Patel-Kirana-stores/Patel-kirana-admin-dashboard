@@ -118,6 +118,23 @@ describe('VoiceState', () => {
     expect(api.select).not.toHaveBeenCalled();
   });
 
+  it('stops by itself when the person pauses, or heard nothing', async () => {
+    const rec = recording();
+    api.hear.mockResolvedValue(heard([]));
+    const v = new VoiceState();
+    await v.start();
+    const on = api.record.mock.calls[0]?.[0] as { onpause: () => void; onnothing: () => void };
+    on.onpause();
+    await vi.waitFor(() => { expect(v.phase).toBe('idle'); });
+    expect(api.hear).toHaveBeenCalledWith('AAAA');
+    await v.start();
+    const again = api.record.mock.calls[1]?.[0] as { onpause: () => void; onnothing: () => void };
+    again.onnothing();
+    expect(rec.cancel).toHaveBeenCalled();
+    expect(v.phase).toBe('idle');
+    expect(api.warning).toHaveBeenCalledWith('Didn’t hear anything. Press F3 and speak.');
+  });
+
   it('cancel throws the clip away without sending it', async () => {
     const rec = recording();
     const v = new VoiceState();

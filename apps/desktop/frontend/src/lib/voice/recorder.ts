@@ -1,7 +1,10 @@
 // Records the microphone at 16 kHz mono for the speech engine. Audio stays
 // in this window until it is handed to Go; nothing goes on the network.
 
-export const SAMPLE_RATE = 16000;
+import { SAMPLE_RATE } from './rate';
+import { SilenceWatch } from './silence';
+
+export { SAMPLE_RATE };
 
 const WORKLET = `registerProcessor('pks-capture', class extends AudioWorkletProcessor {
   process(inputs) {
@@ -18,7 +21,14 @@ export interface Recording {
   cancel(): void;
 }
 
-export async function record(): Promise<Recording> {
+export interface Listeners {
+  /** the person spoke, then paused: time to stop */
+  onpause?: () => void;
+  /** nothing was said at all */
+  onnothing?: () => void;
+}
+
+export async function record(on: Listeners = {}): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
@@ -34,8 +44,15 @@ export async function record(): Promise<Recording> {
   }
   const node = new AudioWorkletNode(ctx, 'pks-capture');
   const chunks: Float32Array[] = [];
+  const watch = new SilenceWatch();
+  let told = false;
   node.port.onmessage = (e: MessageEvent<Float32Array>) => {
     chunks.push(e.data);
+    const heard = watch.feed(e.data);
+    if (told || heard === 'listening') return;
+    told = true;
+    if (heard === 'done') on.onpause?.();
+    else on.onnothing?.();
   };
   source.connect(node);
   const end = (): void => {
