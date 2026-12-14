@@ -76,10 +76,11 @@ jobs:
         shell: bash
         run: |
           # The release binary: `go install` needs a C toolchain for sqlc's Postgres parser.
-          mkdir -p "$RUNNER_TEMP/sqlc"
+          # A relative folder: Git Bash's tar reads "D:\a\_temp" as host "D".
+          mkdir -p ../sqlc-bin
           curl -sSfL "https://github.com/sqlc-dev/sqlc/releases/download/${SQLC_VERSION}/sqlc_${SQLC_VERSION#v}_windows_amd64.tar.gz" \
-            | tar -xz -C "$RUNNER_TEMP/sqlc"
-          "$RUNNER_TEMP/sqlc/sqlc.exe" generate
+            | tar -xz -C ../sqlc-bin
+          ../sqlc-bin/sqlc.exe generate
           git diff --exit-code -- internal/store
       - name: Tests (race, shuffled) with per-package coverage floors
         shell: bash
@@ -91,9 +92,11 @@ jobs:
       - name: Start the runner's Postgres (throwaway; the tests drop schema pks)
         shell: pwsh
         run: |
-          Set-Service postgresql-x64-* -StartupType Manual
-          Start-Service postgresql-x64-*
-          & "$env:PGBIN\pg_isready.exe" -h 127.0.0.1 -p 5432 -t 30
+          # As the runner image documents: the service exists but is off.
+          $pg = Get-Service -Name postgresql*
+          Set-Service -InputObject $pg -Status running -StartupType automatic
+          & "$env:PGBIN\pg_isready.exe" -h 127.0.0.1 -p 5432 -t 60
+          if ($LASTEXITCODE -ne 0) { Get-Service -Name postgresql*; exit 1 }
       - name: Cloud tests against a real Postgres, incl. the restore drill (§12.2.5)
         shell: bash
         env:
@@ -169,7 +172,9 @@ jobs:
         working-directory: apps/desktop
         shell: pwsh
         run: |
-          $env:PATH = "${env:ProgramFiles(x86)}\NSIS;$env:PATH"
+          $nsis = "${env:ProgramFiles(x86)}\NSIS"
+          if (-not (Test-Path "$nsis\makensis.exe")) { choco install nsis -y --no-progress }
+          $env:PATH = "$nsis;$env:PATH"
           makensis -VERSION
           wails3 package
           Get-ChildItem bin\*installer*.exe | ForEach-Object { "{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
@@ -201,9 +206,11 @@ jobs:
       - name: Start the runner's Postgres for the cloud copy and restore
         shell: pwsh
         run: |
-          Set-Service postgresql-x64-* -StartupType Manual
-          Start-Service postgresql-x64-*
-          & "$env:PGBIN\pg_isready.exe" -h 127.0.0.1 -p 5432 -t 30
+          # As the runner image documents: the service exists but is off.
+          $pg = Get-Service -Name postgresql*
+          Set-Service -InputObject $pg -Status running -StartupType automatic
+          & "$env:PGBIN\pg_isready.exe" -h 127.0.0.1 -p 5432 -t 60
+          if ($LASTEXITCODE -ne 0) { Get-Service -Name postgresql*; exit 1 }
       - name: Playwright click-through on the runner's Edge (§12.2.7)
         working-directory: apps/desktop/frontend
         env:
