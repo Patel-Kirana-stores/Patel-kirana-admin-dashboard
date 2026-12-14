@@ -1,0 +1,14 @@
+# Queries are the only SQL the app runs. There is deliberately no UPDATE or
+# DELETE on ledger_entries or ledger_entry_sync (AGENTS.md §7.1).
+# Keep query files free of comments above the first "-- name:" line: sqlc
+# 1.31 mis-slices the first query when the file starts with a comment block.
+version: "2"
+sql:
+  - engine: sqlite
+    schema: internal/store/sqlite/migrations
+    queries: internal/store/sqlite/queries
+    gen:
+      go:
+        package: sqlitedb
+        out: internal/store/sqlite/sqlitedb
+        emit_empty_slices: true

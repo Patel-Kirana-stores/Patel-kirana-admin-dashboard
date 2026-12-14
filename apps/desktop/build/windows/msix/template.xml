@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MsixPackagingToolTemplate
+    xmlns="http://schemas.microsoft.com/msix/packaging/msixpackagingtool/template/2022">
+    <Settings
+        AllowTelemetry="false"
+        ApplyACLsToPackageFiles="true"
+        GenerateCommandLineFile="true"
+        AllowPromptForPassword="false">
+    </Settings>
+    <Installer
+        Path="storemanager.exe"
+        Arguments=""
+        InstallLocation="C:\Program Files\Patel Kirana Stores\Patel Kirana Stores">
+    </Installer>
+    <PackageInformation
+        PackageName="Patel Kirana Stores"
+        PackageDisplayName="Patel Kirana Stores"
+        PublisherName="CN=Patel Kirana Stores"
+        PublisherDisplayName="Patel Kirana Stores"
+        Version="0.1.0.0"
+        PackageDescription="Store manager: prices and khata">
+        <Capabilities>
+            <Capability Name="runFullTrust" />
+            
+        </Capabilities>
+        <Applications>
+            <Application
+                Id="store.patelkirana.manager"
+                Description="Store manager: prices and khata"
+                DisplayName="Patel Kirana Stores"
+                ExecutableName="storemanager.exe"
+                EntryPoint="Windows.FullTrustApplication">
+                
+            </Application>
+        </Applications>
+        <Resources>
+            <Resource Language="en-us" />
+        </Resources>
+        <Dependencies>
+            <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" />
+        </Dependencies>
+        <Properties>
+            <Framework>false</Framework>
+            <DisplayName>Patel Kirana Stores</DisplayName>
+            <PublisherDisplayName>Patel Kirana Stores</PublisherDisplayName>
+            <Description>Store manager: prices and khata</Description>
+            <Logo>Assets\AppIcon.png</Logo>
+        </Properties>
+    </PackageInformation>
+    <SaveLocation PackagePath="storemanager.msix" />
+    <PackageIntegrity>
+        <CertificatePath></CertificatePath>
+    </PackageIntegrity>
+</MsixPackagingToolTemplate>

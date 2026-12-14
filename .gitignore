@@ -12,7 +12,10 @@ backups/
 logs/
 
 # Build output
-apps/desktop/build/bin/
+apps/desktop/bin/
+apps/desktop/.task/
+apps/desktop/.wails/
+apps/desktop/*.syso
 dist/
 coverage.out
 *.test
@@ -27,3 +30,6 @@ apps/desktop/frontend/dist/
 Thumbs.db
 .vscode/
 .idea/
+apps/desktop/frontend/playwright-report/
+apps/desktop/frontend/test-results/
+apps/desktop/build/windows/nsis/MicrosoftEdgeWebview2Setup.exe

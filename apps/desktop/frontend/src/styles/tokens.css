@@ -1,0 +1,140 @@
+/*
+ * Design tokens. Mirrors DESIGN.md §3–5; if they differ, DESIGN.md wins.
+ * Components use these variables only: no hard-coded colours or sizes.
+ */
+:root {
+  /* §3 Brand brown: 700 is the brand colour, an espresso brown close to black (white on it ≈ 17:1).
+     Used for primary buttons, the selected nav item, the logo, figures that matter. */
+  --brand-900: #0d0703;
+  --brand-800: #170c06;
+  --brand-700: #26140a;
+  --brand-600: #3d2416;
+  --brand-500: #6b4a36;
+  --brand-300: #c4ad9d;
+  --brand-200: #e0d2c7;
+  --brand-100: #efe7e0;
+  --brand-50: #f8f4f0;
+
+  /* §3 Roles */
+  --primary: var(--brand-700);
+  --primary-hover: var(--brand-600); /* a dark brand lightens on hover */
+  --primary-active: var(--brand-800);
+  --surface: #ffffff;
+  --surface-sunken: #f7f6f4; /* sidebar, table header */
+  --surface-hover: #f3f2f0; /* row and nav hover */
+  --surface-selected: #ebe8e4; /* selected nav item, highlighted row */
+  --page: #ffffff;
+  --text-primary: #1c1917;
+  --text-secondary: #57534e;
+  --text-muted: #78716c;
+  --text-on-brand: #ffffff;
+  --border: #e7e4e0;
+  --border-strong: #d6d1cc;
+  --success: #15803d;
+  --success-bg: #e8f5ec;
+  --warning: #92400e;
+  --warning-bg: #fdf3e1;
+  --danger: #b42318;
+  --danger-bg: #fdecea;
+  --info: #1d4f91;
+  --info-bg: #e8f0fb;
+
+  /* §7 Toasts: dark brand surface so they stand out over any screen */
+  --toast-bg: var(--brand-800);
+  --toast-muted: #d6cbc2;
+  --toast-action: #f3d9b5;
+  --toast-hover: rgb(255 255 255 / 0.1);
+  --toast-success: #6ee7a0;
+  --toast-error: #fca5a5;
+  --toast-warning: #fcd34d;
+  --toast-info: #a5c8fd;
+
+  /* §4 Typography: Plus Jakarta Sans, bundled (fonts.css); Nirmala UI covers Indian scripts.
+     A compact admin scale: 13 px body, one step up per level, nothing heavier than 600. */
+  --font-ui: "Plus Jakarta Sans Variable", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+  --font-display: var(--font-ui);
+  --font-num: var(--font-ui);
+  --type-amount: 600 20px/26px var(--font-display);
+  --type-counter-amount: 600 30px/36px var(--font-display);
+  --type-balance: 600 24px/30px var(--font-display);
+  --type-hero: 600 26px/34px var(--font-display); /* sign-in brand panel */
+  --type-page-title: 600 18px/24px var(--font-display);
+  --type-title: 600 15px/22px var(--font-display);
+  --type-wordmark: 700 13px/16px var(--font-ui);
+  --type-heading: 600 13px/20px var(--font-ui);
+  --type-body: 400 13px/20px var(--font-ui);
+  --type-label: 400 12px/16px var(--font-ui);
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+
+  /* §5 Spacing, radius, borders, elevation */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 20px;
+  --space-7: 24px;
+  --space-8: 32px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
+  --border-width: 1px;
+  /* Flat by default: cards and buttons have borders, not shadows. Only floating layers cast one. */
+  --shadow-panel: -8px 0 24px rgb(28 25 23 / 0.08);
+  --shadow-dialog: 0 12px 32px rgb(28 25 23 / 0.14);
+  --backdrop: rgb(28 25 23 / 0.32); /* behind dialogs */
+
+  /* §5 Sizes */
+  --sidebar-width: 208px;
+  --logo-size: 30px;
+  --avatar-size: 24px;
+  --nav-item-height: 32px;
+  --control-height: 32px;
+  /* a field's label and the gap under it, to line buttons up with inputs */
+  --label-offset: 20px;
+  --search-height: 38px;
+  --row-min-height: 40px;
+  --target-min: 30px;
+  --content-max: 1280px;
+  /* §6.4 Khata: one column, one step at a time */
+  --counter-width: 560px; /* name box, amount step */
+  --khata-wide: 760px; /* full khata, all customers */
+  --icon-button: 32px; /* an icon-only button in a row, e.g. WhatsApp */
+  --due-action-width: 120px; /* the Remind column in the reminders list */
+  --counter-amount-height: 56px;
+  --counter-button-height: 52px;
+  /* §6.1 Sign in: a brown brand panel beside a white form */
+  --unlock-width: 360px;
+  --signin-panel-width: 44%;
+  --signin-mark-size: 56px;
+  --chip-height: 26px;
+  /* §6.2 Products: shelf chips, the product page column, picker tiles */
+  --filter-chip-height: 30px;
+  --product-page-width: 640px;
+  --shelf-tile-height: 76px;
+  --price-input-width: 200px;
+  --amount-width: 180px;
+  --dialog-width: 640px;
+  --dialog-width-small: 420px;
+  --toast-width: 340px;
+  --icon-row: 16px;
+  --icon-nav: 18px;
+  --icon-tile: 24px; /* shelf picker tiles */
+  --nav-marker: 2px; /* highlighted table row */
+  --status-dot: 8px;
+  /* product table: product · size · last checked · price · action */
+  --table-columns: minmax(0, 2.2fr) minmax(80px, 0.7fr) minmax(136px, 1fr) minmax(96px, 0.7fr) 88px;
+
+  /* §10 Focus ring: 2 px brand with a 2 px white offset */
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+  /* text fields: the border turns brand and a soft halo replaces the offset ring */
+  --focus-ring-field: 0 0 0 3px rgb(38 20 10 / 0.16);
+
+  /* §8 Motion */
+  --motion-fast: 120ms;
+  --motion: 150ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
