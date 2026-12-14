@@ -10,7 +10,9 @@ func TestLatin(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
 		"रमेश": "ramesh", "सुनीता": "suniitaa", "पचास": "pachaas", "उधार": "udhaar", "हज़ार": "hazaar",
-		"५०": "50", "दो सौ": "do sau", "श्रीकांत": "shriikaant", "रुपये।": "rupaye ", "Ramesh": "Ramesh",
+		"५०": "50", "दो सौ": "do sau", "श्रीकांत": "shriikaant", "रुपये।": "rupye ",
+		"सुरेशनी": "sureshnii", "पटेलचे": "patelche", "कांबळेचे": "kaanbleche", "दोनशे": "donshe",
+		"अमरनाथ": "amarnaath", "कमल": "kamal", "शंभर": "shanbhar", "घेतलं": "ghetlan", "Ramesh": "Ramesh",
 		"दुःख": "duhkh", "फ़ोन": "fon",
 	} {
 		if got := latin(in); got != want {
@@ -90,6 +92,42 @@ func TestParseAll(t *testing.T) {
 			{Name: "Sunita", Rupees: 20, Kind: KindReceived},
 		}},
 		{"Ramesh 50 udhaar, thank you", []Heard{{Name: "Ramesh", Rupees: 50, Kind: KindUdhaar}}},
+		{"Sunita, she paid 200", []Heard{{Name: "Sunita", Rupees: 200, Kind: KindReceived}}},
+		{"Ramesh 50, Uddhav 100", []Heard{{Name: "Ramesh", Rupees: 50}, {Name: "Uddhav", Rupees: 100}}},
+		// Marathi
+		{"कांबळेचे 200 रुपये मांडा किंवा पटेलचे 200 रुपये मांडा", []Heard{
+			{Name: "kaanbleche", Rupees: 200, Kind: KindUdhaar},
+			{Name: "patelche", Rupees: 200, Kind: KindUdhaar},
+		}},
+		{"सुरेशनी 200 रुपयाचं उधार घेतलं.", []Heard{{Name: "sureshnii", Rupees: 200, Kind: KindUdhaar}}},
+		{"सुरेशने दोनशे रुपयांचं उधार घेतलं", []Heard{{Name: "sureshne", Rupees: 200, Kind: KindUdhaar}}},
+		{"सुनीताने 500 रुपये जमा केले UPI ने", []Heard{{Name: "suniitaane", Rupees: 500, Kind: KindReceived, Method: MethodUPI}}},
+		{"पाटलांचे अडीचशे रुपये खात्यावर मांडा", []Heard{{Name: "paatlaanche", Rupees: 250, Kind: KindUdhaar}}},
+		{"जाधवांकडून साडेतीनशे रुपये रोख आले", []Heard{{Name: "jaadhvaankduun", Rupees: 350, Kind: KindReceived, Method: MethodCash}}},
+		{"शिंदे दीड हजार मांडा, गायकवाड पंचाहत्तर रुपये फोनपे, कदम चौऱ्याहत्तर, खरात चौर्\u200dयाहत्तर", []Heard{
+			{Name: "shinde", Rupees: 1500, Kind: KindUdhaar},
+			{Name: "gaayakvaad", Rupees: 75, Kind: KindReceived, Method: MethodUPI},
+			{Name: "kadam", Rupees: 74},
+			{Name: "kharaat", Rupees: 74},
+		}},
+		{"मोरेंचे दोन हजार पाचशे मांडा", []Heard{{Name: "morenche", Rupees: 2500, Kind: KindUdhaar}}},
+		{"पवार पावणेदोनशे दिले", []Heard{{Name: "pavaar", Rupees: 175, Kind: KindReceived}}},
+		{"पटेलांचे 200 रुपये आले", []Heard{{Name: "patelaanche", Rupees: 200, Kind: KindReceived}}},
+		{"पटेलांचे 200 रुपये आले आणि कांबळ्यांचे 300 मांडा", []Heard{
+			{Name: "patelaanche", Rupees: 200, Kind: KindReceived},
+			{Name: "kaanbalyaanche", Rupees: 300, Kind: KindUdhaar},
+		}},
+		// Marathi in English letters, as the prompt asks for
+		{"Kamble che 200 rupaye manda, Patil ni 500 dile", []Heard{
+			{Name: "Kamble", Rupees: 200, Kind: KindUdhaar},
+			{Name: "Patil", Rupees: 500, Kind: KindReceived},
+		}},
+		{"Kambleche 200 rupaye manda kinva Patelche 200 rupaye manda", []Heard{
+			{Name: "Kambleche", Rupees: 200, Kind: KindUdhaar},
+			{Name: "Patelche", Rupees: 200, Kind: KindUdhaar},
+		}},
+		{"Suresh ne donshe rupayache udhaar ghetla", []Heard{{Name: "Suresh", Rupees: 200, Kind: KindUdhaar}}},
+		{"Jadhavankadun sadetinshe rupaye rokh ale", []Heard{{Name: "Jadhavankadun", Rupees: 350, Kind: KindReceived, Method: MethodCash}}},
 		{"Ramesh 50 rupaiya udhaari", []Heard{{Name: "Ramesh", Rupees: 50, Kind: KindUdhaar}}},
 		{"रमेश पचास उधार, सुनीता सौ जमा", []Heard{
 			{Name: "ramesh", Rupees: 50, Kind: KindUdhaar},
@@ -103,6 +141,24 @@ func TestParseAll(t *testing.T) {
 	}
 	if n := len(ParseAll(strings.Repeat("Ramesh 5 udhaar ", MaxEntries+5))); n != MaxEntries {
 		t.Errorf("entries = %d, want at most %d", n, MaxEntries)
+	}
+}
+
+func TestMatch_Marathi(t *testing.T) {
+	t.Parallel()
+	cands := []Candidate{{"1", "Suresh Patil"}, {"2", "Sunita Mishra"}, {"3", "Ganesh Kamble"}, {"4", "Ravi Patel"},
+		{"5", "Mahesh Jadhav"}, {"6", "Anil More"}, {"7", "Kiran Pawar"}}
+	for heard, want := range map[string]string{
+		"कांबळेचे": "Ganesh Kamble", "कांबळ्याचे": "Ganesh Kamble", "पटेलचे": "Ravi Patel", "सुरेशनी": "Suresh Patil",
+		"सुरेशने": "Suresh Patil", "जाधवांकडून": "Mahesh Jadhav", "मोरेंचे": "Anil More", "पवारांचे": "Kiran Pawar",
+		"सुनीताने": "Sunita Mishra", "पटेलला": "Ravi Patel", "पटेलांचे": "Ravi Patel", "कांबळ्यांचे": "Ganesh Kamble", "Kambleche": "Ganesh Kamble", "Jadhavankadun": "Mahesh Jadhav",
+		"Pawaranche": "Kiran Pawar", "Sureshni": "Suresh Patil",
+	} {
+		name := Parse(heard + " 200").Name
+		got, sure := Pick(Match(name, cands))
+		if !sure || got.Name != want {
+			t.Errorf("%s (%q) → %q sure=%v, want %s; ranked %v", heard, name, got.Name, sure, want, Match(name, cands))
+		}
 	}
 }
 

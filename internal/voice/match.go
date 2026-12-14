@@ -26,8 +26,10 @@ const (
 	Extra = 0.15
 )
 
-// suffixes ride on a spoken name: "Rameshla", "Sunitaji", "Ramesh-bhai".
-var suffixes = []string{"bhai", "bhau", "kade", "cha", "che", "chi", "ji", "la", "na", "ne", "ko"}
+// suffixes ride on a spoken name: "Rameshla", "Sunitaji", "Ramesh-bhai",
+// and Marathi's "कांबळेचे", "पटेलनी", "सुरेशकडून".
+var suffixes = []string{"bhai", "bhau", "kadun", "kdun", "kadche", "kdche", "kade", "kde", "chya", "chan", "cha",
+	"che", "chi", "sathi", "ji", "la", "na", "ne", "ni", "ko"}
 
 // Match ranks candidates by how well heard fits their name, best first,
 // leaving out poor fits. Spellings are compared by sound, so "Shrikant",
@@ -101,11 +103,34 @@ func similar(heard, name string) float64 {
 	h, n := sound(heard), sound(name)
 	best := ratio(h, n)
 	for _, s := range suffixes {
-		if t, ok := strings.CutSuffix(h, sound(s)); ok && len(t) >= 3 {
-			best = max(best, ratio(t, n))
+		t, ok := strings.CutSuffix(h, sound(s))
+		if !ok || len(t) < 3 {
+			continue
+		}
+		for _, u := range stems(t) {
+			best = max(best, ratio(u, n))
 		}
 	}
 	return best
+}
+
+// stems undoes how Marathi bends a name before an ending: "कांबळ्याचे"
+// is Kamble's, and the polite "जाधवांचे", "मोरेंचे" are Jadhav's, More's.
+func stems(t string) []string {
+	out := []string{t}
+	for _, plural := range []string{"an", "n"} {
+		if u, ok := strings.CutSuffix(t, plural); ok && len(u) >= 3 {
+			out = append(out, u)
+		}
+	}
+	for _, u := range out[:len(out):len(out)] {
+		for _, bent := range []string{"ia", "i"} {
+			if v, ok := strings.CutSuffix(u, bent); ok && len(v) >= 3 {
+				out = append(out, v+"e", v)
+			}
+		}
+	}
+	return out
 }
 
 func ratio(a, b string) float64 {

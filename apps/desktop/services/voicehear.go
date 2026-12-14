@@ -64,9 +64,11 @@ func (v *Voice) Hear(ctx context.Context, f HearForm) (VoiceResult, error) {
 	for i := range rows[:min(len(rows), promptNames)] {
 		names = append(names, rows[i].Name)
 	}
-	// Example lines teach the model to write names in English letters and
-	// amounts in digits; the names make them easier to catch.
-	prompt := "Ramesh Kumar 50 udhaar. Sunita 200 UPI jama. Gurpreet 1200 cash. " + strings.Join(names, ", ") + "."
+	// Example lines, Hindi and Marathi, teach the model to write names in
+	// English letters and amounts in digits; the names make them easier
+	// to catch.
+	prompt := "Ramesh Kumar 50 udhaar. Sunita 200 UPI jama. Kamble che 200 rupaye manda. Patil ni 500 dile. " +
+		strings.Join(names, ", ") + "."
 	start := time.Now()
 	text, engine, err := v.transcribe(ctx, pcm, prompt)
 	if err != nil {

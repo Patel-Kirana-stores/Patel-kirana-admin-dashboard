@@ -22,3 +22,14 @@ The owner wants to start voice entry the way "OK Google" works, without pressing
 - Windows shows the microphone-in-use icon while the app is open with the wake phrase on.
 - The en-US recogniser may miss the phrase in a strong accent or a loud shop. F3 and Speak always work. If misses are common, the threshold (0.8) is the first thing to tune.
 - The log now records each clip's length (`clip_ms`, never its words), to tune the pause against real use.
+
+## Addendum: Marathi at the counter (2026-12-14)
+
+The owner's father says entries the Marathi way: "कांबळेचे 200 रुपये मांडा". The parser now handles:
+- **Schwa dropping:** Devanagari is written in Latin letters with the "a" that isn't said dropped, so "सुरेशनी" is "sureshnii" and matches Suresh.
+- **Name endings and polite plurals:** -चे/-चा/-ची/-ने/-नी/-ला/-कडून and polite plurals ("जाधवांचे", "मोरेंचे") are matched by name.
+- **Marathi numbers:** 1–100, and hundreds said as one word (दोनशे, दीडशे, अडीचशे, साडेतीनशे, पावणेदोनशे).
+- **Marathi words:** the verbs (मांडा/लिहा/घेतलं = udhaar; दिले/भरले/जमा/आले = payment), payment words (रोख, फोनपे), and filler words.
+- **Speech-to-text prompt:** it now carries Marathi examples in English letters.
+
+These were tested with written sentences only. How well the speech service writes down spoken Marathi still has to be tried at the counter.

@@ -69,8 +69,10 @@ func ParseAll(text string) []Heard {
 		}
 		e = entry{}
 	}
-	for _, raw := range tokens(text) {
+	toks := tokens(text)
+	for i, raw := range toks {
 		w := fold(raw)
+		nextAmount := i+1 < len(toks) && amountWord(fold(toks[i+1]))
 		switch {
 		case w == "":
 		case e.num.take(w):
@@ -87,7 +89,7 @@ func ParseAll(text string) []Heard {
 		case cashWords[w]:
 			e.setMethod(MethodCash, flush)
 		case stopWords[w]:
-		case e.num.seen && keyword(w) != "":
+		case e.num.seen && !nextAmount && keyword(w) != "":
 			// A misheard "udhaar" or "jama" after the amount ("200 rupis
 			// odhaar") is that word, not the next customer's name.
 			switch keyword(w) {
@@ -109,12 +111,30 @@ func ParseAll(text string) []Heard {
 }
 
 // dropStray leaves out entries with no amount when others have one: stray
-// words after the last entry ("…udhaar, thank you") are not an entry.
+// words after an entry ("…udhaar, thank you", "200 रुपये खात्यावर मांडा")
+// are not an entry, though a kind or method in them is the entry's.
 func dropStray(in []Heard) []Heard {
 	if !slices.ContainsFunc(in, func(h Heard) bool { return h.Rupees > 0 }) {
 		return in
 	}
-	return slices.DeleteFunc(in, func(h Heard) bool { return h.Rupees == 0 })
+	out := in[:0]
+	for _, h := range in {
+		if h.Rupees > 0 {
+			out = append(out, h)
+			continue
+		}
+		if len(out) == 0 {
+			continue
+		}
+		last := &out[len(out)-1]
+		if last.Kind == KindUnknown {
+			last.Kind = h.Kind
+		}
+		if last.Method == MethodUnknown {
+			last.Method = h.Method
+		}
+	}
+	return out
 }
 
 // keyword finds the entry word a misheard word is close to: "udhaar" or
@@ -251,7 +271,8 @@ func (n *number) take(w string) bool {
 		n.seen = true
 		return true
 	}
-	if v, ok := scales[w]; ok && n.seen || ok && w != fold("so") {
+	// "so" and "she" are also English words: a scale only after a number.
+	if v, ok := scales[w]; ok && (n.seen || w != "so" && w != "she") {
 		if n.cur == 0 {
 			n.cur = 1
 		}
