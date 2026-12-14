@@ -211,6 +211,7 @@ The khata is used at the counter by people who may have little schooling, so it 
 
 - **Full khata** (from "Full khata", `--khata-wide` 760 px): the same header, "Customer since", owner actions (Edit, Opening balance once, Remove customer / Bring back; a customer can't be removed while they owe or hold an advance), and the ledger: newest first, time · kind · note · by whom, signed amount (`+` red udhaar, `−` green payment), "Bal. ₹160", sync icon. Reversed entries are struck through with a "Reversed" tag. **Undo** (2 minutes) or **Reverse** (with a reason). "Show older entries (100 of 340)" pages by 100. Back or `Esc` returns to the amount.
 - **All customers** (from the links, 760 px): "Back to search", then the list with tabs **All · Dues · Removed** and Sort (Name · Amount due · Oldest due · Recent). Choosing one opens its amount step.
+- **Voice entry** (`F3` or the **Speak** button, mic icon, in the Khata header; ADR 0011): a dark bar at the bottom centre (toast colours) shows "Listening…" with a pulsing red mic, **Cancel** and **Done**, then "Understanding…". The result opens the customer at the check step, or fills the search box. No full-screen loader.
 - **Quick entry** (`F2` or the sidebar button, from any screen): a dialog with steps 1–3 (no "Add new customer"); saving closes it.
 - **Customer dialog** (add/edit): name, mobile (10 digits, `+91`/0 accepted, unique), note, credit limit (owner only). A name like an existing customer's ("Ramesh Kumar" / "ramesh kumar", or one letter apart in names of 8+ letters) lists them with **Open**; adding anyway needs "Add as a different customer" and a note to tell them apart. **Opening balance dialog** (owner): owes / paid in advance, amount, note; once per customer.
 
@@ -289,6 +290,7 @@ The app is local-first, so most things never load. These rules keep it feeling i
 | `↑ ↓` / `Enter` | Move through results / open |
 | `Esc` | Clear search, close panel or dialog |
 | `F2` | Quick khata entry from anywhere |
+| `F3` | Voice entry: start listening; `F3` or `Enter` again to finish, `Esc` to cancel |
 | `↑ ↓` / `Shift ↑ ↓` (in an amount) | ±₹10 / ±₹100 |
 | `U` / `R` (in an amount) | Udhaar given / Payment received → the check |
 | `Enter` / `Ctrl+Enter` (in the check) | Save / save despite warnings |

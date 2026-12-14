@@ -121,6 +121,14 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 		MinHeight:        640,
 		BackgroundColour: application.NewRGB(0xFF, 0xFF, 0xFF), // --page
 		URL:              "/",
+		// Voice entry (ADR 0011) needs the microphone; the window shows only
+		// the app's own pages, so it gets it without a prompt and nothing else.
+		Permissions: map[application.PermissionType]application.Permission{
+			application.PermissionMicrophone:    application.PermissionAllow,
+			application.PermissionCamera:        application.PermissionDeny,
+			application.PermissionGeolocation:   application.PermissionDeny,
+			application.PermissionNotifications: application.PermissionDeny,
+		},
 	})
 	if err := app.Run(); err != nil {
 		return fmt.Errorf("run window: %w", err)
@@ -194,6 +202,7 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, open openers, l
 			application.NewService(services.NewMessages(khata, db, open.url, session, time.Now, log)),
 			application.NewService(services.NewSettings(db, backups, open.folder, session, time.Now, log)),
 			application.NewService(services.NewCloud(link, db, session, log)),
+			application.NewService(services.NewVoice(speechEngine(cfg), khata, session, log)),
 		},
 		backups:   backups,
 		cloud:     link,

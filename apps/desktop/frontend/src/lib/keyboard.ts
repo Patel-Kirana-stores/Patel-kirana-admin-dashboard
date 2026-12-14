@@ -11,6 +11,7 @@ export type Shortcut =
   | { kind: 'focusSearch' }
   | { kind: 'switchTab'; tab: Tab }
   | { kind: 'quickEntry' }
+  | { kind: 'voice' }
   | { kind: 'lock' }
   | { kind: 'newCustomer' }
   | { kind: 'undoEntry' };
@@ -31,6 +32,9 @@ export interface KeyLike {
 export function shortcutFor(e: KeyLike): Shortcut | null {
   if (e.key === 'F2' && !e.ctrlKey && !e.altKey && !e.metaKey) {
     return { kind: 'quickEntry' };
+  }
+  if (e.key === 'F3' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    return { kind: 'voice' };
   }
   if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'l') {
     return { kind: 'lock' };

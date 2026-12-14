@@ -17,6 +17,8 @@
   import { khata } from '../stores/khata.svelte';
   import { nav } from '../stores/nav.svelte';
   import { session } from '../stores/session.svelte';
+  import { voice } from '../stores/voice.svelte';
+  import type { VoiceResult } from '../api/voice';
   import { whatsapp } from '../stores/whatsapp.svelte';
 
   // DESIGN.md §6.4: one column, one step at a time. Type a name → the
@@ -79,6 +81,23 @@
     });
   });
 
+  // Voice entry (ADR 0011): once the heard customer's amount step is open,
+  // fill it in and go to the check. The person still presses Enter.
+  $effect(() => {
+    const p = voice.pending;
+    if (!p || khata.view !== 'entry' || khata.selectedId !== p.customerId || draft.customerId !== p.customerId) return;
+    untrack(() => void fill(voice.take()));
+  });
+
+  async function fill(v: VoiceResult | null): Promise<void> {
+    if (!v) return;
+    if (v.amount) draft.setAmount(v.amount);
+    if (v.kind === 'udhaar' || v.kind === 'received') draft.setKind(v.kind);
+    entryFocus += 1;
+    if (!v.amount || !v.kind) return;
+    if ((await draft.openReview()) && (v.method === 'cash' || v.method === 'upi')) draft.method = v.method;
+  }
+
   function toFind(): void {
     khata.openFind();
     findFocus += 1;
@@ -91,6 +110,7 @@
 <div class="page">
   <PageHeader title={en.khata.title} subtitle={en.khata.subtitle}>
     {#snippet actions()}
+      <Button icon="mic" onclick={() => { nav.voice(); }} title="{en.voice.speak} ({en.voice.speakKey})">{en.voice.speak}</Button>
       <Button icon="bell" onclick={() => { whatsapp.dueOpen = true; }}>{en.whatsapp.due.open}</Button>
       <Button icon="notebook" onclick={() => { open = { kind: 'day' }; }}>{en.day.open}</Button>
       <Button icon="userPlus" onclick={() => { open = { kind: 'add', name: '' }; }}>{en.khata.addCustomer}</Button>
@@ -125,6 +145,7 @@
         focusRequest={findFocus}
         onchoose={(r: CustomerRow) => void khata.select(r.id)}
         onadd={(name: string) => { open = { kind: 'add', name }; }}
+        seed={{ text: voice.query, version: voice.queryVersion }}
       />
       <p class="keys">{f.keys}</p>
       {#if m}

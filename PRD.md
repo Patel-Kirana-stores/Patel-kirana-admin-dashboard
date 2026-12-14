@@ -60,7 +60,7 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 - Matches product name (English and Marathi), brand, size and **aliases** (local-language names in any script, common misspellings, e.g. "namak" → Tata salt 1 kg). Case- and accent-insensitive, typo-tolerant (1 edit for words of 4+ characters).
 - Each result shows the name with the Marathi name under it, brand and category, size, selling price, MRP (if different) and "price checked N days ago", with a warning when older than 30 days.
 - **Browse category by category:** chips for each category and its subcategories, with counts, narrow the list; a search runs inside the chosen category. The list shows 25 products a page with "1–25 of 64" and Previous / Next (also `PgUp` / `PgDn`).
-- Voice search (P1): Windows speech recognition, English and Hindi, offline where the OS supports it.
+- **Voice entry** (built, ADR 0011): press `F3` or **Speak** on the Khata screen and say the name, the amount and udhaar or payment ("Ramesh 50 udhaar", "Sunita ko do sau UPI mila"). It works in Hinglish, Hindi, Marathi and English, offline, on the laptop (whisper large-v3-turbo). A sure customer opens filled in at the check, and the person presses Enter. Otherwise the name goes in the search box. Voice never saves by itself.
 
 **Acceptance:** with 3,000 products, results update in ≤ 30 ms per keystroke on the reference laptop (§7). No network call is involved.
 

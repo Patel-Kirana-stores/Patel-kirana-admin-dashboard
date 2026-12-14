@@ -330,6 +330,14 @@ export interface FieldIssue {
 }
 
 /**
+ * HearForm is one spoken clip: 16 kHz mono 16-bit samples, little-endian,
+ * in base64.
+ */
+export interface HearForm {
+    "audio": string;
+}
+
+/**
  * HistoryRow is one price change. At is UTC (RFC 3339); the UI shows it in
  * Asia/Kolkata. Old values are empty for a newly added product.
  */
@@ -697,4 +705,41 @@ export interface Summary {
      * price changes in the last 7 days
      */
     "changesWeek": number;
+}
+
+/**
+ * VoiceResult is what was understood. CustomerID is set only when the name
+ * surely means one customer; otherwise Query goes in the search box.
+ */
+export interface VoiceResult {
+    "text": string;
+    "customerId": string;
+    "query": string;
+
+    /**
+     * "50", "99.50" or ""
+     */
+    "amount": string;
+
+    /**
+     * udhaar | received | ""
+     */
+    "kind": string;
+
+    /**
+     * cash | upi | ""
+     */
+    "method": string;
+}
+
+/**
+ * VoiceStatus says whether voice entry can be used here.
+ */
+export interface VoiceStatus {
+    "ready": boolean;
+
+    /**
+     * where the engine goes, for the owner
+     */
+    "folder": string;
 }

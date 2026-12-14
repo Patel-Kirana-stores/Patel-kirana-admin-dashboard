@@ -17,9 +17,12 @@
     limit?: number;
     onchoose: (row: CustomerRow) => void;
     onadd?: (name: string) => void;
+    /** text to put in the box, e.g. a name heard by voice entry; a new
+     * version puts it in again */
+    seed?: { text: string; version: number };
   }
 
-  let { label, placeholder, size = 'large', focusRequest = 0, limit = 5, onchoose, onadd }: Props = $props();
+  let { label, placeholder, size = 'large', focusRequest = 0, limit = 5, onchoose, onadd, seed }: Props = $props();
   const t = en.khata.find;
   const listId = $props.id();
   let text = $state('');
@@ -39,6 +42,14 @@
 
   $effect(() => {
     void search(text);
+  });
+
+  let seeded = 0;
+  $effect(() => {
+    if (seed && seed.version !== seeded) {
+      seeded = seed.version;
+      text = seed.text;
+    }
   });
 
   const typed = $derived(text.trim());

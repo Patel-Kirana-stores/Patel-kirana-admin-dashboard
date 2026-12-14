@@ -25,6 +25,18 @@
   const loadWhatsApp = () => import('./lib/components/WhatsAppDialog.svelte');
   const loadDue = () => import('./lib/components/DueDialog.svelte');
   const loadKhataStore = () => import('./lib/stores/khata.svelte');
+  const loadVoice = () => import('./lib/stores/voice.svelte');
+  const loadVoicePanel = () => import('./lib/components/VoicePanel.svelte');
+  // Voice entry loads on first use, so it costs nothing at start.
+  let voiceUsed = $state(false);
+  let voiceSeen = nav.voiceRequest;
+  $effect(() => {
+    const n = nav.voiceRequest;
+    if (n === voiceSeen) return;
+    voiceSeen = n;
+    voiceUsed = true;
+    void loadVoice().then((m) => m.voice.toggle());
+  });
 
   onMount(() => {
     void session.load();
@@ -63,6 +75,7 @@
     e.preventDefault();
     if (s.kind === 'switchTab') nav.show(s.tab);
     else if (s.kind === 'quickEntry') quickOpen = true;
+    else if (s.kind === 'voice') nav.voice();
     else if (s.kind === 'lock') void session.signOut();
     else if (s.kind === 'newCustomer') nav.newCustomer();
     else if (s.kind === 'undoEntry') void loadKhataStore().then((m) => m.khata.undoLast());
@@ -107,6 +120,9 @@
   {/if}
   {#if whatsapp.dueOpen}
     {#await loadDue() then m}<m.default onclose={() => { whatsapp.dueOpen = false; }} />{/await}
+  {/if}
+  {#if voiceUsed}
+    {#await loadVoicePanel() then m}<m.default />{/await}
   {/if}
   {#if whatsapp.target}
     {#key whatsapp.target}

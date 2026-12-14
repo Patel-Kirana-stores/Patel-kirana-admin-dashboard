@@ -24,6 +24,7 @@ describe('shortcutFor', () => {
     ['Ctrl+Z undoes the last entry', key({ key: 'z', ctrlKey: true }), { kind: 'undoEntry' }],
     ['Ctrl+Z from a search box', key({ key: 'Z', ctrlKey: true, inTextField: true }), { kind: 'undoEntry' }],
     ['F2 opens quick entry', key({ key: 'F2' }), { kind: 'quickEntry' }],
+    ['F3 starts or finishes voice entry', key({ key: 'F3' }), { kind: 'voice' }],
     ['Ctrl+L locks', key({ key: 'l', ctrlKey: true }), { kind: 'lock' }],
   ])('%s', (_name, input, want) => {
     expect(shortcutFor(input)).toEqual(want);
@@ -40,6 +41,7 @@ describe('shortcutFor', () => {
     ['Ctrl+Z while typing a note or amount is text undo', key({ key: 'z', ctrlKey: true, inTextField: true, nativeUndo: true })],
     ['Ctrl+Shift+Z', key({ key: 'z', ctrlKey: true, shiftKey: true })],
     ['Ctrl+F2', key({ key: 'F2', ctrlKey: true })],
+    ['Alt+F3', key({ key: 'F3', altKey: true })],
   ])('ignores %s', (_name, input) => {
     expect(shortcutFor(input)).toBeNull();
   });

@@ -8,6 +8,7 @@ import * as Cloud from "./cloud.js";
 import * as Khata from "./khata.js";
 import * as Messages from "./messages.js";
 import * as Settings from "./settings.js";
+import * as Voice from "./voice.js";
 export {
     Access,
     App,
@@ -15,7 +16,8 @@ export {
     Cloud,
     Khata,
     Messages,
-    Settings
+    Settings,
+    Voice
 };
 
 export type {
@@ -37,6 +39,7 @@ export type {
     EntrySaved,
     EntryWarning,
     FieldIssue,
+    HearForm,
     HistoryRow,
     ImportPreview,
     ImportRow,
@@ -61,5 +64,7 @@ export type {
     Shelf,
     ShelfCount,
     StaleList,
-    Summary
+    Summary,
+    VoiceResult,
+    VoiceStatus
 } from "./models.js";
