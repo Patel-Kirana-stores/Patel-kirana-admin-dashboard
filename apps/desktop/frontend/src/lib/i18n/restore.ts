@@ -1,5 +1,7 @@
 // Strings for restoring a shop from the cloud copy (AGENTS.md §11), kept
 // apart from en.ts so they load only on the first-run screen (§6.3).
+const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
+
 export const restoreText = {
   offer: 'Moving to a new laptop?',
   offerLink: 'Restore your shop from the cloud copy',
@@ -12,14 +14,15 @@ export const restoreText = {
   find: 'Find my shop',
   finding: 'Looking…',
   pick: 'Shop to restore',
-  shopLine: (customers: number, entries: number) => `${customers} customers · ${entries} khata entries`,
+  shopLine: (customers: number, entries: number) =>
+    `${count(customers, 'customer', 'customers')} · ${count(entries, 'khata entry', 'khata entries')}`,
   lastEntry: (when: string) => `Last entry ${when}`,
   noEntries: 'No khata entries yet',
   restore: 'Restore this shop',
   restoring: 'Bringing your shop back… This takes less than a minute.',
   doneTitle: 'Your shop is restored',
   done: (customers: number, entries: number, products: number) =>
-    `${customers} customers, ${entries} khata entries and ${products} products are back, checked against the cloud copy.`,
+    `${count(customers, 'customer', 'customers')}, ${count(entries, 'khata entry', 'khata entries')} and ${count(products, 'product', 'products')} are back, checked against the cloud copy.`,
   balance: (b: string) => `Khata total: ${b}`,
   restartHint: 'The app closes and opens again to finish. Then choose your login.',
   restart: 'Restart the app',

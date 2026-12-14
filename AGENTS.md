@@ -88,6 +88,7 @@ wails3 doctor                           # check the Wails toolchain (Go ≥ 1.26
 cd apps/desktop && wails3 dev           # dev mode with hot reload (Vite on 127.0.0.1:9245)
 cd apps/desktop && wails3 build         # production build → apps/desktop/bin/StoreManager.exe
 cd apps/desktop && wails3 task build:server DEV=true   # GUI-less HTTP build on 127.0.0.1 for Playwright E2E only; never shipped
+cd apps/desktop/frontend && npm run e2e   # Playwright click-through on installed Edge; set PKS_E2E_DATABASE_URL to a throwaway Postgres for the cloud + restore part
 cd apps/desktop && wails3 package       # per-user NSIS installer → bin/ (needs makensis); add UPDATE_FEED=https://…/latest.json for a release
 go run ./scripts/release sign -key <key file> -exe apps/desktop/bin/StoreManager.exe -version X.Y.Z -url https://…/StoreManager.exe -notes "…" -out latest.json   # ADR 0016
 
