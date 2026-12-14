@@ -42,7 +42,7 @@ jobs:
       - run: npm run lint
       - run: npm run test
       - run: npm run build
-      - name: Bundle size budget (JS ≤ 60 KB, CSS ≤ 12 KB gzip)
+      - name: Bundle size budget (start JS ≤ 60 KB, all JS ≤ 120 KB, CSS ≤ 13 KB gzip)
         run: npm run size
       - uses: actions/upload-artifact@v4
         with:
@@ -88,6 +88,18 @@ jobs:
         run: |
           go test -race -shuffle=on -cover ./... | tee test.txt
           go run ./scripts/covercheck < test.txt
+      - name: Start the runner's Postgres (throwaway; the tests drop schema pks)
+        shell: pwsh
+        run: |
+          Set-Service postgresql-x64-* -StartupType Manual
+          Start-Service postgresql-x64-*
+          & "$env:PGBIN\pg_isready.exe" -h 127.0.0.1 -p 5432 -t 30
+      - name: Cloud tests against a real Postgres, incl. the restore drill (§12.2.5)
+        shell: bash
+        env:
+          CGO_ENABLED: "1"
+          PKS_TEST_DATABASE_URL: postgres://postgres:root@127.0.0.1:5432/postgres?sslmode=disable
+        run: go test -race -p 1 -count=1 -cover ./internal/store/postgres/
       - name: Crash test, long (nightly)
         if: github.event_name == 'schedule'
         shell: bash
@@ -102,6 +114,7 @@ jobs:
           go test -run='^$' -fuzz='^FuzzString$' -fuzztime=10m ./internal/money/
           go test -run='^$' -fuzz='^FuzzLedgerOperations$' -fuzztime=10m ./internal/ledger/
           go test -run='^$' -fuzz='^FuzzEntryValidate$' -fuzztime=10m ./internal/ledger/
+          go test -run='^$' -fuzz='^FuzzVerify$' -fuzztime=10m ./internal/update/
       - name: govulncheck
         shell: bash
         run: |
@@ -152,8 +165,55 @@ jobs:
           size=$(stat -c %s apps/desktop/bin/StoreManager.exe)
           echo "StoreManager.exe: $((size / 1024 / 1024)) MB"
           test "$size" -le $((25 * 1024 * 1024))
+      - name: Installer (per-user NSIS, ADR 0016; unsigned, no certificate)
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          $env:PATH = "${env:ProgramFiles(x86)}\NSIS;$env:PATH"
+          makensis -VERSION
+          wails3 package
+          Get-ChildItem bin\*installer*.exe | ForEach-Object { "{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
       - uses: actions/upload-artifact@v4
         with:
           name: StoreManager-windows-amd64
-          path: apps/desktop/bin/StoreManager.exe
+          path: |
+            apps/desktop/bin/StoreManager.exe
+            apps/desktop/bin/*installer*.exe
+          retention-days: 7
+
+  e2e:
+    needs: frontend
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/frontend/package-lock.json
+      - run: go install github.com/wailsapp/wails/v3/cmd/wails3@${{ env.WAILS_VERSION }}
+      - name: Server-mode build (GUI-less, for tests only)
+        working-directory: apps/desktop
+        run: wails3 task build:server DEV=true
+      - name: Start the runner's Postgres for the cloud copy and restore
+        shell: pwsh
+        run: |
+          Set-Service postgresql-x64-* -StartupType Manual
+          Start-Service postgresql-x64-*
+          & "$env:PGBIN\pg_isready.exe" -h 127.0.0.1 -p 5432 -t 30
+      - name: Playwright click-through on the runner's Edge (§12.2.7)
+        working-directory: apps/desktop/frontend
+        env:
+          PKS_E2E_DATABASE_URL: postgres://postgres:root@127.0.0.1:5432/postgres?sslmode=disable
+        run: |
+          npm ci
+          npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-traces
+          path: apps/desktop/frontend/test-results
           retention-days: 7
