@@ -772,6 +772,51 @@ export interface Summary {
 }
 
 /**
+ * UpdateView is what the Settings screen shows.
+ */
+export interface UpdateView {
+    /**
+     * this app's version
+     */
+    "current": string;
+
+    /**
+     * this build looks for updates
+     */
+    "enabled": boolean;
+
+    /**
+     * newest release seen; "" until a check
+     */
+    "latest": string;
+
+    /**
+     * the newest release's one line
+     */
+    "notes": string;
+
+    /**
+     * downloaded and checked: restart to use
+     */
+    "ready": boolean;
+
+    /**
+     * a check or download is running
+     */
+    "checking": boolean;
+
+    /**
+     * RFC 3339 of the last finished check
+     */
+    "checked": string;
+
+    /**
+     * the last check didn't finish
+     */
+    "failed": boolean;
+}
+
+/**
  * VoiceEntry is one entry understood. CustomerID is set only when the name
  * surely means one customer; otherwise Choices lists the likely ones (none
  * when nobody fits, and Query is the name heard, for adding them).

@@ -11,6 +11,11 @@ const access = {
 vi.mock('../api/access', () => access);
 const settings = { getSettings: vi.fn(), backupNow: vi.fn(), openBackupFolder: vi.fn() };
 vi.mock('../api/settings', () => settings);
+vi.mock('../api/updates', () => ({
+  updateState: vi.fn().mockResolvedValue({ ok: true, value: { current: '0.1.0', enabled: false, latest: '', notes: '', ready: false, checking: false, checked: '', failed: false } }),
+  checkForUpdate: vi.fn(),
+  restartToUpdate: vi.fn(),
+}));
 
 const { default: Settings } = await import('./Settings.svelte');
 const { toasts } = await import('../feedback/toasts.svelte');

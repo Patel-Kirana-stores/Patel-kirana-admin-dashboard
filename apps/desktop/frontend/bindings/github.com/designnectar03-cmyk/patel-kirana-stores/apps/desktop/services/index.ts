@@ -9,6 +9,7 @@ import * as Khata from "./khata.js";
 import * as Messages from "./messages.js";
 import * as Restore from "./restore.js";
 import * as Settings from "./settings.js";
+import * as Updates from "./updates.js";
 import * as Voice from "./voice.js";
 export {
     Access,
@@ -19,6 +20,7 @@ export {
     Messages,
     Restore,
     Settings,
+    Updates,
     Voice
 };
 
@@ -71,6 +73,7 @@ export type {
     ShelfCount,
     StaleList,
     Summary,
+    UpdateView,
     VoiceEntry,
     VoiceKeyForm,
     VoiceResult,

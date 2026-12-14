@@ -29,6 +29,7 @@ import (
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/postgres"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/sqlite"
 	pksync "github.com/designnectar03-cmyk/patel-kirana-stores/internal/sync"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/update"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/voice"
 )
 
@@ -117,12 +118,16 @@ func runApp(cfg Config, again *atomic.Bool, log, wailsLog *slog.Logger) (err err
 	if err != nil {
 		return err
 	}
+	if w.exe != "" {
+		update.Tidy(w.exe)
+	}
 	link = w.cloud
 	wg.Go(func() { w.backups.Run(ctx, time.Hour, log) })
 	wg.Go(func() { w.session.Run(ctx, services.FlushEvery, log) })
 	wg.Go(func() { w.cloud.resume(ctx, os.Getenv, log) })
 	wg.Go(func() { w.cloud.worker.Run(ctx, time.After) })
 	wg.Go(func() { w.wake.Run(ctx, time.After) })
+	wg.Go(func() { w.updates.Run(ctx, time.After) })
 	log.Info("started", "version", version, "products", w.products, "customers", w.customers,
 		"startup_ms", time.Since(start).Milliseconds())
 
@@ -157,6 +162,12 @@ func runApp(cfg Config, again *atomic.Bool, log, wailsLog *slog.Logger) (err err
 	if err := app.Run(); err != nil {
 		return fmt.Errorf("run window: %w", err)
 	}
+	// A downloaded update takes over from the next start (ADR 0016).
+	if w.updates.State().Ready {
+		if err := w.updates.Install(ctx); err != nil {
+			log.Error("install update on exit", "err", err)
+		}
+	}
 	log.Info("stopped")
 	return nil
 }
@@ -176,6 +187,8 @@ type wiring struct {
 	session   *services.Session
 	cloud     *cloudLink
 	wake      *voice.Wake
+	updates   *services.Updates
+	exe       string
 	products  int
 	customers int
 }
@@ -225,6 +238,8 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, open openers, l
 			a.Event.Emit(services.EventWake)
 		}
 	}, log)
+	exe := executable(log)
+	updates := services.NewUpdates(updateSource(exe, log), exe, version, session, open.restart, time.Now, log)
 	return wiring{
 		services: []application.Service{
 			application.NewService(services.NewApp(db, session, version, log)),
@@ -239,10 +254,13 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, open openers, l
 				Cloud: postgres.Reader{}, Local: db, Paths: restore.PathsFor(cfg.DBPath), Device: id.Device,
 				Secrets: newSecrets(secretCloud), Restart: open.restart, Now: time.Now, Log: log,
 			})),
+			application.NewService(updates),
 		},
 		backups:   backups,
 		cloud:     link,
 		wake:      wake,
+		updates:   updates,
+		exe:       exe,
 		session:   session,
 		products:  cat.Count(),
 		customers: khata.Totals().Active,

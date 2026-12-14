@@ -33,6 +33,7 @@ var floors = map[string]float64{
 	"internal/logfile":      85,
 	"internal/store/sqlite": 85,
 	"internal/restore":      85,
+	"internal/update":       85,
 	"internal/whatsapp":     85,
 	"apps/desktop/services": 80,
 }

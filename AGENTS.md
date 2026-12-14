@@ -63,10 +63,12 @@ patel-kirana-stores/
 │  │  └─ postgres/             # sqlc output + repo implementations + migrations/
 │  ├─ logfile/                 # Rotating desktop log file (7 × 5 MB)
 │  ├─ backup/
+│  ├─ restore/                 # Restore a shop from the cloud copy onto a new laptop (ADR 0015)
+│  ├─ update/                  # Signed self-update: feed check, download, swap (ADR 0016)
 │  ├─ invoice/                 # P1: AI invoice reading (server side)
 │  ├─ whatsapp/                # P1: Meta Cloud API client (server side)
 │  └─ testutil/                # Fixtures, fake clock, Postgres test container helpers
-├─ scripts/                    # Dev tooling: covercheck (coverage floors), benchgate (benchmark gate), appicon.py, seed data, chaos runner
+├─ scripts/                    # Dev tooling: covercheck (coverage floors), benchgate (benchmark gate), release (update signing), appicon.py, seed data, chaos runner
 ├─ docs/decisions/             # Short ADRs: NNNN-title.md
 ├─ PRD.md · DESIGN.md · AGENTS.md · README.md
 └─ go.mod
@@ -86,7 +88,8 @@ wails3 doctor                           # check the Wails toolchain (Go ≥ 1.26
 cd apps/desktop && wails3 dev           # dev mode with hot reload (Vite on 127.0.0.1:9245)
 cd apps/desktop && wails3 build         # production build → apps/desktop/bin/StoreManager.exe
 cd apps/desktop && wails3 task build:server DEV=true   # GUI-less HTTP build on 127.0.0.1 for Playwright E2E only; never shipped
-cd apps/desktop && wails3 package       # Windows NSIS installer (M4; needs makensis)
+cd apps/desktop && wails3 package       # per-user NSIS installer → bin/ (needs makensis); add UPDATE_FEED=https://…/latest.json for a release
+go run ./scripts/release sign -key <key file> -exe apps/desktop/bin/StoreManager.exe -version X.Y.Z -url https://…/StoreManager.exe -notes "…" -out latest.json   # ADR 0016
 
 # Server
 go run ./apps/server/cmd/server
@@ -136,7 +139,7 @@ Keep `README.md` and this section in sync with the real commands.
 1. The UI **only** talks to Go bindings. The frontend never calls the network.
 2. Every user action reads and writes **local SQLite only** and returns. Nothing a user does waits on the network.
 3. Every write that must reach the cloud is written **in the same SQLite transaction** as an outbox row. If the transaction commits, the change will eventually sync; if it doesn't, neither exists.
-4. The sync worker is the **only** code that talks to the server from the desktop. The one other network call is opt-in voice entry to Cloudflare Workers AI (ADR 0012), with the laptop model as its offline fallback. The "PKS" wake listener (ADR 0013) is local only.
+4. The sync worker is the **only** code that talks to the server from the desktop. The other network calls are opt-in voice entry to Cloudflare Workers AI (ADR 0012), with the laptop model as its offline fallback, and the daily check for a signed app update (ADR 0016). The "PKS" wake listener (ADR 0013) is local only.
 5. The cloud is the master copy for restore and for other devices, but the shop must work for days without it.
 
 ## 5. Go code rules
@@ -298,7 +301,7 @@ Every new or changed endpoint ships with tests for **all** of these:
 - **Owner password:** argon2id (`golang.org/x/crypto/argon2`), per-hash salt; 5 failed tries → 30 s wait, doubling. Compare with `subtle.ConstantTimeCompare`. Sessions end at 15 days, or 7 days unused (ADR 0007).
 - **Local data at rest:** the SQLite file sits in the user's app data folder with user-only permissions. The device token is in Windows Credential Manager, never in the file.
 - **Transport:** HTTPS only (TLS 1.2+), certificate verification never disabled.
-- **Desktop updates (M4):** downloads are verified with an ed25519 signature (public key compiled into the app) before replacing the binary.
+- **Desktop updates (ADR 0016):** the feed is verified with an ed25519 signature (public key compiled into the app) and the download with the signed SHA-256 and size before it replaces the binary. The private key never enters the repo or CI.
 - **Roles enforced in Go**, in the bindings and on the server, never only in the UI.
 - **Least privilege:** the server's Postgres role can't drop tables or bypass RLS; migrations run with a separate role.
 - **Scanners in CI:** `govulncheck`, `gosec` (via golangci-lint), `npm audit --omit=dev` for the frontend. High-severity findings block merging.
