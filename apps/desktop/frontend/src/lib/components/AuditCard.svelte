@@ -1,10 +1,10 @@
 <script lang="ts">
   import { auditLog, type AuditRow } from '../api/access';
   import { formatWhen } from '../format';
-  import { en } from '../i18n/en';
+  import { settingsText } from '../i18n/settings';
   import Card from './Card.svelte';
 
-  const t = en.settings;
+  const t = settingsText;
   let rows = $state<AuditRow[]>([]);
 
   $effect(() => {

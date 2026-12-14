@@ -104,7 +104,7 @@ Priorities: **P0** = needed for launch, **P1** = soon after launch, **P2** = lat
 - **One owner, login ID and password** (ADR 0007): no helpers, roles, PINs or auto-lock. First run asks the owner's name, a login ID, an optional email and a password (8+ characters; common passwords refused), hashed with argon2id. 5 wrong passwords → 30 s wait, doubling up to 1 hour, kept across restarts.
 - **Session:** stays signed in while the app is used, across restarts; ends 15 days after signing in, after 7 days without use, or on **Sign out** (`Ctrl+L`).
 - **Settings → Your login:** edit name, login ID and email (needs the current password), change password, sign out.
-- **Forgot password** (to do): a reset code by email once the owner adds SMTP settings.
+- **Forgot password:** a recovery key, shown once at setup and replaced each time it is used, sets a new password from the sign-in screen (ADR 0014).
 - **Security log** of sign-ins, wrong passwords, pauses, login changes, reversals and undos, visible to the owner.
 - **Devices** in Settings. The owner can see and revoke any device.
 

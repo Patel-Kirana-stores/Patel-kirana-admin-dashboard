@@ -15,7 +15,7 @@ const { pick } = await import('../api/khata');
 const owner = { id: 'o1', name: 'Ramesh', role: 'owner' };
 
 function state(extra: object = {}) {
-  return { ok: true, value: { needsSetup: false, me: null, expired: false, ...extra } };
+  return { ok: true, value: { needsSetup: false, me: null, expired: false, hasRecoveryKey: true, ...extra } };
 }
 
 beforeEach(() => {
@@ -56,8 +56,11 @@ describe('Session', () => {
     const form = { name: 'Ramesh', login: 'r', email: '', password: 'x', confirm: 'x' };
     expect(await s.setup(form)).toMatchObject({ fields: { login: 'login_format' } });
     expect(s.status).toBe('loading');
-    api.setup.mockResolvedValueOnce({ ok: true, value: owner });
+    api.setup.mockResolvedValueOnce({ ok: true, value: { me: owner, recoveryKey: 'AAAAA-BBBBB-CCCCC-DDDDD' } });
     expect(await s.setup(form)).toBeNull();
+    expect(s.newKey).toBe('AAAAA-BBBBB-CCCCC-DDDDD');
+    s.keyShown();
+    expect(s.newKey).toBeNull();
     expect(s.status).toBe('signedIn');
     expect(toasts.items.at(-1)?.text).toBe(en.setup.done('Ramesh'));
   });

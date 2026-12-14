@@ -27,6 +27,10 @@
   const loadKhataStore = () => import('./lib/stores/khata.svelte');
   const loadVoice = () => import('./lib/stores/voice.svelte');
   const loadVoicePanel = () => import('./lib/components/VoicePanel.svelte');
+  const loadKeyDialog = () => import('./lib/components/RecoveryKeyDialog.svelte');
+  const loadMakeKey = () => import('./lib/components/MakeKeyDialog.svelte');
+  // A login without a recovery key is asked once per sign-in to make one.
+  let keyLater = $state(false);
   // Voice entry loads on first use, so it costs nothing at start.
   let voiceUsed = $state(false);
   let voiceSeen = nav.voiceRequest;
@@ -133,6 +137,13 @@
   {/if}
   {#if whatsapp.dueOpen}
     {#await loadDue() then m}<m.default onclose={() => { whatsapp.dueOpen = false; }} />{/await}
+  {/if}
+  {#if session.newKey}
+    {#await loadKeyDialog() then m}<m.default code={session.newKey} onclose={() => { session.keyShown(); }} />{/await}
+  {:else if !session.hasRecoveryKey && !keyLater}
+    {#await loadMakeKey() then m}
+      <m.default nudge onclose={() => { keyLater = true; }} onmade={(k: string) => { session.keyMade(k); }} />
+    {/await}
   {/if}
   {#if voiceUsed}
     {#await loadVoicePanel() then m}<m.default />{/await}

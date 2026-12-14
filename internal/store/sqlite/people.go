@@ -56,9 +56,15 @@ func (db *DB) OwnerLogin(ctx context.Context) (auth.Login, error) {
 	if err := errors.Join(err1, err2); err != nil {
 		return auth.Login{}, fmt.Errorf("read owner login times: %w", err)
 	}
+	var recovered time.Time
+	if r.RecoveryAt != "" {
+		if recovered, err = time.Parse(timeLayout, r.RecoveryAt); err != nil {
+			return auth.Login{}, fmt.Errorf("read recovery key time: %w", err)
+		}
+	}
 	return auth.Login{
 		Person: id, Login: r.Login, Email: r.Email, PasswordHash: r.PasswordHash,
-		CreatedAt: created, UpdatedAt: updated,
+		RecoveryHash: r.RecoveryHash, RecoveryAt: recovered, CreatedAt: created, UpdatedAt: updated,
 	}, nil
 }
 
@@ -76,6 +82,7 @@ func (db *DB) SaveLogin(ctx context.Context, c auth.LoginChange) error {
 		l := &c.Login
 		if err := q.SaveOwnerLogin(ctx, sqlitedb.SaveOwnerLoginParams{
 			PersonID: l.Person.String(), Login: l.Login, Email: l.Email, PasswordHash: l.PasswordHash,
+			RecoveryHash: l.RecoveryHash, RecoveryAt: optTime(l.RecoveryAt),
 			CreatedAt: formatTime(l.CreatedAt), UpdatedAt: formatTime(l.UpdatedAt),
 		}); err != nil {
 			return fmt.Errorf("save owner login: %w", err)
@@ -231,4 +238,12 @@ func (db *DB) AuditLog(ctx context.Context, store ids.StoreID, limit int) ([]aut
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// optTime stores a zero time as "".
+func optTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return formatTime(t)
 }

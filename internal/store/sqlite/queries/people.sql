@@ -10,14 +10,15 @@ UPDATE people SET name = ?, role = ?, active = ?, updated_at = ?
 WHERE id = ? AND store_id = ?;
 
 -- name: GetOwnerLogin :one
-SELECT person_id, login, email, password_hash, created_at, updated_at FROM owner_login WHERE id = 1;
+SELECT person_id, login, email, password_hash, recovery_hash, recovery_at, created_at, updated_at FROM owner_login WHERE id = 1;
 
 -- name: SaveOwnerLogin :exec
-INSERT INTO owner_login (id, person_id, login, email, password_hash, created_at, updated_at)
-VALUES (1, ?, ?, ?, ?, ?, ?)
+INSERT INTO owner_login (id, person_id, login, email, password_hash, recovery_hash, recovery_at, created_at, updated_at)
+VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET
     person_id = excluded.person_id, login = excluded.login, email = excluded.email,
-    password_hash = excluded.password_hash, updated_at = excluded.updated_at;
+    password_hash = excluded.password_hash, recovery_hash = excluded.recovery_hash,
+    recovery_at = excluded.recovery_at, updated_at = excluded.updated_at;
 
 -- name: GetOwnerSession :one
 SELECT person_id, started_at, last_used_at FROM owner_session WHERE id = 1;

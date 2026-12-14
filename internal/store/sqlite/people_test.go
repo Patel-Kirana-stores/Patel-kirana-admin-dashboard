@@ -205,3 +205,26 @@ func TestBackupTo_WritesAReadableCopy(t *testing.T) {
 		t.Fatal("overwrote an existing backup")
 	}
 }
+
+func TestSaveLogin_KeepsTheRecoveryKey(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, _ := openTemp(t)
+	seed(t, db)
+	hash := []byte("argon2id$v=19$m=64,t=1,p=1$c2FsdHNhbHQ$a2V5a2V5a2V5a2V5a2V5a2V5")
+	l := auth.Login{Person: owner, Login: "suresh", PasswordHash: hash, CreatedAt: testutil.T0, UpdatedAt: testutil.T0}
+	if err := db.SaveLogin(ctx, auth.LoginChange{Login: l, Audit: auditEvent(1, auth.EventSetUp)}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := db.OwnerLogin(ctx); err != nil || got.RecoveryHash != nil || !got.RecoveryAt.IsZero() {
+		t.Fatalf("no key yet: %+v, %v", got, err)
+	}
+	l.RecoveryHash, l.RecoveryAt = []byte("argon2id$v=19$m=64,t=1,p=1$a2V5c2FsdA$cmVjb3ZlcnlyZWNvdmVyeQ"), testutil.T0.Add(time.Hour)
+	if err := db.SaveLogin(ctx, auth.LoginChange{Login: l, Audit: auditEvent(2, auth.EventRecoveryKeyMade)}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.OwnerLogin(ctx)
+	if err != nil || !bytes.Equal(got.RecoveryHash, l.RecoveryHash) || !got.RecoveryAt.Equal(l.RecoveryAt) {
+		t.Fatalf("with key: %+v, %v", got, err)
+	}
+}

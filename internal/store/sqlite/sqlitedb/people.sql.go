@@ -76,7 +76,7 @@ func (q *Queries) GetOwner(ctx context.Context, storeID string) (GetOwnerRow, er
 }
 
 const getOwnerLogin = `-- name: GetOwnerLogin :one
-SELECT person_id, login, email, password_hash, created_at, updated_at FROM owner_login WHERE id = 1
+SELECT person_id, login, email, password_hash, recovery_hash, recovery_at, created_at, updated_at FROM owner_login WHERE id = 1
 `
 
 type GetOwnerLoginRow struct {
@@ -84,6 +84,8 @@ type GetOwnerLoginRow struct {
 	Login        string
 	Email        string
 	PasswordHash []byte
+	RecoveryHash []byte
+	RecoveryAt   string
 	CreatedAt    string
 	UpdatedAt    string
 }
@@ -96,6 +98,8 @@ func (q *Queries) GetOwnerLogin(ctx context.Context) (GetOwnerLoginRow, error) {
 		&i.Login,
 		&i.Email,
 		&i.PasswordHash,
+		&i.RecoveryHash,
+		&i.RecoveryAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -194,11 +198,12 @@ func (q *Queries) ListAudit(ctx context.Context, arg ListAuditParams) ([]ListAud
 }
 
 const saveOwnerLogin = `-- name: SaveOwnerLogin :exec
-INSERT INTO owner_login (id, person_id, login, email, password_hash, created_at, updated_at)
-VALUES (1, ?, ?, ?, ?, ?, ?)
+INSERT INTO owner_login (id, person_id, login, email, password_hash, recovery_hash, recovery_at, created_at, updated_at)
+VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET
     person_id = excluded.person_id, login = excluded.login, email = excluded.email,
-    password_hash = excluded.password_hash, updated_at = excluded.updated_at
+    password_hash = excluded.password_hash, recovery_hash = excluded.recovery_hash,
+    recovery_at = excluded.recovery_at, updated_at = excluded.updated_at
 `
 
 type SaveOwnerLoginParams struct {
@@ -206,6 +211,8 @@ type SaveOwnerLoginParams struct {
 	Login        string
 	Email        string
 	PasswordHash []byte
+	RecoveryHash []byte
+	RecoveryAt   string
 	CreatedAt    string
 	UpdatedAt    string
 }
@@ -216,6 +223,8 @@ func (q *Queries) SaveOwnerLogin(ctx context.Context, arg SaveOwnerLoginParams) 
 		arg.Login,
 		arg.Email,
 		arg.PasswordHash,
+		arg.RecoveryHash,
+		arg.RecoveryAt,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)

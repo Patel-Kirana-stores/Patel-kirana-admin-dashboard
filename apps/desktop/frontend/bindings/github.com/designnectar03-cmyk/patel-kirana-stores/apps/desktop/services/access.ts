@@ -36,9 +36,25 @@ export function ChangePassword(f: $models.PasswordForm): $CancellablePromise<voi
 }
 
 /**
- * Setup creates the owner's login on the first run and signs them in.
+ * MakeRecoveryKey replaces the recovery key after checking the password.
  */
-export function Setup(f: $models.SetupForm): $CancellablePromise<$models.Me> {
+export function MakeRecoveryKey(current: string): $CancellablePromise<string> {
+    return $Call.ByID(2921087895, current);
+}
+
+/**
+ * Recover sets a new password with the recovery key and signs the owner
+ * in. The key is used up; the next one comes back to show once.
+ */
+export function Recover(f: $models.RecoverForm): $CancellablePromise<$models.Welcome> {
+    return $Call.ByID(794724471, f);
+}
+
+/**
+ * Setup creates the owner's login and first recovery key on the first run
+ * and signs them in.
+ */
+export function Setup(f: $models.SetupForm): $CancellablePromise<$models.Welcome> {
     return $Call.ByID(3576382986, f);
 }
 

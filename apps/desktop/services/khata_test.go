@@ -37,6 +37,7 @@ type shop struct {
 	messages *Messages
 	links    []string // WhatsApp links "opened"; tests never open anything
 	linkErr  error
+	key      string // the recovery key from setup
 }
 
 func newShop(t testing.TB) *shop {
@@ -86,7 +87,8 @@ func newShop(t testing.TB) *shop {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.owner = auth.Person{ID: id.Owner, Name: me.Name, Role: auth.RoleOwner}
+	s.owner = auth.Person{ID: id.Owner, Name: me.Me.Name, Role: auth.RoleOwner}
+	s.key = me.RecoveryKey
 	return s
 }
 

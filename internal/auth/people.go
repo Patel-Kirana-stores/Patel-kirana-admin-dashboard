@@ -20,6 +20,7 @@ const (
 	EventPasswordChanged = "password_changed"
 	EventAccountChanged  = "account_changed"
 	EventPasswordReset   = "password_reset"
+	EventRecoveryKeyMade = "recovery_key_made"
 )
 
 // Person is someone entries are recorded against: the owner. Rows written

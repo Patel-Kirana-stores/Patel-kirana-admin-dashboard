@@ -45,6 +45,7 @@ const (
 	RuleReverseReversal = "reverse_reversal"
 	RuleOpeningExists   = "opening_exists"
 	RuleSetupDone       = "setup_done"
+	RuleNoRecoveryKey   = "no_recovery_key" // forgot password, but no key was ever made
 	RuleTooManyCategory = "too_many_categories"
 	RuleNeedsConfirm    = "needs_confirm" // an entry with warnings was not confirmed
 	RuleSimilarName     = "similar_name"  // a customer with a similar name exists
@@ -165,6 +166,7 @@ var rules = []struct {
 	{ledger.ErrReverseReversal, RuleReverseReversal},
 	{ledger.ErrOpeningExists, RuleOpeningExists},
 	{auth.ErrSetupDone, RuleSetupDone},
+	{auth.ErrNoRecoveryKey, RuleNoRecoveryKey},
 	{catalog.ErrTooManyCategories, RuleTooManyCategory},
 	{customers.ErrNeedsConfirm, RuleNeedsConfirm},
 	{customers.ErrSimilarName, RuleSimilarName},
@@ -207,6 +209,8 @@ var fieldCodes = []struct {
 	{auth.ErrPasswordMismatch, "password_mismatch"},
 	{auth.ErrPasswordSame, "password_same"},
 	{auth.ErrWrongPassword, "wrong_password"},
+	{auth.ErrRecoveryKeyFormat, "key_format"},
+	{auth.ErrRecoveryKeyWrong, "key_wrong"},
 }
 
 func fieldCode(err error) string {

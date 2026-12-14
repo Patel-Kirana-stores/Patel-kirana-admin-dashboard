@@ -1,7 +1,7 @@
 // The sign-in state (PRD F5): first-run setup, signed out, signed in. Go is
 // the authority: the session lasts at most 15 days and ends after 7 days
 // unused, Go refuses every call once it ends, and call() tells this store.
-import { accessState, setup as setupCall, signIn as signInCall, signOut as signOutCall, type SetupForm } from '../api/access';
+import { accessState, recover as recoverCall, setup as setupCall, signIn as signInCall, signOut as signOutCall, type SetupForm } from '../api/access';
 import { onLocked, type Failure } from '../api/result';
 import { toasts } from '../feedback/toasts.svelte';
 import { en, type ErrorCode } from '../i18n/en';
@@ -16,6 +16,10 @@ export class Session {
   failure = $state<ErrorCode | null>(null);
   /** bumped on every sign-in, so screens reload their data */
   generation = $state(0);
+  /** a recovery key exists; when not, the app offers to make one */
+  hasRecoveryKey = $state(true);
+  /** a new recovery key to show once, then forget */
+  newKey = $state<string | null>(null);
 
   constructor() {
     onLocked(() => {
@@ -34,6 +38,7 @@ export class Session {
     }
     this.failure = null;
     this.expired = r.value.expired;
+    this.hasRecoveryKey = r.value.hasRecoveryKey;
     if (r.value.needsSetup) this.status = 'setup';
     else if (r.value.me) this.signedIn(r.value.me);
     else this.status = 'signedOut';
@@ -42,9 +47,31 @@ export class Session {
   async setup(f: SetupForm): Promise<Failure | null> {
     const r = await setupCall(f);
     if (!r.ok) return r;
-    this.signedIn(r.value);
-    toasts.success(en.setup.done(r.value.name));
+    this.signedIn(r.value.me);
+    this.keyMade(r.value.recoveryKey);
+    toasts.success(en.setup.done(r.value.me.name));
     return null;
+  }
+
+  /** recover sets a new password with the recovery key and signs in. */
+  async recover(key: string, password: string, confirm: string): Promise<Failure | null> {
+    const r = await recoverCall(key, password, confirm);
+    if (!r.ok) return r;
+    this.expired = false;
+    this.signedIn(r.value.me);
+    this.keyMade(r.value.recoveryKey);
+    toasts.success(en.signIn.welcome(r.value.me.name));
+    return null;
+  }
+
+  /** keyMade shows a new recovery key once. */
+  keyMade(key: string): void {
+    this.hasRecoveryKey = true;
+    this.newKey = key;
+  }
+
+  keyShown(): void {
+    this.newKey = null;
   }
 
   async signIn(login: string, password: string): Promise<Failure | null> {

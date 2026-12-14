@@ -18,6 +18,12 @@ export interface AccessState {
      * days unused), so the sign-in screen can say why.
      */
     "expired": boolean;
+
+    /**
+     * HasRecoveryKey says whether "Forgot the password?" can offer the
+     * recovery key form (ADR 0014).
+     */
+    "hasRecoveryKey": boolean;
 }
 
 /**
@@ -47,6 +53,11 @@ export interface AccountView {
      * the 15-day limit
      */
     "sessionEnds": string;
+
+    /**
+     * RFC 3339; "" when no key was made
+     */
+    "recoveryMade": string;
 }
 
 /**
@@ -629,6 +640,15 @@ export interface ProductRow {
 }
 
 /**
+ * RecoverForm is the forgot-password form.
+ */
+export interface RecoverForm {
+    "key": string;
+    "password": string;
+    "confirm": string;
+}
+
+/**
  * ReverseForm cancels an entry; it always needs a reason (PRD F3).
  */
 export interface ReverseForm {
@@ -788,4 +808,12 @@ export interface VoiceStatus {
      * listening for the wake phrase
      */
     "wake": boolean;
+}
+
+/**
+ * Welcome is the signed-in owner and the recovery key to show them once.
+ */
+export interface Welcome {
+    "me": Me;
+    "recoveryKey": string;
 }

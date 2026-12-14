@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en, fieldMessage } from '../i18n/en';
 import { fail } from '../test/fixtures';
 
-const access = { accessState: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), setup: vi.fn() };
+const access = { accessState: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), setup: vi.fn(), recover: vi.fn() };
 vi.mock('../api/access', () => access);
 
 const { default: SignIn } = await import('./SignIn.svelte');
@@ -19,6 +19,8 @@ beforeEach(() => {
   toasts.clear();
   session.status = 'signedOut';
   session.expired = false;
+  session.hasRecoveryKey = true;
+  session.newKey = null;
 });
 
 afterEach(() => {
@@ -85,6 +87,7 @@ describe('SignIn', () => {
 
   it('explains an expired session and the forgot-password help', async () => {
     session.expired = true;
+    session.hasRecoveryKey = false;
     render(SignIn);
     expect(screen.getByRole('status')).toHaveTextContent(t.expired);
     const forgot = screen.getByRole('button', { name: t.forgot });
@@ -92,6 +95,40 @@ describe('SignIn', () => {
     await fireEvent.click(forgot);
     expect(forgot).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText(t.forgotHelp)).toBeInTheDocument();
+  });
+
+  it('sets a new password with the recovery key', async () => {
+    render(SignIn);
+    await fireEvent.click(screen.getByRole('button', { name: t.forgot }));
+    expect(await screen.findByRole('heading', { name: t.recoverTitle })).toBeInTheDocument();
+    const key = screen.getByLabelText(t.key);
+    expect(key).toHaveFocus();
+    await fireEvent.input(key, { target: { value: '00000-00000-00000-00000' } });
+    await fireEvent.input(screen.getByLabelText(t.newPassword), { target: { value: 'Gulmohar#4417' } });
+    await fireEvent.input(screen.getByLabelText(t.confirm), { target: { value: 'Gulmohar#4417' } });
+    access.recover.mockResolvedValueOnce(fail('validation', { key: 'key_wrong' }));
+    await fireEvent.click(screen.getByRole('button', { name: t.recoverSubmit }));
+    expect(await screen.findByText(fieldMessage('key_wrong'))).toBeInTheDocument();
+    access.recover.mockResolvedValueOnce({ ok: true, value: { me: owner, recoveryKey: 'NEXT1-NEXT2-NEXT3-NEXT4' } });
+    await fireEvent.click(screen.getByRole('button', { name: t.recoverSubmit }));
+    await waitFor(() => { expect(session.status).toBe('signedIn'); });
+    expect(access.recover).toHaveBeenLastCalledWith('00000-00000-00000-00000', 'Gulmohar#4417', 'Gulmohar#4417');
+    expect(session.newKey).toBe('NEXT1-NEXT2-NEXT3-NEXT4');
+    expect(toasts.items.at(-1)?.text).toBe(t.welcome('Ramesh'));
+  });
+
+  it('goes back from the recovery form, and counts down when locked', async () => {
+    render(SignIn);
+    await fireEvent.click(screen.getByRole('button', { name: t.forgot }));
+    await fireEvent.click(await screen.findByRole('button', { name: t.back }));
+    expect(screen.getByLabelText(t.login)).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: t.forgot }));
+    await fireEvent.input(await screen.findByLabelText(t.key), { target: { value: 'x' } });
+    await fireEvent.input(screen.getByLabelText(t.newPassword), { target: { value: 'Gulmohar#4417' } });
+    access.recover.mockResolvedValueOnce({ ...fail('too_many_tries'), wait: 30 });
+    await fireEvent.click(screen.getByRole('button', { name: t.recoverSubmit }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(t.tooMany(30));
+    expect(screen.getByLabelText(t.login)).toBeInTheDocument();
   });
 
   it('shows other failures in plain words', async () => {
@@ -126,7 +163,7 @@ describe('Setup', () => {
     await fireEvent.click(screen.getByRole('button', { name: s.start }));
     expect(await screen.findByRole('alert')).toHaveTextContent(en.errors.rule);
 
-    access.setup.mockResolvedValueOnce({ ok: true, value: owner });
+    access.setup.mockResolvedValueOnce({ ok: true, value: { me: owner, recoveryKey: 'AAAAA-BBBBB-CCCCC-DDDDD' } });
     await fireEvent.click(screen.getByRole('button', { name: s.start }));
     await waitFor(() => {
       expect(session.status).toBe('signedIn');

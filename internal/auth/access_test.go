@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/field"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/testutil"
 )
 
 var owner = Actor{Person: testOwner, Role: RoleOwner}
@@ -63,7 +64,7 @@ func TestSetup_CreatesLoginOnceAndRenamesOwner(t *testing.T) {
 	if ev := st.events(); len(ev) != 1 || ev[0] != EventSetUp {
 		t.Fatalf("setup should write one audit row, got %v", ev)
 	}
-	_, err := a.Setup(ctx, SetupInput{Name: "X", Login: "xyz", Password: goodPassword, Confirm: goodPassword})
+	_, _, err := a.Setup(ctx, SetupInput{Name: "X", Login: "xyz", Password: goodPassword, Confirm: goodPassword})
 	if !errors.Is(err, ErrSetupDone) {
 		t.Fatalf("second setup: %v", err)
 	}
@@ -91,7 +92,7 @@ func TestSetup_ValidatesEveryField(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			a, st, _ := newAccess(t)
-			_, err := a.Setup(ctx, tt.in)
+			_, _, err := a.Setup(ctx, tt.in)
 			fieldErr(t, err, tt.field, tt.want)
 			if st.login != nil {
 				t.Fatal("login saved despite errors")
@@ -108,17 +109,17 @@ func TestSetup_StoreFailures(t *testing.T) {
 
 	a, st, _ := newAccess(t)
 	st.err = boom
-	if _, err := a.Setup(ctx, in); !errors.Is(err, boom) {
+	if _, _, err := a.Setup(ctx, in); !errors.Is(err, boom) {
 		t.Fatalf("read failure: %v", err)
 	}
 	a, st, _ = newAccess(t)
 	st.saveErr = boom
-	if _, err := a.Setup(ctx, in); !errors.Is(err, boom) {
+	if _, _, err := a.Setup(ctx, in); !errors.Is(err, boom) {
 		t.Fatalf("save failure: %v", err)
 	}
 	a, st, _ = newAccess(t)
 	st.owner = Person{}
-	if _, err := a.Setup(ctx, in); !errors.Is(err, ErrOwnerMissing) {
+	if _, _, err := a.Setup(ctx, in); !errors.Is(err, ErrOwnerMissing) {
 		t.Fatalf("no owner: %v", err)
 	}
 }
@@ -197,7 +198,7 @@ func TestAccount_ShowsDetailsToTheOwnerOnly(t *testing.T) {
 	a, _, _ := newAccess(t)
 	setUp(t, a)
 	acc, err := a.Account(ctx, owner)
-	if err != nil || acc != (Account{Name: "Suresh Patel", Login: "suresh", Email: "suresh@example.com"}) {
+	if err != nil || acc != (Account{Name: "Suresh Patel", Login: "suresh", Email: "suresh@example.com", RecoveryAt: testutil.T0}) {
 		t.Fatalf("Account = %+v %v", acc, err)
 	}
 	if _, err := a.Account(ctx, Actor{Role: RoleHelper}); !errors.Is(err, ErrForbidden) {

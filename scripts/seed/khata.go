@@ -89,7 +89,7 @@ func seedKhata(ctx context.Context, db *sqlite.DB, id sqlite.Identity) error {
 	if err != nil {
 		return fmt.Errorf("access: %w", err)
 	}
-	owner, err := access.Setup(ctx, auth.SetupInput{
+	owner, _, err := access.Setup(ctx, auth.SetupInput{
 		Name: "Suresh Patel", Login: demoOwnerLogin, Password: demoOwnerPassword, Confirm: demoOwnerPassword,
 	})
 	if err != nil {

@@ -35,6 +35,10 @@ type Login struct {
 	Login        string
 	Email        string
 	PasswordHash []byte
+	// RecoveryHash is the recovery key's hash, empty until one is made;
+	// RecoveryAt is when it was made (ADR 0014).
+	RecoveryHash []byte
+	RecoveryAt   time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }
@@ -106,19 +110,19 @@ type SetupInput struct {
 	Confirm  string
 }
 
-// Setup names the owner and creates their login on the first run. The
-// caller signs them in.
-func (a *Access) Setup(ctx context.Context, in SetupInput) (Person, error) {
+// Setup names the owner and creates their login and first recovery key on
+// the first run. The caller signs them in and shows the key once.
+func (a *Access) Setup(ctx context.Context, in SetupInput) (Person, string, error) {
 	need, err := a.NeedsSetup(ctx)
 	if err != nil {
-		return Person{}, err
+		return Person{}, "", err
 	}
 	if !need {
-		return Person{}, ErrSetupDone
+		return Person{}, "", ErrSetupDone
 	}
 	owner, err := a.store.Owner(ctx, a.cfg.Store)
 	if err != nil {
-		return Person{}, fmt.Errorf("find owner: %w", err)
+		return Person{}, "", fmt.Errorf("find owner: %w", err)
 	}
 	var errs field.Errors
 	name, err := field.Text(in.Name, MaxNameRunes, true)
@@ -129,30 +133,34 @@ func (a *Access) Setup(ctx context.Context, in SetupInput) (Person, error) {
 	errs.Add(FieldEmail, err)
 	addPasswordErrors(&errs, FieldPassword, in.Password, in.Confirm, login)
 	if err := errs.Err(); err != nil {
-		return Person{}, err
+		return Person{}, "", err
 	}
 	hash, err := HashSecret(in.Password, a.cfg.Hash, a.cfg.Rand)
 	if err != nil {
-		return Person{}, err
+		return Person{}, "", err
 	}
 	now := a.cfg.Now().UTC()
 	owner.Name, owner.UpdatedAt = name, now
 	// The setup event below covers the name; no separate rename row.
 	rename, err := a.personChange(owner, now, false)
 	if err != nil {
-		return Person{}, err
+		return Person{}, "", err
 	}
 	c := LoginChange{
 		Login: Login{Person: owner.ID, Login: login, Email: email, PasswordHash: hash, CreatedAt: now, UpdatedAt: now},
 		New:   true, Person: rename,
 	}
+	key, err := a.newRecovery(&c.Login)
+	if err != nil {
+		return Person{}, "", err
+	}
 	if c.Audit, err = a.event(owner.ID, EventSetUp, ""); err != nil {
-		return Person{}, err
+		return Person{}, "", err
 	}
 	if err := a.store.SaveLogin(ctx, c); err != nil {
-		return Person{}, fmt.Errorf("save owner login: %w", err)
+		return Person{}, "", fmt.Errorf("save owner login: %w", err)
 	}
-	return owner, nil
+	return owner, key, nil
 }
 
 // addPasswordErrors checks a new password and its confirmation.
@@ -200,6 +208,8 @@ type Account struct {
 	Name  string
 	Login string
 	Email string
+	// RecoveryAt is when the recovery key was made; zero when none was.
+	RecoveryAt time.Time
 }
 
 // Account returns the owner's name, login ID and email.
@@ -215,7 +225,7 @@ func (a *Access) Account(ctx context.Context, actor Actor) (Account, error) {
 	if err != nil {
 		return Account{}, fmt.Errorf("find owner: %w", err)
 	}
-	return Account{Name: owner.Name, Login: l.Login, Email: l.Email}, nil
+	return Account{Name: owner.Name, Login: l.Login, Email: l.Email, RecoveryAt: l.RecoveryAt}, nil
 }
 
 // AccountInput changes the owner's name, login ID or email. Current is the

@@ -97,6 +97,8 @@ type OwnerLogin struct {
 	PasswordHash []byte
 	CreatedAt    string
 	UpdatedAt    string
+	RecoveryHash []byte
+	RecoveryAt   string
 }
 
 type OwnerSession struct {

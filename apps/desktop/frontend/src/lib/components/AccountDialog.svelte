@@ -2,7 +2,8 @@
   import { untrack } from 'svelte';
   import { updateAccount, type AccountView } from '../api/access';
   import { failureMessage } from '../api/errors';
-  import { en, fieldMessage } from '../i18n/en';
+  import { fieldMessage } from '../i18n/en';
+  import { settingsText } from '../i18n/settings';
   import { me } from '../stores/me.svelte';
   import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
@@ -16,7 +17,7 @@
   }
 
   let { view, onclose, onsaved }: Props = $props();
-  const t = en.settings.accountDialog;
+  const t = settingsText.accountDialog;
   // Seeded once from the saved details; the dialog edits its own copy.
   const start = untrack(() => ({ ...view }));
   let name = $state(start.name);
@@ -50,34 +51,15 @@
 </script>
 
 <Dialog title={t.title} size="small" {onclose}>
-  <form onsubmit={(e) => void save(e)}>
+  <form class="stack" onsubmit={(e) => void save(e)}>
     <TextField label={t.name} bind:value={name} error={err('name')} autofocus maxlength={40} />
     <TextField label={t.login} bind:value={login} error={err('login')} hint={t.loginHint} maxlength={40} />
     <TextField label={t.email} bind:value={email} error={err('email')} hint={t.emailHint} optional maxlength={254} />
     <PasswordField label={t.current} bind:value={current} bind:input={currentInput} error={err('current')} hint={t.currentHint} />
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    <div class="buttons">
+    {#if problem}<p class="form-problem" role="alert">{problem}</p>{/if}
+    <div class="actions">
       <Button onclick={onclose}>{t.cancel}</Button>
       <Button type="submit" variant="primary" disabled={busy || current === ''}>{t.save}</Button>
     </div>
   </form>
 </Dialog>
-
-<style>
-  form {
-    display: grid;
-    gap: var(--space-4);
-  }
-
-  .problem {
-    margin: 0;
-    color: var(--danger);
-    font: var(--type-label);
-  }
-
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-2);
-  }
-</style>

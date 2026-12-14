@@ -7,12 +7,15 @@ import { call, type Result } from './result';
 export type Me = M.Me;
 export type AccountView = M.AccountView;
 export type AuditRow = M.AuditRow;
+export type Welcome = M.Welcome;
 
 export interface AccessState {
   needsSetup: boolean;
   me: Me | null;
   /** the last session ended by age (15 days, or 7 days unused) */
   expired: boolean;
+  /** "Forgot the password?" can offer the recovery key form */
+  hasRecoveryKey: boolean;
 }
 
 export interface SetupForm {
@@ -26,12 +29,20 @@ export interface SetupForm {
 export function accessState(): Promise<Result<AccessState>> {
   return call(async () => {
     const s = await Access.State();
-    return { needsSetup: s.needsSetup, me: s.me, expired: s.expired };
+    return { needsSetup: s.needsSetup, me: s.me, expired: s.expired, hasRecoveryKey: s.hasRecoveryKey };
   });
 }
 
-export function setup(f: SetupForm): Promise<Result<Me>> {
+export function setup(f: SetupForm): Promise<Result<Welcome>> {
   return call(() => Access.Setup(f));
+}
+
+export function recover(key: string, password: string, confirm: string): Promise<Result<Welcome>> {
+  return call(() => Access.Recover({ key, password, confirm }));
+}
+
+export function makeRecoveryKey(current: string): Promise<Result<string>> {
+  return call(() => Access.MakeRecoveryKey(current));
 }
 
 export function signIn(login: string, password: string): Promise<Result<Me>> {

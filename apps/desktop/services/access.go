@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/auth"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/field"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/ids"
 )
 
@@ -42,6 +43,9 @@ type AccessState struct {
 	// Expired is true when the last session ended by age (15 days, or 7
 	// days unused), so the sign-in screen can say why.
 	Expired bool `json:"expired"`
+	// HasRecoveryKey says whether "Forgot the password?" can offer the
+	// recovery key form (ADR 0014).
+	HasRecoveryKey bool `json:"hasRecoveryKey"`
 }
 
 // State returns the access state. It needs nobody signed in.
@@ -50,7 +54,11 @@ func (s *Access) State(ctx context.Context) (AccessState, error) {
 	if err != nil {
 		return AccessState{}, s.internal(ctx, "read setup state", err)
 	}
-	st := AccessState{NeedsSetup: need}
+	made, err := s.access.HasRecoveryKey(ctx)
+	if err != nil {
+		return AccessState{}, s.internal(ctx, "read recovery key", err)
+	}
+	st := AccessState{NeedsSetup: need, HasRecoveryKey: !made.IsZero()}
 	if a, err := s.session.Actor(); err == nil {
 		st.Me = &Me{ID: a.Person.String(), Name: s.session.Name(), Role: a.Role}
 	}
@@ -68,17 +76,60 @@ type SetupForm struct {
 	Confirm  string `json:"confirm"`
 }
 
-// Setup creates the owner's login on the first run and signs them in.
-func (s *Access) Setup(ctx context.Context, f SetupForm) (Me, error) {
-	p, err := s.access.Setup(ctx, auth.SetupInput{Name: f.Name, Login: f.Login, Email: f.Email, Password: f.Password, Confirm: f.Confirm})
+// Welcome is the signed-in owner and the recovery key to show them once.
+type Welcome struct {
+	Me          Me     `json:"me"`
+	RecoveryKey string `json:"recoveryKey"`
+}
+
+// Setup creates the owner's login and first recovery key on the first run
+// and signs them in.
+func (s *Access) Setup(ctx context.Context, f SetupForm) (Welcome, error) {
+	p, key, err := s.access.Setup(ctx, auth.SetupInput{Name: f.Name, Login: f.Login, Email: f.Email, Password: f.Password, Confirm: f.Confirm})
 	if err != nil {
-		return Me{}, s.mapErr(ctx, "set up owner login", err)
+		return Welcome{}, s.mapErr(ctx, "set up owner login", err)
 	}
 	if err := s.session.Start(ctx, p); err != nil {
-		return Me{}, s.internal(ctx, "start session", err)
+		return Welcome{}, s.internal(ctx, "start session", err)
 	}
 	s.log.InfoContext(ctx, "owner login set up")
-	return meOf(p), nil
+	return Welcome{Me: meOf(p), RecoveryKey: key}, nil
+}
+
+// RecoverForm is the forgot-password form.
+type RecoverForm struct {
+	Key      string `json:"key"`
+	Password string `json:"password"`
+	Confirm  string `json:"confirm"`
+}
+
+// Recover sets a new password with the recovery key and signs the owner
+// in. The key is used up; the next one comes back to show once.
+func (s *Access) Recover(ctx context.Context, f RecoverForm) (Welcome, error) {
+	p, key, err := s.access.Recover(ctx, auth.RecoverInput{Key: f.Key, Password: f.Password, Confirm: f.Confirm})
+	if err != nil {
+		s.log.WarnContext(ctx, "password reset refused", "reason", refusal(err))
+		return Welcome{}, s.mapErr(ctx, "reset password", err)
+	}
+	if err := s.session.Start(ctx, p); err != nil {
+		return Welcome{}, s.internal(ctx, "start session", err)
+	}
+	s.log.InfoContext(ctx, "password reset with the recovery key")
+	return Welcome{Me: meOf(p), RecoveryKey: key}, nil
+}
+
+// MakeRecoveryKey replaces the recovery key after checking the password.
+func (s *Access) MakeRecoveryKey(ctx context.Context, current string) (string, error) {
+	a, err := s.actor()
+	if err != nil {
+		return "", err
+	}
+	key, err := s.access.MakeRecoveryKey(ctx, a, current)
+	if err != nil {
+		return "", s.mapErr(ctx, "make recovery key", err)
+	}
+	s.log.InfoContext(ctx, "recovery key made")
+	return key, nil
 }
 
 // SignIn checks the login ID and password and starts a session.
@@ -102,6 +153,8 @@ func refusal(err error) string {
 		return "locked"
 	case errors.Is(err, auth.ErrBadSignIn):
 		return "wrong login or password"
+	case errors.As(err, new(field.Errors)):
+		return "form"
 	default:
 		return "error"
 	}
@@ -130,6 +183,7 @@ type AccountView struct {
 	Email          string `json:"email"`
 	SessionStarted string `json:"sessionStarted"` // RFC 3339, UTC
 	SessionEnds    string `json:"sessionEnds"`    // the 15-day limit
+	RecoveryMade   string `json:"recoveryMade"`   // RFC 3339; "" when no key was made
 }
 
 // Account returns the owner's name, login ID and email.
@@ -147,6 +201,7 @@ func (s *Access) Account(ctx context.Context) (AccountView, error) {
 		Name: acc.Name, Login: acc.Login, Email: acc.Email,
 		SessionStarted: started.UTC().Format(time.RFC3339),
 		SessionEnds:    started.Add(auth.SessionMaxAge).UTC().Format(time.RFC3339),
+		RecoveryMade:   rfc3339OrEmpty(acc.RecoveryAt),
 	}, nil
 }
 
@@ -218,6 +273,13 @@ func (s *Access) Audit(ctx context.Context) ([]AuditRow, error) {
 		out[i] = AuditRow{At: e.At.UTC().Format(time.RFC3339), Who: names[e.Person], Event: e.Event, Detail: e.Detail}
 	}
 	return out, nil
+}
+
+func rfc3339OrEmpty(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
 }
 
 func meOf(p auth.Person) Me { return Me{ID: p.ID.String(), Name: p.Name, Role: auth.RoleOwner} }

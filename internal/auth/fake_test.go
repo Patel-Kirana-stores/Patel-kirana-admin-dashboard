@@ -167,7 +167,7 @@ const goodPassword = "Counter@2580"
 // setUp creates the standard test login: "suresh" / goodPassword.
 func setUp(t *testing.T, a *Access) Person {
 	t.Helper()
-	p, err := a.Setup(context.Background(), SetupInput{Name: "Suresh Patel", Login: "Suresh", Email: "suresh@example.com", Password: goodPassword, Confirm: goodPassword})
+	p, _, err := a.Setup(context.Background(), SetupInput{Name: "Suresh Patel", Login: "Suresh", Email: "suresh@example.com", Password: goodPassword, Confirm: goodPassword})
 	if err != nil {
 		t.Fatal(err)
 	}

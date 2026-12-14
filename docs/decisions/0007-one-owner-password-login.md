@@ -36,9 +36,8 @@ PIN screen and idle lock got in the way at the counter.
 
 ## Not done yet
 
-- **Forgot password.** The owner wants a reset code by email (SMTP settings
-  they add later). Until it lands, the sign-in screen says reset is coming;
-  the owner must keep the password safe.
+- **Forgot password.** Done with a recovery key instead of email: see
+  ADR 0014.
 
 ## Consequences
 

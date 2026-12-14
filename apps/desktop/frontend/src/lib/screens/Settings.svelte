@@ -8,7 +8,7 @@
   import VoiceCard from '../components/VoiceCard.svelte';
   import PageHeader from '../components/PageHeader.svelte';
   import { toasts } from '../feedback/toasts.svelte';
-  import { en } from '../i18n/en';
+  import { settingsText } from '../i18n/settings';
 
   // DESIGN.md §6.6: the owner's login, backups and the security log.
   let view = $state<SettingsView | null>(null);
@@ -24,7 +24,7 @@
 </script>
 
 <div class="page">
-  <PageHeader title={en.settings.title} subtitle={en.settings.subtitle} />
+  <PageHeader title={settingsText.title} subtitle={settingsText.subtitle} />
   <div class="grid">
     <AccountCard onchange={() => { logVersion += 1; }} />
     <div class="side">

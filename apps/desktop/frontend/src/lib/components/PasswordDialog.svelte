@@ -1,7 +1,8 @@
 <script lang="ts">
   import { changePassword } from '../api/access';
   import { failureMessage } from '../api/errors';
-  import { en, fieldMessage } from '../i18n/en';
+  import { fieldMessage } from '../i18n/en';
+  import { settingsText } from '../i18n/settings';
   import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
   import PasswordField from './PasswordField.svelte';
@@ -12,7 +13,7 @@
   }
 
   let { onclose, onsaved }: Props = $props();
-  const t = en.settings.passwordDialog;
+  const t = settingsText.passwordDialog;
   let current = $state('');
   let password = $state('');
   let confirm = $state('');
@@ -44,33 +45,14 @@
 </script>
 
 <Dialog title={t.title} size="small" {onclose}>
-  <form onsubmit={(e) => void save(e)}>
+  <form class="stack" onsubmit={(e) => void save(e)}>
     <PasswordField label={t.current} bind:value={current} bind:input={currentInput} error={err('current')} autofocus />
     <PasswordField label={t.password} bind:value={password} error={err('password')} hint={t.passwordHint} autocomplete="new-password" />
     <PasswordField label={t.confirm} bind:value={confirm} error={err('confirm')} autocomplete="new-password" />
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    <div class="buttons">
+    {#if problem}<p class="form-problem" role="alert">{problem}</p>{/if}
+    <div class="actions">
       <Button onclick={onclose}>{t.cancel}</Button>
       <Button type="submit" variant="primary" disabled={busy || current === '' || password === ''}>{t.save}</Button>
     </div>
   </form>
 </Dialog>
-
-<style>
-  form {
-    display: grid;
-    gap: var(--space-4);
-  }
-
-  .problem {
-    margin: 0;
-    color: var(--danger);
-    font: var(--type-label);
-  }
-
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-2);
-  }
-</style>

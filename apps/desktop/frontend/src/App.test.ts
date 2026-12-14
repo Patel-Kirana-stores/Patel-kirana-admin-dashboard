@@ -22,7 +22,7 @@ const owner = { id: 'o1', name: 'Ramesh', role: 'owner' };
 const metrics = { due: '₹0', owing: 0, givenToday: '₹0', givenCount: 0, receivedToday: '₹0', receivedCount: 0, customers: 0, overLimit: 0 };
 
 function signedIn(m: typeof helper | null, needsSetup = false, expired = false): void {
-  access.accessState.mockResolvedValue({ ok: true, value: { needsSetup, me: m, expired } });
+  access.accessState.mockResolvedValue({ ok: true, value: { needsSetup, me: m, expired, hasRecoveryKey: true } });
 }
 
 beforeEach(() => {

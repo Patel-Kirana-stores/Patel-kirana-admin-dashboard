@@ -16,6 +16,9 @@
   let wait = $state(0);
   let busy = $state(false);
   let help = $state(false);
+  let recovering = $state(false);
+  // Rarely needed, so not part of the first view's code (AGENTS.md §6.3).
+  const loadRecover = () => import('../components/RecoverForm.svelte');
   let passwordInput: HTMLInputElement | undefined = $state();
   let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -33,6 +36,16 @@
         error = t.tooMany(wait);
       }
     }, 1000);
+  }
+
+  function forgot(): void {
+    if (session.hasRecoveryKey) recovering = true;
+    else help = !help;
+  }
+
+  function lockedOut(seconds: number): void {
+    recovering = false;
+    countdown(seconds);
   }
 
   onDestroy(() => {
@@ -56,6 +69,9 @@
 <div class="page">
   <BrandPanel />
   <main class="side">
+    {#if recovering}
+      {#await loadRecover() then m}<m.default onback={() => { recovering = false; }} onlocked={lockedOut} />{/await}
+    {:else}
     <form class="form" onsubmit={(e) => void submit(e)} aria-labelledby="signin-title">
       <div class="head">
         <h1 id="signin-title">{t.title}</h1>
@@ -67,11 +83,12 @@
       {#if error}<p class="problem" role="alert">{error}</p>{/if}
       <Button type="submit" variant="primary" icon="lock" disabled={busy || wait > 0 || login.trim() === '' || password === ''}>{t.submit}</Button>
       <div class="foot">
-        <button type="button" class="link" aria-expanded={help} onclick={() => { help = !help; }}>{t.forgot}</button>
+        <button type="button" class="link" aria-expanded={help} onclick={forgot}>{t.forgot}</button>
         {#if help}<p class="help">{t.forgotHelp}</p>{/if}
         <p class="stays">{t.stays}</p>
       </div>
     </form>
+    {/if}
   </main>
 </div>
 
@@ -89,24 +106,24 @@
     background: var(--page);
   }
 
-  .form {
+  .side :global(.form) {
     display: grid;
     gap: var(--space-4);
     width: min(var(--unlock-width), 100%);
   }
 
-  .head {
+  .side :global(.head) {
     display: grid;
     gap: var(--space-1);
     margin-bottom: var(--space-2);
   }
 
-  h1 {
+  .side :global(h1) {
     margin: 0;
     font: var(--type-page-title);
   }
 
-  .head p,
+  .side :global(.head p),
   .help,
   .stays {
     margin: 0;
@@ -122,7 +139,7 @@
     font: var(--type-label);
   }
 
-  .problem {
+  .side :global(.problem) {
     margin: 0;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm);
@@ -131,7 +148,7 @@
     font: var(--type-label);
   }
 
-  .form :global(.btn) {
+  .side :global(.form .btn) {
     width: 100%;
   }
 

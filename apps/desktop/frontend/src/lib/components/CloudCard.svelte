@@ -5,6 +5,7 @@
   import { toasts } from '../feedback/toasts.svelte';
   import { formatWhen } from '../format';
   import { en } from '../i18n/en';
+  import { settingsText } from '../i18n/settings';
   import { shop } from '../stores/shop.svelte';
   import Button from './Button.svelte';
   import Card from './Card.svelte';
@@ -12,7 +13,7 @@
 
   // DESIGN.md §6.6: connect this laptop to the cloud copy (ADR 0010). The
   // status comes from the shop store, which polls Go.
-  const t = en.settings.cloud;
+  const t = settingsText.cloud;
   let url = $state('');
   let error = $state('');
   let busy = $state(false);

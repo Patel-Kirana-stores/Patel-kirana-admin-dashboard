@@ -58,6 +58,7 @@ export type {
     ProductDetail,
     ProductForm,
     ProductRow,
+    RecoverForm,
     ReverseForm,
     SettingsView,
     SetupForm,
@@ -68,5 +69,6 @@ export type {
     VoiceEntry,
     VoiceKeyForm,
     VoiceResult,
-    VoiceStatus
+    VoiceStatus,
+    Welcome
 } from "./models.js";

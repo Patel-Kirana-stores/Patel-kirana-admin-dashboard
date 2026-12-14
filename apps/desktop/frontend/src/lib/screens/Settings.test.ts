@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { en, fieldMessage } from '../i18n/en';
+import { settingsText } from '../i18n/settings';
 import { fail } from '../test/fixtures';
 
 const access = {
@@ -17,7 +18,7 @@ const { dialogs } = await import('../feedback/dialogs.svelte');
 const { session } = await import('../stores/session.svelte');
 const { me } = await import('../stores/me.svelte');
 
-const s = en.settings;
+const s = settingsText;
 const acct = { name: 'Ramesh', login: 'ramesh', email: '', sessionStarted: '2026-12-11T05:00:00Z', sessionEnds: '2026-12-26T05:00:00Z' };
 const view = {
   staleDays: 30,

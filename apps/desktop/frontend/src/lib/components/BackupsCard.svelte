@@ -4,6 +4,7 @@
   import { toasts } from '../feedback/toasts.svelte';
   import { formatWhen } from '../format';
   import { en } from '../i18n/en';
+  import { settingsText } from '../i18n/settings';
   import Button from './Button.svelte';
   import Card from './Card.svelte';
 
@@ -14,7 +15,7 @@
   }
 
   let { backups, dir, onchange }: Props = $props();
-  const t = en.settings;
+  const t = settingsText;
   let busy = $state(false);
 
   async function now(): Promise<void> {
