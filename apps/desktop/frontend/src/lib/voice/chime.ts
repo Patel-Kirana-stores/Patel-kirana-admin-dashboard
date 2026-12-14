@@ -1,4 +1,4 @@
-// A short soft tone that says "listening now", after "Okay Khata". It ends
+// A short soft tone that says "listening now", after the wake phrase. It ends
 // before recording starts, so the recording doesn't hear it.
 
 export async function chime(): Promise<void> {

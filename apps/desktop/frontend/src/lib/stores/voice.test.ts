@@ -139,7 +139,7 @@ describe('VoiceState', () => {
     expect(api.warning).toHaveBeenCalledWith('Didn’t hear anything. Press F3 and speak.');
   });
 
-  it('“Okay Khata” starts listening, unless something is already open', async () => {
+  it('“PKS” starts listening, unless something is already open', async () => {
     let wake: () => void = () => undefined;
     const off = vi.fn();
     api.onWake.mockImplementation((cb: () => void) => { wake = cb; return off; });

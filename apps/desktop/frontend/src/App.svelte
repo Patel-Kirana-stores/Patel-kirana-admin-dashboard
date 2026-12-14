@@ -38,7 +38,7 @@
     void loadVoice().then((m) => m.voice.toggle());
   });
 
-  // "Okay Khata" (ADR 0013) listens only while someone is signed in.
+  // The wake phrase "PKS" (ADR 0013) listens only while someone is signed in.
   let voiceArmed = false;
   $effect(() => {
     if (session.status !== 'signedIn') {

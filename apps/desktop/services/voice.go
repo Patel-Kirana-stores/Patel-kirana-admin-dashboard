@@ -49,7 +49,7 @@ type CloudVoice interface {
 	Token() string
 }
 
-// WakeSwitch turns the "Okay Khata" listener on and off (ADR 0013).
+// WakeSwitch turns the wake-phrase ("PKS") listener on and off (ADR 0013).
 type WakeSwitch interface {
 	Set(on bool)
 	On() bool

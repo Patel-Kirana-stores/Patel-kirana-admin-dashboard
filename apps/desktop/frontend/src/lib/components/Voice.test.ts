@@ -54,12 +54,12 @@ describe('VoiceCard', () => {
     expect(await screen.findByText('Paste the whole token.')).toBeInTheDocument();
   });
 
-  it('switches “Okay Khata” on and off, and remembers it', async () => {
+  it('switches “PKS” on and off, and remembers it', async () => {
     api.voiceStatus.mockResolvedValue(ok(status({ cloud: true, account: 'cdef' })));
     api.listen.mockResolvedValue(ok(status({ wake: false })));
     localStorage.removeItem('pks.voice.wake');
     render(VoiceCard);
-    const box = await screen.findByRole('checkbox', { name: /Okay Khata/ });
+    const box = await screen.findByRole('checkbox', { name: /PKS/ });
     expect(box).toBeChecked();
     await fireEvent.click(box);
     expect(localStorage.getItem('pks.voice.wake')).toBe('off');

@@ -65,7 +65,7 @@ func TestWake_HearsOnlySureWakes(t *testing.T) {
 	cancel()
 	<-done
 	if n.Load() != 2 {
-		t.Errorf("wakes = %d, want 2 (0.95 and 0.81)", n.Load())
+		t.Errorf("wakes = %d, want 2 (0.95 and 0.81, not 0.42)", n.Load())
 	}
 }
 

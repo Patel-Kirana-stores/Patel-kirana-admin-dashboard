@@ -33,12 +33,12 @@ export function hear(audio: string): Promise<Result<VoiceResult>> {
   });
 }
 
-/** listen switches the "Okay Khata" listener on or off (ADR 0013). */
+/** listen switches the wake-phrase ("PKS") listener on or off (ADR 0013). */
 export function listen(on: boolean): Promise<Result<VoiceStatus>> {
   return call(() => Voice.Listen(on));
 }
 
-/** onWake calls back each time "Okay Khata" is heard; returns the unsubscribe. */
+/** onWake calls back each time the wake phrase ("PKS") is heard; returns the unsubscribe. */
 export function onWake(callback: () => void): () => void {
   return Events.On('voice:wake', () => { callback(); });
 }

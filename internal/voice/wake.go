@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"os/exec"
 	"strconv"
@@ -16,13 +17,15 @@ import (
 	"unicode/utf16"
 )
 
-// WakePhrase starts voice entry hands-free (ADR 0013). Windows' offline
-// recogniser caught it in tests without firing on shop talk, unlike
-// "Hey Patel", which a customer's "Patel ji, hello" set off.
-const WakePhrase = "Okay Khata"
+// WakePhrase starts voice entry hands-free (ADR 0013): the shop's
+// initials, said as letters. Windows' offline recogniser caught "P K S" at
+// 0.95 in tests without firing on shop talk; "Okay Khata", the first
+// choice, missed an Indian accent at the counter and still works too.
+const WakePhrase = "PKS"
 
-// MinWakeConfidence is how sure the recogniser must be.
-const MinWakeConfidence = 0.8
+// MinWakeConfidence is how sure the recogniser must be: below the 0.8 the
+// test voices reached, for accents, and above "be kiss" (0.71).
+const MinWakeConfidence = 0.75
 
 // wakeScript listens with System.Speech (en-US, offline, in Windows) for
 // the wake phrase only, and prints "wake <confidence>". It stops by itself
@@ -31,7 +34,7 @@ const wakeScript = `$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
 $r = New-Object System.Speech.Recognition.SpeechRecognitionEngine([Globalization.CultureInfo]'en-US')
 $c = New-Object System.Speech.Recognition.Choices
-$c.Add('okay khata'); $c.Add('ok khata')
+$c.Add('p k s'); $c.Add('pks'); $c.Add('okay khata'); $c.Add('ok khata')
 $r.LoadGrammar((New-Object System.Speech.Recognition.Grammar((New-Object System.Speech.Recognition.GrammarBuilder($c)))))
 $r.SetInputToDefaultAudioDevice()
 [Console]::Out.WriteLine('ready'); [Console]::Out.Flush()
@@ -159,7 +162,13 @@ func (w *Wake) listen(ctx context.Context) error {
 		if !ok {
 			continue
 		}
-		if c, err := strconv.ParseFloat(conf, 64); err == nil && c >= MinWakeConfidence {
+		c, err := strconv.ParseFloat(conf, 64)
+		if err != nil {
+			continue
+		}
+		// Only how sure it was: what was said is never logged.
+		w.log.Info("wake phrase", "confidence", math.Round(c*100)/100, "taken", c >= MinWakeConfidence)
+		if c >= MinWakeConfidence {
 			w.heard()
 		}
 	}

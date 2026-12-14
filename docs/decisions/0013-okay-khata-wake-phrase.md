@@ -33,3 +33,12 @@ The owner's father says entries the Marathi way: "कांबळेचे 200 �
 - **Speech-to-text prompt:** it now carries Marathi examples in English letters.
 
 These were tested with written sentences only. How well the speech service writes down spoken Marathi still has to be tried at the counter.
+
+## Addendum: "PKS" (2026-12-14)
+
+At the counter, "Okay Khata" never fired. The listener was running, but the owner's accent scored below 0.8. The wake phrase is now **"PKS"**, the shop's initials said as letters:
+- **Test voices:** recognised at 0.94–0.95; it never fired on the shop-talk clips.
+- **Near-matches:** "PK, yes" (0.87–0.93) and "P K S T" sound the same and also fire. "Be kiss" scored 0.71.
+- **Cut-off:** lowered to 0.75 for accents.
+- **"Okay Khata":** stays in the grammar as an alternative.
+- **Logging:** each wake is logged with its confidence only, never the words, so the cut-off can be tuned from real use.

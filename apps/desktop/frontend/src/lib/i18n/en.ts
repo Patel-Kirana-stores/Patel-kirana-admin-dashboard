@@ -668,8 +668,8 @@ export const en = {
       confirmTitle: 'Disconnect Cloudflare?',
       confirmBody: 'Voice entry will use only this laptop (slower), or stop if the voice folder isn’t installed.',
       disconnected: 'Cloudflare disconnected',
-      wake: 'Start by saying “Okay Khata”',
-      wakeHint: 'No need to press F3. Windows listens on this laptop for just these two words; nothing is sent anywhere until you say them.',
+      wake: 'Start by saying “PKS”',
+      wakeHint: 'Say the letters P K S (or “Okay Khata”), wait for the beep, then speak the entry. No need to press F3. Windows listens on this laptop for just these words; nothing is sent anywhere until you say them.',
     },
   },
   rules: {

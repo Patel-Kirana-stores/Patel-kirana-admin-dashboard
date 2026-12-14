@@ -18,7 +18,7 @@ import type { VoiceEntry } from '../api/voice';
  * ends at the first pause. */
 export const MAX_SECONDS = 29;
 
-/** Where the "Okay Khata" choice is kept on this laptop. */
+/** Where the wake-phrase choice is kept on this laptop. */
 export const WAKE_KEY = 'pks.voice.wake';
 
 export type Phase = 'idle' | 'listening' | 'thinking';
@@ -34,25 +34,25 @@ export class VoiceState {
   pending = $state<VoiceEntry | null>(null);
   /** entries to check before saving */
   check = $state<VoiceCheck | null>(null);
-  /** listening for "Okay Khata" */
+  /** listening for the wake phrase ("PKS") */
   wake = $state(false);
   private rec: Recording | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
   private unsubscribe: (() => void) | null = null;
 
-  /** wanted is the owner's choice for "Okay Khata"; on unless switched off. */
+  /** wanted is the owner's choice for the wake phrase; on unless switched off. */
   get wanted(): boolean {
     return localStorage.getItem(WAKE_KEY) !== 'off';
   }
 
-  /** arm starts listening for "Okay Khata" after sign-in, if wanted. */
+  /** arm starts listening for the wake phrase ("PKS") after sign-in, if wanted. */
   async arm(): Promise<void> {
     this.unsubscribe ??= onWake(() => void this.woken());
     const r = await listen(this.wanted);
     this.wake = r.ok && r.value.wake;
   }
 
-  /** disarm stops listening for "Okay Khata" (sign-out). */
+  /** disarm stops listening for the wake phrase ("PKS") (sign-out). */
   async disarm(): Promise<void> {
     this.unsubscribe?.();
     this.unsubscribe = null;
@@ -66,7 +66,7 @@ export class VoiceState {
     await this.arm();
   }
 
-  /** woken starts listening when "Okay Khata" was said and nothing else is open. */
+  /** woken starts listening when the wake phrase was said and nothing else is open. */
   async woken(): Promise<void> {
     if (this.phase !== 'idle' || this.check || document.querySelector('dialog[open]')) return;
     await chime();
