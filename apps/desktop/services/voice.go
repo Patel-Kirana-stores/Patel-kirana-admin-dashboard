@@ -49,6 +49,15 @@ type CloudVoice interface {
 	Token() string
 }
 
+// WakeSwitch turns the "Okay Khata" listener on and off (ADR 0013).
+type WakeSwitch interface {
+	Set(on bool)
+	On() bool
+}
+
+// EventWake tells the screen the wake phrase was said.
+const EventWake = "voice:wake"
+
 // NewCloudVoice checks an account ID and token and makes a CloudVoice.
 type NewCloudVoice func(account, token string) (CloudVoice, error)
 
@@ -71,6 +80,7 @@ type Voice struct {
 	khata    CustomerLister
 	secrets  SecretStore
 	newCloud NewCloudVoice
+	wake     WakeSwitch
 	session  *Session
 	now      func() time.Time
 	log      *slog.Logger
@@ -81,10 +91,10 @@ type Voice struct {
 }
 
 // NewVoice returns the Voice service.
-func NewVoice(local SpeechEngine, khata CustomerLister, secrets SecretStore, newCloud NewCloudVoice,
+func NewVoice(local SpeechEngine, khata CustomerLister, secrets SecretStore, newCloud NewCloudVoice, wake WakeSwitch,
 	session *Session, now func() time.Time, log *slog.Logger,
 ) *Voice {
-	return &Voice{local: local, khata: khata, secrets: secrets, newCloud: newCloud, session: session, now: now, log: log}
+	return &Voice{local: local, khata: khata, secrets: secrets, newCloud: newCloud, wake: wake, session: session, now: now, log: log}
 }
 
 // savedKey is how the Cloudflare key is kept in Credential Manager.
@@ -137,6 +147,7 @@ type VoiceStatus struct {
 	Cloud   bool   `json:"cloud"`   // Cloudflare is connected
 	Account string `json:"account"` // last 4 of the Cloudflare account ID
 	Folder  string `json:"folder"`  // where the voice folder goes
+	Wake    bool   `json:"wake"`    // listening for the wake phrase
 }
 
 // Status reports how voice entry works here.
@@ -144,12 +155,25 @@ func (v *Voice) Status() (VoiceStatus, error) {
 	if _, err := v.session.Actor(); err != nil {
 		return VoiceStatus{}, &Error{Code: CodeLocked, err: err}
 	}
-	st := VoiceStatus{Laptop: v.local.Ready(), Folder: v.local.Dir()}
+	st := VoiceStatus{Laptop: v.local.Ready(), Folder: v.local.Dir(), Wake: v.wake.On()}
 	if c := v.cloudVoice(); c != nil {
 		st.Cloud = true
 		st.Account = c.Account()[len(c.Account())-4:]
 	}
 	st.Ready = st.Laptop || st.Cloud
+	return st, nil
+}
+
+// Listen switches the wake-phrase listener on or off. It runs only while
+// someone is signed in and voice entry can work.
+func (v *Voice) Listen(on bool) (VoiceStatus, error) {
+	st, err := v.Status()
+	if err != nil {
+		v.wake.Set(false)
+		return VoiceStatus{}, err
+	}
+	v.wake.Set(on && st.Ready)
+	st.Wake = v.wake.On()
 	return st, nil
 }
 

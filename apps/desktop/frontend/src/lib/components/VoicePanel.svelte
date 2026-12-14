@@ -1,6 +1,6 @@
 <script lang="ts">
   import { en } from '../i18n/en';
-  import { MAX_SECONDS, voice } from '../stores/voice.svelte';
+  import { voice } from '../stores/voice.svelte';
   import Button from './Button.svelte';
   import Icon from './Icon.svelte';
   import VoiceCheckDialog from './VoiceCheckDialog.svelte';
@@ -31,7 +31,7 @@
       <p class="strong">{voice.phase === 'listening' ? t.listening : t.thinking}</p>
       {#if voice.phase === 'listening'}
         <p class="hint">{t.listeningHint}</p>
-        <p class="hint">{t.seconds(voice.seconds, MAX_SECONDS)}</p>
+        <p class="hint">{t.seconds(voice.seconds)}</p>
       {:else}
         <p class="hint">{t.thinkingWhere(voice.cloud, voice.seconds)}</p>
         <progress max={voice.expect} value={Math.min(voice.seconds, voice.expect * 0.95)}></progress>

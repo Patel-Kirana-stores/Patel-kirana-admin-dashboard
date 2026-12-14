@@ -4,13 +4,17 @@ const api = vi.hoisted(() => ({
   voiceStatus: vi.fn(),
   hear: vi.fn(),
   prepare: vi.fn(),
+  listen: vi.fn(),
+  onWake: vi.fn(),
+  chime: vi.fn(),
   record: vi.fn(),
   select: vi.fn(),
   error: vi.fn(),
   warning: vi.fn(),
 }));
 
-vi.mock('../api/voice', () => ({ voiceStatus: api.voiceStatus, hear: api.hear, prepare: api.prepare }));
+vi.mock('../api/voice', () => ({ voiceStatus: api.voiceStatus, hear: api.hear, prepare: api.prepare, listen: api.listen, onWake: api.onWake }));
+vi.mock('../voice/chime', () => ({ chime: api.chime }));
 vi.mock('../voice/recorder', () => ({ record: api.record }));
 vi.mock('./khata.svelte', () => ({ khata: { select: api.select } }));
 vi.mock('../feedback/toasts.svelte', () => ({ toasts: { error: api.error, warning: api.warning } }));
@@ -133,6 +137,40 @@ describe('VoiceState', () => {
     expect(rec.cancel).toHaveBeenCalled();
     expect(v.phase).toBe('idle');
     expect(api.warning).toHaveBeenCalledWith('Didn’t hear anything. Press F3 and speak.');
+  });
+
+  it('“Okay Khata” starts listening, unless something is already open', async () => {
+    let wake: () => void = () => undefined;
+    const off = vi.fn();
+    api.onWake.mockImplementation((cb: () => void) => { wake = cb; return off; });
+    api.listen.mockResolvedValue(status({ wake: true }));
+    localStorage.removeItem('pks.voice.wake');
+    recording();
+    const v = new VoiceState();
+    await v.arm();
+    expect(api.listen).toHaveBeenCalledWith(true);
+    expect(v.wake).toBe(true);
+    await v.arm();
+    expect(api.onWake).toHaveBeenCalledTimes(1);
+    wake();
+    await vi.waitFor(() => { expect(v.phase).toBe('listening'); });
+    expect(api.chime).toHaveBeenCalled();
+    wake();
+    expect(api.record).toHaveBeenCalledTimes(1);
+    v.cancel();
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    document.body.append(dialog);
+    await v.woken();
+    expect(api.record).toHaveBeenCalledTimes(1);
+    dialog.remove();
+    await v.setWanted(false);
+    expect(api.listen).toHaveBeenLastCalledWith(false);
+    expect(v.wanted).toBe(false);
+    await v.disarm();
+    expect(off).toHaveBeenCalled();
+    expect(v.wake).toBe(false);
+    localStorage.removeItem('pks.voice.wake');
   });
 
   it('cancel throws the clip away without sending it', async () => {

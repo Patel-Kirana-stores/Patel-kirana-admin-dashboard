@@ -5,6 +5,7 @@
   import { dialogs } from '../feedback/dialogs.svelte';
   import { toasts } from '../feedback/toasts.svelte';
   import { en } from '../i18n/en';
+  import { voice } from '../stores/voice.svelte';
   import Button from './Button.svelte';
   import Card from './Card.svelte';
   import TextField from './TextField.svelte';
@@ -17,6 +18,12 @@
   let token = $state('');
   let errors = $state({ account: '', token: '', form: '' });
   let busy = $state(false);
+  let wake = $state(voice.wanted);
+
+  async function setWake(on: boolean): Promise<void> {
+    wake = on;
+    await voice.setWanted(on);
+  }
 
   onMount(() => {
     void voiceStatus().then((r) => {
@@ -65,6 +72,12 @@
   {#if st}
     <strong class:ok={st.cloud} role="status">{st.cloud ? t.cloudOn(st.account) : t.cloudOff}</strong>
     <div class="muted">{st.laptop ? t.laptopOn : t.laptopOff}</div>
+    {#if st.ready}
+      <label class="check">
+        <input type="checkbox" checked={wake} onchange={(e) => void setWake(e.currentTarget.checked)} />
+        <span><strong>{t.wake}</strong><br /><span class="muted">{t.wakeHint}</span></span>
+      </label>
+    {/if}
     {#if st.cloud}
       <div><Button variant="ghost" onclick={() => void disconnect()}>{t.disconnect}</Button></div>
     {:else}
@@ -81,6 +94,12 @@
 <style>
   .muted {
     color: var(--text-secondary);
+  }
+
+  .check {
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
   }
 
   form {

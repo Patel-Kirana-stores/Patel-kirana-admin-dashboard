@@ -5,7 +5,7 @@ import { VoiceCheck } from '../voice/check.svelte';
 import VoiceCard from './VoiceCard.svelte';
 import VoiceCheckDialog from './VoiceCheckDialog.svelte';
 
-const api = vi.hoisted(() => ({ voiceStatus: vi.fn(), connectVoice: vi.fn(), disconnectVoice: vi.fn(), hear: vi.fn(), prepare: vi.fn() }));
+const api = vi.hoisted(() => ({ voiceStatus: vi.fn(), connectVoice: vi.fn(), disconnectVoice: vi.fn(), hear: vi.fn(), prepare: vi.fn(), listen: vi.fn(), onWake: vi.fn(() => () => undefined) }));
 vi.mock('../api/voice', () => api);
 const ask = vi.hoisted(() => vi.fn());
 vi.mock('../feedback/dialogs.svelte', () => ({ dialogs: { ask } }));
@@ -14,7 +14,7 @@ vi.mock('../feedback/toasts.svelte', () => ({ toasts }));
 
 const ACCOUNT = '0123456789abcdef0123456789abcdef';
 const TOKEN = 'tok_EXAMPLE-only-for-tests-123';
-const status = (v: Partial<VoiceStatus>): VoiceStatus => ({ ready: true, laptop: true, cloud: false, account: '', folder: 'C:\\voice', ...v });
+const status = (v: Partial<VoiceStatus>): VoiceStatus => ({ ready: true, laptop: true, cloud: false, account: '', folder: 'C:\\voice', wake: false, ...v });
 const ok = <T,>(value: T) => ({ ok: true as const, value });
 const row = (id: string, name: string) => ({ id, name, phone: '9876543210', note: '', balance: '₹40', state: 'due', dueDays: 1, overLimit: false, limit: '', active: true });
 
@@ -52,6 +52,20 @@ describe('VoiceCard', () => {
     api.connectVoice.mockResolvedValue({ ok: false, code: 'validation', rule: '', fields: { token: 'invalid' }, importError: null, wait: 0 });
     await fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText('Paste the whole token.')).toBeInTheDocument();
+  });
+
+  it('switches “Okay Khata” on and off, and remembers it', async () => {
+    api.voiceStatus.mockResolvedValue(ok(status({ cloud: true, account: 'cdef' })));
+    api.listen.mockResolvedValue(ok(status({ wake: false })));
+    localStorage.removeItem('pks.voice.wake');
+    render(VoiceCard);
+    const box = await screen.findByRole('checkbox', { name: /Okay Khata/ });
+    expect(box).toBeChecked();
+    await fireEvent.click(box);
+    expect(localStorage.getItem('pks.voice.wake')).toBe('off');
+    expect(api.listen).toHaveBeenLastCalledWith(false);
+    await fireEvent.click(box);
+    expect(api.listen).toHaveBeenLastCalledWith(true);
   });
 
   it('disconnects only when the owner says yes', async () => {

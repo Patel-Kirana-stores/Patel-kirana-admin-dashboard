@@ -1,0 +1,24 @@
+# 0013: "Okay Khata" starts voice entry hands-free
+
+Date: 2026-12-14 · Status: accepted (extends 0011, 0012)
+
+## Context
+
+The owner wants to start voice entry the way "OK Google" works, without pressing F3, and wants listening to end as soon as they stop talking. Whatever listens all day must not send shop conversations anywhere, must not cost per minute, and must stay light on a 2-core laptop.
+
+## Decision
+
+- **Windows' own offline recogniser.** System.Speech (Microsoft Speech Recognizer 8.0, en-US) ships with Windows 10. A hidden PowerShell process loads it with a grammar of just "okay khata" / "ok khata", listens on the default microphone, and prints `wake <confidence>`. Go (`voice.Wake`) treats 0.8 or above as a wake and emits the `voice:wake` event. The screen plays a short tone, then starts listening as if F3 were pressed. While listening, or with any dialog open, wakes are ignored.
+- **Choosing the phrase.** It was tested with synthetic speech against wake phrases and ordinary shop sentences:
+  - "Okay Khata" was recognised at 0.99 and matched no other sentence.
+  - "Hello Khata" also matched "Okay Khata" (0.73).
+  - "Hey Patel" fired on "Patel ji, hello" (0.85), so it was rejected.
+- **Cost.** About 0.4 % CPU and 85 MB of memory on the shop laptop. Nothing leaves the laptop until the phrase is said.
+- **Lifecycle.** The listener runs only while someone is signed in, voice entry can work, and the owner hasn't switched it off. The switch is in Settings > Voice, kept in this laptop's local storage, and on by default. Main's wait group owns the loop. A stopped listener restarts after 1 s, doubling to 1 min. The script checks every 3 s that the app is still running and stops by itself otherwise, so it never keeps the microphone after a crash.
+- **Ending on a pause.** The pause that ends a clip is now 1.4 s, down from 1.8 s. A block counts as speech only when it is louder than a quarter of this speaker's own level. So when the microphone's automatic gain raises the room noise in the pause, the pause still counts. The "of 29 s" was dropped from the bar. 29 s stays only as a safety limit.
+
+## Consequences
+
+- Windows shows the microphone-in-use icon while the app is open with the wake phrase on.
+- The en-US recogniser may miss the phrase in a strong accent or a loud shop. F3 and Speak always work. If misses are common, the threshold (0.8) is the first thing to tune.
+- The log now records each clip's length (`clip_ms`, never its words), to tune the pause against real use.

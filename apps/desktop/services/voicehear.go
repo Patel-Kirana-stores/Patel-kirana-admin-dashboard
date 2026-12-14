@@ -85,7 +85,8 @@ func (v *Voice) Hear(ctx context.Context, f HearForm) (VoiceResult, error) {
 		out.Entries = append(out.Entries, e)
 	}
 	// What was said names customers and amounts: log only how it went.
-	v.log.InfoContext(ctx, "voice heard", "engine", engine, "ms", out.Ms, "entries", len(out.Entries), "sure", sure)
+	v.log.InfoContext(ctx, "voice heard", "engine", engine, "clip_ms", len(pcm)*1000/voice.SampleRate, "ms", out.Ms,
+		"entries", len(out.Entries), "sure", sure)
 	return out, nil
 }
 

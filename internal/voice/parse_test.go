@@ -83,6 +83,14 @@ func TestParseAll(t *testing.T) {
 		}},
 		{"50 Ramesh udhaar", []Heard{{Name: "Ramesh", Rupees: 50, Kind: KindUdhaar}}},
 		{"udhaar", nil},
+		// misheard by the speech service
+		{"Sunita Mishra took 200 rupis odhaar.", []Heard{{Name: "Sunita Mishra", Rupees: 200, Kind: KindUdhaar}}},
+		{"Ramesh 50 udhar, Sunita 20 jamaa", []Heard{
+			{Name: "Ramesh", Rupees: 50, Kind: KindUdhaar},
+			{Name: "Sunita", Rupees: 20, Kind: KindReceived},
+		}},
+		{"Ramesh 50 udhaar, thank you", []Heard{{Name: "Ramesh", Rupees: 50, Kind: KindUdhaar}}},
+		{"Ramesh 50 rupaiya udhaari", []Heard{{Name: "Ramesh", Rupees: 50, Kind: KindUdhaar}}},
 		{"रमेश पचास उधार, सुनीता सौ जमा", []Heard{
 			{Name: "ramesh", Rupees: 50, Kind: KindUdhaar},
 			{Name: "suniitaa", Rupees: 100, Kind: KindReceived},

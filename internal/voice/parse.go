@@ -2,6 +2,7 @@ package voice
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -86,6 +87,15 @@ func ParseAll(text string) []Heard {
 		case cashWords[w]:
 			e.setMethod(MethodCash, flush)
 		case stopWords[w]:
+		case e.num.seen && keyword(w) != "":
+			// A misheard "udhaar" or "jama" after the amount ("200 rupis
+			// odhaar") is that word, not the next customer's name.
+			switch keyword(w) {
+			case "udhaar":
+				e.setKind(KindUdhaar, flush)
+			case "received":
+				e.setKind(KindReceived, flush)
+			}
 		default:
 			if e.num.seen && len(e.name) > 0 {
 				flush()
@@ -95,8 +105,42 @@ func ParseAll(text string) []Heard {
 		}
 	}
 	flush()
-	return out
+	return dropStray(out)
 }
+
+// dropStray leaves out entries with no amount when others have one: stray
+// words after the last entry ("…udhaar, thank you") are not an entry.
+func dropStray(in []Heard) []Heard {
+	if !slices.ContainsFunc(in, func(h Heard) bool { return h.Rupees > 0 }) {
+		return in
+	}
+	return slices.DeleteFunc(in, func(h Heard) bool { return h.Rupees == 0 })
+}
+
+// keyword finds the entry word a misheard word is close to: "udhaar" or
+// "received", or "stop" for a misheard "rupees"; "" for none.
+func keyword(w string) string {
+	if len([]rune(w)) < 4 {
+		return ""
+	}
+	s := sound(w)
+	for _, k := range fuzzyWords {
+		if ratio(s, k.sound) >= 0.75 {
+			return k.means
+		}
+	}
+	return ""
+}
+
+// fuzzyWords are the entry words worth catching when misheard.
+var fuzzyWords = func() []struct{ sound, means string } {
+	out := []struct{ sound, means string }{}
+	for w, means := range map[string]string{"udhaar": "udhaar", "udhaari": "udhaar", "jama": "received", "received": "received", "rupaye": "stop", "rupees": "stop"} {
+		out = append(out, struct{ sound, means string }{sound(w), means})
+	}
+	slices.SortFunc(out, func(a, b struct{ sound, means string }) int { return strings.Compare(a.sound, b.sound) })
+	return out
+}()
 
 // entry is one entry being heard.
 type entry struct {

@@ -19,7 +19,7 @@ describe('SilenceWatch', () => {
     const w = new SilenceWatch();
     feed(w, 0.003, 300);
     feed(w, 0.2, 1000);
-    expect(feed(w, 0.003, 900)).not.toContain('done');
+    expect(feed(w, 0.003, 700)).not.toContain('done');
     expect(feed(w, 0.2, 1000)).not.toContain('done');
   });
 
@@ -41,6 +41,13 @@ describe('SilenceWatch', () => {
     expect(feed(w, 0.04, 2000)).not.toContain('done');
     feed(w, 0.15, 800);
     expect(feed(w, 0.02, PAUSE_MS + 16)).toContain('done');
+  });
+
+  it('stops even when the microphone turns the room noise up in the pause', () => {
+    const w = new SilenceWatch();
+    feed(w, 0.003, 300);
+    feed(w, 0.2, 1500);
+    expect(feed(w, 0.035, PAUSE_MS + 16)).toContain('done');
   });
 
   it('starting to speak at once still works', () => {

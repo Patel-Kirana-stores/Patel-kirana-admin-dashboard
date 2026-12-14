@@ -783,4 +783,9 @@ export interface VoiceStatus {
      * where the voice folder goes
      */
     "folder": string;
+
+    /**
+     * listening for the wake phrase
+     */
+    "wake": boolean;
 }

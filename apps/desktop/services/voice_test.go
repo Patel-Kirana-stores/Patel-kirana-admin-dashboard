@@ -54,6 +54,11 @@ func (m *memSecret) Get() (string, error) { m.mu.Lock(); defer m.mu.Unlock(); re
 func (m *memSecret) Set(s string) error   { m.mu.Lock(); defer m.mu.Unlock(); m.s = s; return m.err }
 func (m *memSecret) Delete() error        { m.mu.Lock(); defer m.mu.Unlock(); m.s = ""; return m.err }
 
+type fakeWake struct{ on bool }
+
+func (w *fakeWake) Set(on bool) { w.on = on }
+func (w *fakeWake) On() bool    { return w.on }
+
 type fakeLister []customers.Row
 
 func (f fakeLister) List(customers.Query) []customers.Row { return f }
@@ -75,11 +80,12 @@ type voiceRig struct {
 	local  *fakeEngine
 	cloud  *fakeCloud
 	secret *memSecret
+	wake   *fakeWake
 	logs   *bytes.Buffer
 }
 
 func newVoiceRig(session *Session) *voiceRig {
-	r := &voiceRig{local: &fakeEngine{}, cloud: &fakeCloud{account: "0123456789abcdef0123456789abcdef"}, secret: &memSecret{}, logs: &bytes.Buffer{}}
+	r := &voiceRig{local: &fakeEngine{}, cloud: &fakeCloud{account: "0123456789abcdef0123456789abcdef"}, secret: &memSecret{}, wake: &fakeWake{}, logs: &bytes.Buffer{}}
 	newCloud := func(account, token string) (CloudVoice, error) {
 		if account == "bad" {
 			return nil, voice.ErrBadAccount
@@ -89,7 +95,7 @@ func newVoiceRig(session *Session) *voiceRig {
 		}
 		return r.cloud, nil
 	}
-	r.v = NewVoice(r.local, shopRows, r.secret, newCloud, session, func() time.Time { return testutil.T0 }, slog.New(slog.NewJSONHandler(r.logs, nil)))
+	r.v = NewVoice(r.local, shopRows, r.secret, newCloud, r.wake, session, func() time.Time { return testutil.T0 }, slog.New(slog.NewJSONHandler(r.logs, nil)))
 	return r
 }
 
@@ -316,5 +322,30 @@ func TestVoice_StatusAndPrepare(t *testing.T) {
 	broken.secret.err = errors.New("credential manager")
 	if st, _ := broken.v.Status(); st.Cloud {
 		t.Error("unreadable key: want not connected")
+	}
+}
+
+func TestVoice_Listen(t *testing.T) {
+	t.Parallel()
+	r := newVoiceRig(ownerSession())
+	st, err := r.v.Listen(true)
+	if err != nil || !st.Wake || !r.wake.on {
+		t.Fatalf("listen on: %+v %v", st, err)
+	}
+	if st, _ := r.v.Status(); !st.Wake {
+		t.Error("status should say listening")
+	}
+	if st, _ := r.v.Listen(false); st.Wake || r.wake.on {
+		t.Error("listen off")
+	}
+	// Nothing to understand with: the listener stays off.
+	r.local.notReady = true
+	if st, _ := r.v.Listen(true); st.Wake {
+		t.Error("not ready: want off")
+	}
+	locked := newVoiceRig(lockedSession())
+	locked.wake.on = true
+	if _, err := locked.v.Listen(true); err == nil || locked.wake.on {
+		t.Error("locked: want an error and the listener off")
 	}
 }

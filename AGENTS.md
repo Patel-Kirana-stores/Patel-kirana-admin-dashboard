@@ -136,7 +136,7 @@ Keep `README.md` and this section in sync with the real commands.
 1. The UI **only** talks to Go bindings. The frontend never calls the network.
 2. Every user action reads and writes **local SQLite only** and returns. Nothing a user does waits on the network.
 3. Every write that must reach the cloud is written **in the same SQLite transaction** as an outbox row. If the transaction commits, the change will eventually sync; if it doesn't, neither exists.
-4. The sync worker is the **only** code that talks to the server from the desktop. The one other network call is opt-in voice entry to Cloudflare Workers AI (ADR 0012), with the laptop model as its offline fallback.
+4. The sync worker is the **only** code that talks to the server from the desktop. The one other network call is opt-in voice entry to Cloudflare Workers AI (ADR 0012), with the laptop model as its offline fallback. The "Okay Khata" wake listener (ADR 0013) is local only.
 5. The cloud is the master copy for restore and for other devices, but the shop must work for days without it.
 
 ## 5. Go code rules

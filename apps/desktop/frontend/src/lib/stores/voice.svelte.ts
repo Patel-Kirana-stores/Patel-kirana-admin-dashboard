@@ -4,17 +4,22 @@
 // Rameshes, a new name) opens the check list. Nothing saves without the
 // person confirming.
 import { failureMessage } from '../api/errors';
-import { hear, prepare, voiceStatus, type VoiceResult } from '../api/voice';
+import { hear, listen, onWake, prepare, voiceStatus, type VoiceResult } from '../api/voice';
 import { toasts } from '../feedback/toasts.svelte';
 import { en } from '../i18n/en';
 import { VoiceCheck } from '../voice/check.svelte';
+import { chime } from '../voice/chime';
 import { record, type Recording } from '../voice/recorder';
 import { khata } from './khata.svelte';
 import { nav } from './nav.svelte';
 import type { VoiceEntry } from '../api/voice';
 
-/** The longest clip, in seconds; Go refuses longer. */
+/** The longest clip, in seconds; Go refuses longer. Listening normally
+ * ends at the first pause. */
 export const MAX_SECONDS = 29;
+
+/** Where the "Okay Khata" choice is kept on this laptop. */
+export const WAKE_KEY = 'pks.voice.wake';
 
 export type Phase = 'idle' | 'listening' | 'thinking';
 
@@ -29,8 +34,44 @@ export class VoiceState {
   pending = $state<VoiceEntry | null>(null);
   /** entries to check before saving */
   check = $state<VoiceCheck | null>(null);
+  /** listening for "Okay Khata" */
+  wake = $state(false);
   private rec: Recording | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
+  private unsubscribe: (() => void) | null = null;
+
+  /** wanted is the owner's choice for "Okay Khata"; on unless switched off. */
+  get wanted(): boolean {
+    return localStorage.getItem(WAKE_KEY) !== 'off';
+  }
+
+  /** arm starts listening for "Okay Khata" after sign-in, if wanted. */
+  async arm(): Promise<void> {
+    this.unsubscribe ??= onWake(() => void this.woken());
+    const r = await listen(this.wanted);
+    this.wake = r.ok && r.value.wake;
+  }
+
+  /** disarm stops listening for "Okay Khata" (sign-out). */
+  async disarm(): Promise<void> {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.wake = false;
+    await listen(false);
+  }
+
+  /** setWanted saves the owner's choice and applies it. */
+  async setWanted(on: boolean): Promise<void> {
+    localStorage.setItem(WAKE_KEY, on ? 'on' : 'off');
+    await this.arm();
+  }
+
+  /** woken starts listening when "Okay Khata" was said and nothing else is open. */
+  async woken(): Promise<void> {
+    if (this.phase !== 'idle' || this.check || document.querySelector('dialog[open]')) return;
+    await chime();
+    await this.start();
+  }
 
   /** toggle starts listening, or finishes when already listening. */
   async toggle(): Promise<void> {

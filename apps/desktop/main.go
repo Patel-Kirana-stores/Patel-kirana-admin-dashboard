@@ -27,6 +27,7 @@ import (
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/postgres"
 	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/store/sqlite"
 	pksync "github.com/designnectar03-cmyk/patel-kirana-stores/internal/sync"
+	"github.com/designnectar03-cmyk/patel-kirana-stores/internal/voice"
 )
 
 // version matches info.version in build/config.yml.
@@ -99,6 +100,7 @@ func runApp(cfg Config, log, wailsLog *slog.Logger) (err error) {
 	wg.Go(func() { w.session.Run(ctx, services.FlushEvery, log) })
 	wg.Go(func() { w.cloud.resume(ctx, os.Getenv, log) })
 	wg.Go(func() { w.cloud.worker.Run(ctx, time.After) })
+	wg.Go(func() { w.wake.Run(ctx, time.After) })
 	log.Info("started", "version", version, "products", w.products, "customers", w.customers,
 		"startup_ms", time.Since(start).Milliseconds())
 
@@ -149,6 +151,7 @@ type wiring struct {
 	backups   *backup.Backups
 	session   *services.Session
 	cloud     *cloudLink
+	wake      *voice.Wake
 	products  int
 	customers int
 }
@@ -193,6 +196,11 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, open openers, l
 		secrets: newSecrets(secretCloud),
 	}
 	link.worker = pksync.NewWorker(db, link.current, time.Now, log)
+	wake := voice.NewWake(func() {
+		if a := application.Get(); a != nil {
+			a.Event.Emit(services.EventWake)
+		}
+	}, log)
 	return wiring{
 		services: []application.Service{
 			application.NewService(services.NewApp(db, session, version, log)),
@@ -202,10 +210,11 @@ func newServices(ctx context.Context, db *sqlite.DB, cfg Config, open openers, l
 			application.NewService(services.NewMessages(khata, db, open.url, session, time.Now, log)),
 			application.NewService(services.NewSettings(db, backups, open.folder, session, time.Now, log)),
 			application.NewService(services.NewCloud(link, db, session, log)),
-			application.NewService(services.NewVoice(speechEngine(cfg), khata, newSecrets(secretVoice), newCloudVoice, session, time.Now, log)),
+			application.NewService(services.NewVoice(speechEngine(cfg), khata, newSecrets(secretVoice), newCloudVoice, wake, session, time.Now, log)),
 		},
 		backups:   backups,
 		cloud:     link,
+		wake:      wake,
 		session:   session,
 		products:  cat.Count(),
 		customers: khata.Totals().Active,

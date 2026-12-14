@@ -38,6 +38,14 @@ export function Hear(f: $models.HearForm): $CancellablePromise<$models.VoiceResu
 }
 
 /**
+ * Listen switches the wake-phrase listener on or off. It runs only while
+ * someone is signed in and voice entry can work.
+ */
+export function Listen(on: boolean): $CancellablePromise<$models.VoiceStatus> {
+    return $Call.ByID(530256240, on);
+}
+
+/**
  * Prepare gets the laptop model ready while the person speaks. With
  * Cloudflare connected the laptop model is only a backup, so it waits.
  */

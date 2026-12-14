@@ -79,6 +79,7 @@
   .who {
     display: grid;
     gap: var(--space-2);
+    justify-items: start;
   }
 
   .muted {

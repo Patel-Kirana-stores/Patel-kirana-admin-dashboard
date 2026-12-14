@@ -38,6 +38,19 @@
     void loadVoice().then((m) => m.voice.toggle());
   });
 
+  // "Okay Khata" (ADR 0013) listens only while someone is signed in.
+  let voiceArmed = false;
+  $effect(() => {
+    if (session.status !== 'signedIn') {
+      if (voiceArmed) void loadVoice().then((m) => m.voice.disarm());
+      voiceArmed = false;
+      return;
+    }
+    voiceArmed = true;
+    voiceUsed = true;
+    void loadVoice().then((m) => m.voice.arm());
+  });
+
   onMount(() => {
     void session.load();
   });

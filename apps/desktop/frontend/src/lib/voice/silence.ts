@@ -3,9 +3,9 @@
 // after a pause. Done, F3 and Enter still end it at any time.
 import { SAMPLE_RATE } from './rate';
 
-/** A pause this long after speaking ends the clip. Long enough for a
- * breath between two entries. */
-export const PAUSE_MS = 1800;
+/** A pause this long after speaking ends the clip: a breath between two
+ * entries is shorter. */
+export const PAUSE_MS = 1400;
 /** Nothing said for this long: stop and say so. */
 export const NOTHING_MS = 8000;
 /** The first moments learn how loud the room is. */
@@ -24,6 +24,9 @@ export class SilenceWatch {
   private loudMs = 0;
   private quietMs = 0;
   private spoke = false;
+  /** how loud this person speaks, so a quiet pause counts even when the
+   * microphone turns the room noise up */
+  private voice = 0;
 
   /** feed takes the next block of samples and says whether to stop. */
   feed(block: Float32Array): Heard {
@@ -36,7 +39,8 @@ export class SilenceWatch {
       this.floor = Math.min(MAX_FLOOR, Math.max(this.floor, level));
       return 'listening';
     }
-    if (level > Math.max(MIN_SPEECH, this.floor * 3)) {
+    if (level > Math.max(MIN_SPEECH, this.floor * 3, this.voice * 0.25)) {
+      this.voice = this.voice === 0 ? level : this.voice * 0.95 + level * 0.05;
       this.loudMs += ms;
       this.quietMs = 0;
       if (this.loudMs >= SPEECH_MS) this.spoke = true;
